@@ -47,3 +47,21 @@ Ton jeton DuckDNS est affiché en haut de la page https://www.duckdns.org quand 
 Jeton DuckDNS (« token ») : 	Token de DuckDNS: 
 ✗ Le certificat n'a pas pu être obtenu (voir les messages ci-dessus). Tu peux relancer ce script sans risque.	✗ No se pudo obtener el certificado (ver los mensajes de arriba). Puedes volver a ejecutar este script sin riesgo.
 ✓ HTTPS actif et certificat valide	✓ HTTPS activo y certificado válido
+installation du serveur	instalación del servidor
+Tes fichiers resteront sur cet ordinateur (ou sur le disque que tu choisis).	Tus archivos se quedarán en este ordenador (o en el disco que elijas).
+Aucun nuage, aucun abonnement, rien n'est envoyé ailleurs.	Sin nube, sin suscripción, nada se envía a otro sitio.
+Dossier où garder les fichiers	Carpeta donde guardar los archivos
+Dossier : 	Carpeta: 
+HTTPS prêt (certificat maison).	HTTPS listo (certificado propio).
+Démarrer SyncMaison avec l'ordinateur ? [O/n] 	¿Iniciar SyncMaison con el ordenador? [S/n] 
+Démarrage automatique : 	Inicio automático: 
+Démarrage automatique retiré.	Inicio automático eliminado.
+Linux : utilise ./installer.sh, il installe le service systemd.	Linux: usa ./installer.sh, instala el servicio systemd.
+Si Windows demande l'accès au réseau : coche « Réseaux privés » et autorise.	Si Windows pide acceso a la red: marca «Redes privadas» y permite.
+Si macOS demande d'accepter les connexions entrantes : clique « Autoriser ».	Si macOS pide aceptar conexiones entrantes: haz clic en «Permitir».
+SyncMaison fonctionne. Page d'administration : 	SyncMaison está funcionando. Página de administración: 
+Tu peux fermer cette fenêtre, le serveur continue.	Puedes cerrar esta ventana, el servidor sigue funcionando.
+Pas de certificat maison (tls n'est pas « auto »).	Sin certificado propio (tls no es «auto»).
+Dans ton routeur, redirige le port TCP %s vers ce Pi (%s) pour la synchro hors de la maison.	En tu router, redirige el puerto TCP %s a esta Pi (%s) para sincronizar fuera de casa.
+HTTPS avec certificat maison : n'ouvre PAS encore le port %s sur ton routeur.\nPour un vrai certificat (hors de la maison) : sudo ./activer-https.sh	HTTPS con certificado propio: NO abras todavía el puerto %s en tu router.\nPara un certificado real (fuera de casa): sudo ./activer-https.sh
+Synchro à la maison (adresse https://%s:%s, certificat maison reconnu au jumelage).	Sincronización en casa (dirección https://%s:%s, certificado propio reconocido al vincular).

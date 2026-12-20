@@ -15,9 +15,7 @@ import fnmatch
 import hashlib
 import logging
 import os
-import shutil
 import sqlite3
-import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -94,12 +92,7 @@ class Etat:
         self.db.commit()
 
 
-def mettre_a_la_corbeille(p: Path):
-    """Met à la corbeille d'Ubuntu quand c'est possible (récupérable), sinon supprime."""
-    try:
-        subprocess.run(["gio", "trash", str(p)], check=True, capture_output=True)
-    except (OSError, subprocess.CalledProcessError):
-        p.unlink(missing_ok=True)
+from .plateforme import depuis_local, mettre_a_la_corbeille, vers_local  # noqa: E402,F401
 
 
 class SyncDossier:
@@ -107,6 +100,9 @@ class SyncDossier:
                  dossiers: dict[str, Path] | None = None):
         self.api, self.etat, self.dossier, self.racine, self.appareil = api, etat, dossier, racine, appareil
         self.dossiers = dossiers or {dossier: racine}
+
+    def _local(self, rel: str) -> Path:
+        return self.racine / vers_local(rel)
 
     # -- lecture du disque -------------------------------------------------
     def scanner(self, connus: dict) -> tuple[dict[str, Local], set[str]]:
@@ -126,7 +122,7 @@ class SyncDossier:
                     continue
                 if not p.is_file() or p.is_symlink():
                     continue
-                rel = p.relative_to(self.racine).as_posix()
+                rel = depuis_local(p.relative_to(self.racine).as_posix())
                 if 0 <= maintenant - st.st_mtime < DELAI_STABLE:
                     instables.add(rel)
                     continue
@@ -143,7 +139,7 @@ class SyncDossier:
 
     # -- actions -----------------------------------------------------------
     def _telecharger(self, rel: str, distante: dict):
-        dest = self.racine / rel
+        dest = self._local(rel)
         dest.parent.mkdir(parents=True, exist_ok=True)
         tmp = dest.parent / f".syncmaison-{os.getpid()}-{dest.name}"
         try:
@@ -162,12 +158,12 @@ class SyncDossier:
             tmp.unlink(missing_ok=True)
 
     def _envoyer(self, rel: str, local: Local, base: int):
-        reponse = self.api.envoyer(self.dossier, rel, self.racine / rel, base, local.hash, local.mtime_ns / 1e9)
+        reponse = self.api.envoyer(self.dossier, rel, self._local(rel), base, local.hash, local.mtime_ns / 1e9)
         self.etat.noter(self.dossier, rel, local.hash, local.taille, local.mtime_ns, reponse["version"])
         log.info("↑ %s/%s", self.dossier, rel)
 
     def _supprimer_local(self, rel: str):
-        p = self.racine / rel
+        p = self._local(rel)
         if p.exists():
             mettre_a_la_corbeille(p)
             log.info("✗ %s/%s (supprimé ailleurs)", self.dossier, rel)
@@ -186,13 +182,13 @@ class SyncDossier:
         if dossier_src not in self.dossiers or dossier_dest not in self.dossiers:
             return False
         connu = self.etat.un(dossier_src, rel_src)
-        src = self.dossiers[dossier_src] / rel_src
+        src = self.dossiers[dossier_src] / vers_local(rel_src)
         if connu is None or connu[0] != hash_ or not src.is_file():
             return False
         st = src.stat()
         if (st.st_size, st.st_mtime_ns) != (connu[1], connu[2]):
             return False  # modifié ici entre-temps : on laisse la synchro normale s'en occuper
-        dest = self.dossiers[dossier_dest] / rel_dest
+        dest = self.dossiers[dossier_dest] / vers_local(rel_dest)
         if dest.exists():
             if self.etat.un(dossier_dest, rel_dest) is None or self.etat.un(dossier_dest, rel_dest)[0] != hash_:
                 return False
@@ -236,10 +232,10 @@ class SyncDossier:
             return
         # Vrai conflit : on garde les deux versions.
         copie = self._nom_conflit(rel)
-        os.replace(self.racine / rel, self.racine / copie)
+        os.replace(self._local(rel), self._local(copie))
         log.warning("Conflit sur %s/%s : ta version est gardée sous « %s ».", self.dossier, rel, copie)
         self._telecharger(rel, distante)
-        st = (self.racine / copie).stat()
+        st = (self._local(copie)).stat()
         self._envoyer(copie, Local(local.hash, st.st_size, st.st_mtime_ns), 0)
 
     # -- un cycle complet --------------------------------------------------
@@ -261,7 +257,7 @@ class SyncDossier:
             elif c[1] != loc.taille or c[2] != loc.mtime_ns:
                 self.etat.noter(self.dossier, rel, loc.hash, loc.taille, loc.mtime_ns, c[3])
         for rel in connus:
-            if rel not in presents and rel not in instables and not (self.racine / rel).exists():
+            if rel not in presents and rel not in instables and not (self._local(rel)).exists():
                 locaux[rel] = None  # supprimé ici
 
         # Ce qui a changé sur le serveur.
@@ -281,7 +277,7 @@ class SyncDossier:
                 if vers and self._deplacer_local(self.dossier, rel, vers["dossier"], vers["chemin"],
                                                  vers.get("hash"), vers["version"]):
                     continue
-                if connu is not None or (self.racine / rel).exists():
+                if connu is not None or (self._local(rel)).exists():
                     self._supprimer_local(rel)
             elif connu and connu[0] == distante["hash"]:
                 self.etat.noter(self.dossier, rel, connu[0], connu[1], connu[2], distante["version"])
@@ -290,7 +286,7 @@ class SyncDossier:
                 if deja and deja[3] == distante["version"]:
                     continue  # déjà déplacé ici par le tri
                 de = distante.get("de")
-                if de and not (self.racine / rel).exists() and self._deplacer_local(
+                if de and not (self._local(rel)).exists() and self._deplacer_local(
                         de["dossier"], de["chemin"], self.dossier, rel, distante["hash"], distante["version"]):
                     continue
                 self._telecharger(rel, distante)

@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 import os
+import sys
 import threading
 import time
 from pathlib import Path
@@ -21,11 +22,13 @@ from pathlib import Path
 from cryptography.fernet import InvalidToken
 
 from .api import Api, Conflit
+from .config import DOSSIER_DONNEES
 from .wifi import cle_chiffrement
 
 log = logging.getLogger("syncmaison.presse_papier")
 ESPACE, CLE = "presse-papier", "dernier"
-DOSSIER = Path.home() / ".local/state/syncmaison/presse-papier"
+DOSSIER = (Path.home() / ".local/state/syncmaison/presse-papier" if sys.platform.startswith("linux")
+           else DOSSIER_DONNEES / "presse-papier")
 TAILLE_MAX = 1024 * 1024  # 1 Mo de texte
 
 

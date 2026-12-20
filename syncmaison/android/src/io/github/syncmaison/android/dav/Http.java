@@ -72,11 +72,14 @@ public class Http {
         String hote = u.getHost();
         Socket s;
         if (https) {
-            SSLSocket ss = (SSLSocket) SSLSocketFactory.getDefault().createSocket();
+            boolean maison = io.github.syncmaison.android.CertificatMaison.actif();
+            SSLSocket ss = (SSLSocket) (maison ? io.github.syncmaison.android.CertificatMaison.fabrique()
+                    : SSLSocketFactory.getDefault()).createSocket();
             ss.connect(new InetSocketAddress(hote, port), Math.min(delai, 15000));
             ss.setSoTimeout(delai);
             javax.net.ssl.SSLParameters p = ss.getSSLParameters();
-            p.setEndpointIdentificationAlgorithm("HTTPS");  // vérifie le nom du certificat
+            // Certificat public : vérifie le nom. Certificat maison : seul celui du jumelage est accepté.
+            if (!maison) p.setEndpointIdentificationAlgorithm("HTTPS");
             p.setServerNames(java.util.Collections.<javax.net.ssl.SNIServerName>singletonList(
                     new javax.net.ssl.SNIHostName(hote)));
             ss.setSSLParameters(p);

@@ -215,3 +215,44 @@ class TestAndroidTri(Banc):
         sortie = tel()
         self.assertNotIn("↑", sortie)
         self.assertNotIn("↓", sortie)
+
+
+@unittest.skipUnless(CLASSES, "CLASSES_ANDROID non défini")
+class TestAndroidCertificatMaison(unittest.TestCase):
+    """Android reconnaît le serveur par l'empreinte du code QR (tls = "auto")."""
+
+    def setUp(self):
+        import tempfile
+        import threading
+        sys.path.insert(0, str(ICI / "serveur"))
+        import syncmaison_serveur as srv
+        self.srv = srv
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name)
+        cfg = srv.Config(None)
+        cfg.adresse, cfg.port = "127.0.0.1", 0
+        cfg.stockage = t / "f" / "synchronisation" / "moi"
+        cfg.racine, cfg.utilisateur_principal = cfg.stockage.parent, "moi"
+        cfg.base, cfg.appareils = t / "e" / "etat.db", t / "e" / "appareils.json"
+        cfg.tri, cfg.tls = False, "auto"
+        self.cfg = cfg
+        self.serveur = srv.creer_serveur(cfg)
+        threading.Thread(target=self.serveur.serve_forever, daemon=True).start()
+        self.url = f"https://127.0.0.1:{self.serveur.server_address[1]}"
+
+    def tearDown(self):
+        self.serveur.shutdown()
+        self.serveur.server_close()
+        self.tmp.cleanup()
+
+    def java(self, code, empreinte):
+        return subprocess.run(["java", "-cp", f"{CLASSES}:{ANDROID_JAR}", "OutilCertificat", self.url, code,
+                               empreinte], capture_output=True, text=True, timeout=60)
+
+    def test_bonne_empreinte(self):
+        r = self.java(self.srv.creer_code(self.cfg, "tel"), self.srv.empreinte_serveur(self.cfg))
+        self.assertEqual(r.stdout.split(), ["tel", "tel"], r.stderr[-500:])
+
+    def test_mauvaise_empreinte(self):
+        r = self.java(self.srv.creer_code(self.cfg, "tel"), "00" * 32)
+        self.assertNotEqual(r.returncode, 0)

@@ -14,17 +14,17 @@ import threading
 import time
 
 from . import __version__, fichiers
-from .api import Api, est_code
-from .apps import SyncApps, notifier
-from .config import ADRESSE_LOCALE_DEFAUT, Config, FICHIER_CONFIG, DOSSIER_DONNEES, sauver
-from .parametres import SyncParametres
+from .api import Api, analyser_lien, est_code
+from .config import (ADRESSE_LOCALE_DEFAUT, Config, FICHIER_CONFIG, DOSSIER_DONNEES, enregistrer_ca,
+                     nom_ordinateur, sauver)
+from .plateforme import SYSTEME, notifier
 
 log = logging.getLogger("syncmaison")
 FICHIER_STATUT = DOSSIER_DONNEES / "statut.json"
 
 
 def creer_api(config: Config, delai: float = 60) -> Api:
-    return Api(config.serveur, config.jeton, delai, config.adresse_locale)
+    return Api(config.serveur, config.jeton, delai, config.adresse_locale, ca=config.ca)
 
 
 def configurer():
@@ -32,14 +32,19 @@ def configurer():
     serveur = input(T("Adresse publique du serveur (ex. https://maison.duckdns.org:8770) : ")).strip()
     locale = input(T(f"Adresse du Pi à la maison [{ADRESSE_LOCALE_DEFAUT}] : ")).strip() or ADRESSE_LOCALE_DEFAUT
     jeton = getpass.getpass(T("Code de jumelage (Console Pi ou « ajouter-appareil ») : ")).strip()
+    lien = analyser_lien(jeton)
+    if lien["serveur"]:  # lien collé : l'adresse, l'adresse locale et l'empreinte viennent avec
+        jeton, serveur, locale = lien["code"], lien["serveur"], lien["locale"] or locale
     phrase = getpass.getpass(T("Phrase secrète (la même sur tous tes appareils) : ")).strip()
-    config = Config(serveur=serveur, jeton=jeton, nom_appareil=os.uname().nodename, adresse_locale=locale,
+    config = Config(serveur=serveur, jeton=jeton, nom_appareil=nom_ordinateur(), adresse_locale=locale,
                     phrase_wifi=phrase)
     try:
-        api = creer_api(config, 15)
+        api = Api(config.serveur, "", 15, config.adresse_locale, empreinte_attendue=lien["empreinte"])
         if est_code(jeton):
             d = api.appairer(jeton)
             config.jeton, config.nom_appareil = d["jeton"], d.get("appareil") or config.nom_appareil
+            enregistrer_ca(config, api.ca_pem)
+            api = creer_api(config, 15)
         mode = api.choisir()
         moi = api.moi()
     except Exception as e:
@@ -79,16 +84,21 @@ class Client:
         self.api = creer_api(config)
         d = config.donnees
         self.etat_fichiers = fichiers.Etat(d / "fichiers.db")
-        self.apps = SyncApps(self.api, config.nom_appareil, d / "apps.json") if config.sync_apps else None
-        self.parametres = (SyncParametres(self.api, d / "parametres.json", config.parametres_exclus,
-                                          config.touches_f_locales)
-                           if config.sync_parametres else None)
+        linux = SYSTEME == "linux"  # apps, paramètres GNOME, Wi-Fi et Bluetooth : seulement sous Linux
+        self.apps = self.parametres = None
+        if linux and config.sync_apps:
+            from .apps import SyncApps
+            self.apps = SyncApps(self.api, config.nom_appareil, d / "apps.json")
+        if linux and config.sync_parametres:
+            from .parametres import SyncParametres
+            self.parametres = SyncParametres(self.api, d / "parametres.json", config.parametres_exclus,
+                                             config.touches_f_locales)
         self.wifi = None
-        if config.sync_wifi and config.phrase_wifi:
+        if linux and config.sync_wifi and config.phrase_wifi:
             from .wifi import SyncWifi  # chargé seulement si utilisé
             self.wifi = SyncWifi(self.api, config.phrase_wifi, d / "wifi.json")
         self.bluetooth = None
-        if config.sync_bluetooth and config.phrase_wifi and shutil.which("bluetoothctl"):
+        if linux and config.sync_bluetooth and config.phrase_wifi and shutil.which("bluetoothctl"):
             from .bluetooth import SyncBluetooth
             self.bluetooth = SyncBluetooth(self.api, config.phrase_wifi, config.nom_appareil, d / "bluetooth.json")
         self.derniere_verif_maj = 0.0
@@ -141,8 +151,18 @@ class Client:
         ecrire_statut(version=__version__, pid=os.getpid())
         log.info("SyncMaison " + __version__ + " démarré (%s), dossiers : %s", self.config.nom_appareil,
                  ", ".join(f"{k}={v}" for k, v in self.config.dossiers.items()))
-        # « Synchroniser maintenant » dans la fenêtre envoie le signal USR1.
-        signal.signal(signal.SIGUSR1, lambda *_: self.reveil.set())
+        # « Synchroniser maintenant » dans la fenêtre : signal USR1 (Linux, macOS) ou fichier « maintenant ».
+        if hasattr(signal, "SIGUSR1"):
+            signal.signal(signal.SIGUSR1, lambda *_: self.reveil.set())
+        demande = DOSSIER_DONNEES / "maintenant"
+
+        def surveiller_demande():
+            while True:
+                if demande.exists():
+                    demande.unlink(missing_ok=True)
+                    self.reveil.set()
+                time.sleep(1)
+        threading.Thread(target=surveiller_demande, daemon=True).start()
         from .presse_papier import DOSSIER as DOSSIER_PP
         drapeau = DOSSIER_PP / "actif"  # l'extension GNOME ne lit le presse-papier que s'il existe
         if self.config.sync_presse_papier and self.config.phrase_wifi:
@@ -151,6 +171,9 @@ class Client:
             drapeau.touch()
             # Sa propre connexion : il attend le serveur en parallèle de la synchro des fichiers.
             SyncPressePapier(creer_api(self.config, 30), self.config.phrase_wifi, self.config.nom_appareil).demarrer()
+            if SYSTEME != "linux":  # sous GNOME, c'est l'extension qui lit le presse-papier
+                from .plateforme import surveiller_presse_papier
+                surveiller_presse_papier(DOSSIER_PP)
         else:
             drapeau.unlink(missing_ok=True)
             (DOSSIER_PP / "local.json").unlink(missing_ok=True)
@@ -159,7 +182,7 @@ class Client:
         while True:
             tout = time.time() - dernier_reste >= self.config.intervalle_reste or self.reveil.is_set()
             self.reveil.clear()
-            if tout and not goa_fait:
+            if tout and not goa_fait and SYSTEME == "linux":
                 try:  # compte « SyncMaison » dans GNOME (contacts et calendriers) ; réessayé si pas prêt
                     from . import goa
                     goa_fait = goa.regler(self.config) != "indisponible"
@@ -178,6 +201,11 @@ class Client:
 
 
 def main(argv=None):
+    if argv is None and len(sys.argv) == 1:  # double-clic sur l'appli (Windows, macOS) : la fenêtre
+        argv = ["fenetre"]
+    if sys.stderr is None:  # appli sans console (pythonw, .exe fenêtré) : journal dans un fichier
+        DOSSIER_DONNEES.mkdir(parents=True, exist_ok=True)
+        sys.stdout = sys.stderr = open(DOSSIER_DONNEES / "syncmaison.log", "a", encoding="utf-8", buffering=1)
     ap = argparse.ArgumentParser(prog="syncmaison", description=T("Synchronise ce PC avec ton Raspberry Pi."))
     ap.add_argument("-v", "--verbeux", action="store_true")
     sous = ap.add_subparsers(dest="commande", required=True)
@@ -206,7 +234,10 @@ def main(argv=None):
         from .android_adb import main as donner
         raise SystemExit(donner())
     if args.commande == "fenetre":
-        from .fenetre import lancer
+        if SYSTEME == "linux":
+            from .fenetre import lancer
+        else:
+            from .fenetre_simple import lancer
         return lancer()
     config = Config.charger()
     if args.commande == "contacts-calendriers":

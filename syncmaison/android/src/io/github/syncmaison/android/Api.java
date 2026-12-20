@@ -52,6 +52,13 @@ public class Api {
     private final String jeton;
     private String serveur;
     public String mode = "distance";
+    private String empreinteAttendue = "";
+
+    /** Empreinte du certificat maison donnée par le code QR (« e= ») : vérifiée au jumelage. */
+    public Api attendre(String empreinte) {
+        empreinteAttendue = empreinte == null ? "" : empreinte;
+        return this;
+    }
 
     public Api(String publique, String jeton, String adresseLocale) throws IOException {
         this.publique = sansBarre(publique);
@@ -123,7 +130,9 @@ public class Api {
             }
         }
         HttpURLConnection c = (HttpURLConnection) new URL(url.toString()).openConnection();
-        if (c instanceof HttpsURLConnection && hoteCertificat != null && base.equals(locale)) {
+        CertificatMaison.appliquer(c);
+        if (!CertificatMaison.actif() && c instanceof HttpsURLConnection && hoteCertificat != null
+                && base.equals(locale)) {
             final String nom = hoteCertificat;
             ((HttpsURLConnection) c).setHostnameVerifier(new HostnameVerifier() {
                 @Override
@@ -356,6 +365,11 @@ public class Api {
         String[] bases = locale != null ? new String[]{locale, publique} : new String[]{publique};
         for (String base : bases) {
             try {
+                String ca = "";
+                if (!CertificatMaison.actif()) {
+                    ca = CertificatMaison.recuperer(base, empreinteAttendue);
+                    if (!ca.isEmpty()) CertificatMaison.definir(ca);  // gardé par l'app si le jumelage réussit
+                }
                 HttpURLConnection c = ouvrir(base, "POST", "appairage", null, 15000, false);
                 c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", "application/json");
@@ -366,6 +380,7 @@ public class Api {
                 out.close();
                 JSONObject r = sansConflit(c);
                 serveur = base;
+                if (!ca.isEmpty()) r.put("_ca", ca);
                 return r;
             } catch (ErreurServeur e) {
                 throw e;  // le serveur a répondu : inutile d'essayer l'autre route

@@ -338,7 +338,7 @@ class TestConsole(unittest.TestCase):
         s, d, _ = self.req("POST", "/api/mises-a-jour/installer",
                            {"type": "console", "fichier": m["console"]["zip"]["fichier"]}, ck, csrf)
         self.assertIn('VERSION = "9.9.0"', (console / "piadmin.py").read_text())
-        self.assertIn('VERSION = "1.10.0"', (t / "opt-piadmin.ancien" / "piadmin.py").read_text())
+        self.assertIn('VERSION = "1.11.0"', (t / "opt-piadmin.ancien" / "piadmin.py").read_text())
         # SyncMaison : le service ne démarre pas ici, donc l'ancienne version doit revenir
         s, d, _ = self.req("POST", "/api/mises-a-jour/installer",
                            {"type": "syncmaison", "fichier": m["syncmaison"]["zip"]["fichier"]}, ck, csrf)

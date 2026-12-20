@@ -39,8 +39,8 @@ import java.util.Locale;
 
 /** Écran unique de l'application : jumelage, puis état et réglages. */
 public class Principale extends Activity {
-    static final String VERSION = "1.18.0";
-    static final int CODE = 26;
+    static final String VERSION = "1.19.0";
+    static final int CODE = 27;
     static final String ACTION_MAJ = "io.github.syncmaison.android.MAJ";
 
     private Reglages reglages;
@@ -179,7 +179,7 @@ public class Principale extends Activity {
     }
 
     // -- lien de jumelage (code QR de la Console Pi) ------------------------------
-    private String lienCode, lienServeur, lienLocale;
+    private String lienCode, lienServeur, lienLocale, lienEmpreinte = "";
 
     /** syncmaison://relier?c=ABCD-EFGH&s=https://…:8770&l=192.168.1.10 (ouvert par la page /relier du Pi). */
     private void lireLien(Intent intent) {
@@ -192,6 +192,8 @@ public class Principale extends Activity {
         lienCode = c.toUpperCase(Locale.ROOT);
         lienServeur = sv;
         lienLocale = l != null && l.matches("[A-Za-z0-9.:\\-]{1,64}") ? l : null;
+        String e = u.getQueryParameter("e");
+        lienEmpreinte = e != null && e.matches("[0-9a-fA-F]{64}") ? e.toLowerCase(Locale.ROOT) : "";
         if (reglages.relie()) proposerNouvelleCle();
     }
 
@@ -237,6 +239,10 @@ public class Principale extends Activity {
     /** Garde la clé reçue du Pi (jamais affichée) et la met aussi dans le compte Contacts et calendriers. */
     void enregistrerJumelage(String serveur, String locale, JSONObject r) throws org.json.JSONException {
         String jeton = r.getString("jeton");
+        if (r.has("_ca")) {
+            reglages.p.edit().putString("ca_pem", r.getString("_ca")).commit();
+            CertificatMaison.definir(r.getString("_ca"));
+        }
         reglages.p.edit().putString("serveur", Api.sansBarre(serveur)).putString("adresse_locale", locale)
                 .putString("jeton", jeton).putString("appareil", r.getString("appareil"))
                 .putString("utilisateur", r.optString("utilisateur", "")).commit();
@@ -335,15 +341,19 @@ public class Principale extends Activity {
                                 api.choisir();
                                 r = api.moi(15000).put("jeton", code);
                             } else {
-                                r = new Api(serveur, "", locale).appairer(code);
+                                CertificatMaison.definir("");  // nouveau serveur : son certificat arrive avec le code
+                                r = new Api(serveur, "", locale).attendre(lienEmpreinte).appairer(code);
                             }
                             enregistrerJumelage(serveur, locale, r);
                             lienCode = lienServeur = lienLocale = null;
+                            lienEmpreinte = "";
                         } catch (Api.ErreurServeur e) {
+                            CertificatMaison.init(Principale.this);  // jumelage raté : on garde l'ancien
                             erreur = e.code == 404
                                     ? T.t("Le serveur du Pi doit d'abord être mis à jour (version 1.5).")
                                     : e.getMessage();
                         } catch (Exception e) {
+                            CertificatMaison.init(Principale.this);
                             erreur = T.t("Serveur injoignable.\n\n") + detail(e);
                         }
                         final String message = erreur;

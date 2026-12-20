@@ -47,7 +47,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "1.10.0"
+VERSION = "1.11.0"
 CONFIG_DEFAUT = "/etc/piadmin/config.toml"
 ICI = Path(__file__).resolve().parent
 
@@ -1964,11 +1964,12 @@ def installer_syncmaison(config: Config, fichier: str) -> dict:
             if not n.startswith(racine) or n.endswith("/") or ".." in n.split("/"):
                 continue
             rel = n[len(racine):]
-            if rel in ("syncmaison_serveur.py", "tri.py") or (rel.startswith("donnees/") and rel.count("/") == 1):
+            if rel in ("syncmaison_serveur.py", "tri.py", "qr.py") or (
+                    rel.split("/")[0] in ("donnees", "web", "langues") and rel.count("/") == 1):
                 nouveaux[rel] = z.read(n)
     if "syncmaison_serveur.py" not in nouveaux:
         raise Erreur("le zip n'a pas le serveur")
-    for nom in ("syncmaison_serveur.py", "tri.py"):
+    for nom in ("syncmaison_serveur.py", "tri.py", "qr.py"):
         if nom in nouveaux:
             try:
                 compile(nouveaux[nom], nom, "exec")

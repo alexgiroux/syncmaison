@@ -3,7 +3,9 @@ from __future__ import annotations
 from .langue import T
 
 import base64
+import hashlib
 import json
+import ssl
 from pathlib import Path
 import re
 from urllib.parse import parse_qs, quote, urlsplit
@@ -31,6 +33,64 @@ class AdaptateurNomFixe(HTTPAdapter):
         super().init_poolmanager(*args, **kwargs)
 
 
+class AdaptateurCertificatMaison(HTTPAdapter):
+    """Serveur avec certificat maison (tls = "auto") : on n'accepte QUE son certificat racine,
+    reçu au jumelage. L'adresse (IP qui change, nom.local) n'a pas besoin de correspondre."""
+
+    def __init__(self, cafile: str, **kw):
+        self.cafile = cafile
+        super().__init__(**kw)
+
+    def init_poolmanager(self, *args, **kwargs):
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_REQUIRED
+        ctx.load_verify_locations(cafile=self.cafile)
+        kwargs["ssl_context"] = ctx
+        kwargs["assert_hostname"] = False
+        super().init_poolmanager(*args, **kwargs)
+
+
+def empreinte_pem(pem: str) -> str:
+    return hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest()
+
+
+def recuperer_ca(base: str, attendue: str = "") -> str:
+    """Certificat racine maison du serveur (vide s'il a un vrai certificat, ex. Let's Encrypt).
+    Si le lien de jumelage donnait une empreinte, elle doit correspondre : sinon quelqu'un
+    se fait passer pour le serveur."""
+    if not base.startswith("https://"):
+        return ""
+    try:  # première rencontre : rien à vérifier encore, on compare ensuite l'empreinte
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            r = requests.get(base + "/api/certificat", timeout=15, verify=False)
+        pem = r.json().get("ca", "") if r.ok else ""
+    except (requests.RequestException, ValueError):
+        pem = ""
+    if not pem:
+        if attendue:
+            raise RuntimeError(T("Le serveur ne présente pas le certificat attendu. Jumelage annulé."))
+        return ""
+    if attendue and empreinte_pem(pem) != attendue.lower():
+        raise RuntimeError(T("L'empreinte du certificat ne correspond pas : quelqu'un se fait peut-être "
+                             "passer pour ton serveur. Jumelage annulé."))
+    return pem
+
+
+def analyser_lien(texte: str) -> dict:
+    """Comme analyser_jumelage, avec en plus l'empreinte du certificat (« e= »)."""
+    texte = texte.strip()
+    if texte.startswith(("https://", "http://")):
+        u = urlsplit(texte)
+        p = parse_qs(u.fragment)
+        return {"code": p.get("c", [""])[0].strip(), "serveur": f"{u.scheme}://{u.netloc}",
+                "locale": p.get("l", [""])[0].strip(), "empreinte": p.get("e", [""])[0].strip().lower()}
+    return {"code": texte, "serveur": "", "locale": "", "empreinte": ""}
+
+
 def analyser_jumelage(texte: str) -> tuple[str, str, str]:
     """Code de jumelage tapé, ou lien de la Console Pi (https://…:8770/relier#c=ABCD-EFGH&l=192.168.1.10).
     Retourne (code ou jeton, adresse publique ou "", adresse locale ou "")."""
@@ -51,8 +111,12 @@ class Api:
     """Parle au serveur. À la maison, passe directement par l'IP locale du Pi
     (plus rapide) ; ailleurs, par l'adresse publique (DuckDNS)."""
 
-    def __init__(self, serveur: str, jeton: str, delai: float = 60, adresse_locale: str = ""):
+    def __init__(self, serveur: str, jeton: str, delai: float = 60, adresse_locale: str = "",
+                 ca: str = "", empreinte_attendue: str = ""):
         self.publique = serveur.rstrip("/")
+        self.ca = ca  # fichier du certificat racine maison (vide = certificats publics habituels)
+        self.ca_pem = ""  # reçu au jumelage, à enregistrer par l'appelant
+        self.empreinte_attendue = empreinte_attendue
         self.serveur = self.publique
         self.mode = "distance"
         self.session = requests.Session()
@@ -64,8 +128,16 @@ class Api:
             # « 192.168.1.10 » prend le même port que l'adresse publique ; « 192.168.1.10:8770 » est gardé tel quel.
             port = f":{u.port}" if u.port and ":" not in adresse_locale else ""
             self.locale = f"{u.scheme}://{adresse_locale}{port}"
-            if u.scheme == "https":
+            if u.scheme == "https" and not ca:
                 self.session.mount(self.locale + "/", AdaptateurNomFixe(u.hostname))
+        if ca:
+            self._monter_ca(ca)
+
+    def _monter_ca(self, ca: str):
+        self.ca = ca
+        self.session.verify = ca  # seulement ce certificat racine, pas ceux du système
+        for base in {self.publique, self.locale} - {""}:
+            self.session.mount(base + "/", AdaptateurCertificatMaison(ca))
 
     def choisir(self) -> str:
         """Choisit la meilleure route vers le serveur. Retourne « maison » ou « distance »."""
@@ -109,6 +181,15 @@ class Api:
         derniere = None
         for base in ([self.locale] if self.locale else []) + [self.publique]:
             try:
+                if not self.ca:
+                    pem = recuperer_ca(base, self.empreinte_attendue)
+                    if pem:
+                        import tempfile
+                        f = tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False)
+                        f.write(pem)
+                        f.close()
+                        self.ca_pem = pem
+                        self._monter_ca(f.name)
                 r = self.session.post(base + "/api/appairage", json={"code": code}, timeout=15,
                                       headers={"Authorization": None})
             except requests.RequestException as e:

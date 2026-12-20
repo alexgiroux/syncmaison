@@ -29,6 +29,7 @@ public final class T {
             l = c.getSharedPreferences("reglages", Context.MODE_PRIVATE).getString("langue", "");
         } catch (Exception ignore) { }
         choisir(l);
+        CertificatMaison.init(c);  // même point d'entrée partout : activités, services, tuiles
     }
 
     public static synchronized String code() {

@@ -1,0 +1,237 @@
+<!doctype html><html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SyncMaison"><meta name="theme-color" content="#3584e4">
+<link rel="manifest" href="/app/manifest.json"><link rel="apple-touch-icon" href="/app/icone.png">
+<link rel="icon" href="/app/icone.svg"><title>SyncMaison</title>
+<style>
+:root{--f:#fafafa;--c:#fff;--t:#222;--g:#666;--b:#3584e4}
+@media(prefers-color-scheme:dark){:root{--f:#1e1e1e;--c:#2a2a2a;--t:#eee;--g:#aaa}}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--f);color:var(--t);
+padding:env(safe-area-inset-top) 0 calc(4.2em + env(safe-area-inset-bottom))}
+header{padding:1em 1em .3em;font-size:1.4em;font-weight:700}main{padding:0 1em}
+.carte{background:var(--c);border-radius:14px;padding:1em;margin:.8em 0;box-shadow:0 1px 3px #0002}
+button,.bouton{background:var(--b);color:#fff;border:0;border-radius:2em;padding:.7em 1.3em;font:inherit;font-weight:600;
+display:inline-block;text-align:center;cursor:pointer}button.s{background:#8883;color:var(--t)}
+input,select,textarea{font:inherit;padding:.6em;border:1px solid #8886;border-radius:10px;width:100%;background:var(--c);color:var(--t)}
+small,.g{color:var(--g)}nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);border-top:1px solid #8884;
+padding-bottom:env(safe-area-inset-bottom)}nav button{flex:1;background:none;color:var(--g);border-radius:0;padding:.6em 0;font-size:.8em;font-weight:500}
+nav button.on{color:var(--b)}nav b{display:block;font-size:1.5em}
+ul.liste{list-style:none;padding:0;margin:0}ul.liste li{padding:.75em .2em;border-bottom:1px solid #8883;display:flex;gap:.6em;align-items:center;cursor:pointer}
+ul.liste li span:last-child{margin-left:auto;font-size:.85em}.barre{height:8px;background:#8883;border-radius:4px;overflow:hidden}
+.barre div{height:100%;background:var(--b);width:0}img.apercu{max-width:100%;border-radius:10px}
+</style>
+<header id="titre">SyncMaison</header>
+<main>
+<section id="v-relier" hidden><div class="carte">
+<p>Entre le code de jumelage affiché sur le serveur (Console Pi ou page « Serveur » de ton ordinateur).</p>
+<input id="code" placeholder="ABCD-EFGH" autocapitalize="characters" autocomplete="off" maxlength="9">
+<p><button id="b-relier">Relier</button></p><p id="err-relier" style="color:#e01b24"></p></div>
+<p class="g"><small>🔒 Tes fichiers restent sur ton serveur, à la maison. Aucun nuage, aucun abonnement.</small></p></section>
+
+<section id="v-fichiers" hidden>
+<select id="dossier"></select><p id="chemin" class="g"></p><div id="apercu"></div><ul class="liste" id="liste"></ul></section>
+
+<section id="v-photos" hidden><div class="carte">
+<p>Envoie les photos et vidéos de cet appareil dans <b>Images</b> sur ton serveur.</p>
+<label class="bouton">Choisir des photos<input id="photos" type="file" accept="image/*,video/*" multiple hidden></label>
+<p id="etat-photos" class="g"></p><div class="barre"><div id="barre"></div></div></div>
+<p class="g"><small>Les photos déjà envoyées sont sautées. Garde l'app ouverte pendant l'envoi.</small></p></section>
+
+<section id="v-pp" hidden><div class="carte" id="pp-phrase" hidden>
+<p>Le presse-papier est chiffré avec ta phrase secrète (la même que sur tes autres appareils). Le serveur ne peut pas le lire.</p>
+<input id="phrase" type="password" autocomplete="off" placeholder="Phrase secrète"><p><button id="b-phrase">Enregistrer</button></p></div>
+<div class="carte" id="pp-ok" hidden>
+<p><button id="b-recevoir">Recevoir</button> <button class="s" id="b-copier">Copier</button></p>
+<textarea id="texte" rows="6" placeholder="Texte à envoyer à tes appareils"></textarea>
+<p><button id="b-envoyer">Envoyer</button> <span id="etat-pp" class="g"></span></p></div></section>
+
+<section id="v-reglages" hidden>
+<div class="carte"><p><b>Contacts, agendas et icône</b></p>
+<p class="g">Installe le profil SyncMaison : tes contacts et agendas arrivent dans les apps d'Apple, et l'icône SyncMaison sur l'écran d'accueil.</p>
+<button id="b-profil">Installer le profil</button>
+<ol class="g"><li>Touche « Autoriser », puis ouvre Réglages › Profil téléchargé › Installer.</li>
+<li>Réglages › Général › Informations › Réglages des certificats : active « SyncMaison » (seulement si ton serveur n'a pas de domaine).</li></ol></div>
+<div class="carte"><p><b>Cet appareil</b> : <span id="moi"></span></p><button class="s" id="b-oublier">Oublier ce serveur</button></div>
+</section>
+</main>
+<nav id="nav" hidden><button data-v="fichiers"><b>📁</b>Fichiers</button><button data-v="photos"><b>📷</b>Photos</button>
+<button data-v="pp"><b>📋</b>Presse-papier</button><button data-v="reglages"><b>⚙️</b>Réglages</button></nav>
+<script>
+"use strict";
+const TR = {
+en: {"Entre le code de jumelage affiché sur le serveur (Console Pi ou page « Serveur » de ton ordinateur).":"Enter the pairing code shown on the server (Pi Console or the “Server” page on your computer).","Relier":"Link","🔒 Tes fichiers restent sur ton serveur, à la maison. Aucun nuage, aucun abonnement.":"🔒 Your files stay on your server, at home. No cloud, no subscription.","Envoie les photos et vidéos de cet appareil dans":"Send this device's photos and videos to","sur ton serveur.":"on your server.","Choisir des photos":"Choose photos","Les photos déjà envoyées sont sautées. Garde l'app ouverte pendant l'envoi.":"Photos already sent are skipped. Keep the app open while sending.","Le presse-papier est chiffré avec ta phrase secrète (la même que sur tes autres appareils). Le serveur ne peut pas le lire.":"The clipboard is encrypted with your passphrase (the same as on your other devices). The server can't read it.","Phrase secrète":"Passphrase","Enregistrer":"Save","Recevoir":"Receive","Copier":"Copy","Texte à envoyer à tes appareils":"Text to send to your devices","Envoyer":"Send","Contacts, agendas et icône":"Contacts, calendars and icon","Installe le profil SyncMaison : tes contacts et agendas arrivent dans les apps d'Apple, et l'icône SyncMaison sur l'écran d'accueil.":"Install the SyncMaison profile: your contacts and calendars appear in Apple's apps, and the SyncMaison icon on your Home Screen.","Installer le profil":"Install the profile","Touche « Autoriser », puis ouvre Réglages › Profil téléchargé › Installer.":"Tap “Allow”, then open Settings › Profile Downloaded › Install.","Réglages › Général › Informations › Réglages des certificats : active « SyncMaison » (seulement si ton serveur n'a pas de domaine).":"Settings › General › About › Certificate Trust Settings: turn on “SyncMaison” (only if your server has no domain).","Cet appareil":"This device","Oublier ce serveur":"Forget this server","Fichiers":"Files","Photos":"Photos","Presse-papier":"Clipboard","Réglages":"Settings","Bureau":"Desktop","Documents":"Documents","Musique":"Music","Images":"Pictures","Vidéos":"Videos","Téléchargements":"Downloads","(vide)":"(empty)","Envoi de":"Sending","sur":"of","Terminé :":"Done:","envoyées,":"sent,","déjà là.":"already there.","Envoyé ✔":"Sent ✔","Rien de nouveau.":"Nothing new.","Copié ✔":"Copied ✔","Phrase secrète incorrecte ?":"Wrong passphrase?","Code invalide ou expiré.":"Invalid or expired code.","Serveur injoignable.":"Server unreachable.","Oublier ce serveur ? Touche encore pour confirmer.":"Forget this server? Tap again to confirm.","de":"from","Ouvrir":"Open"},
+es: {"Entre le code de jumelage affiché sur le serveur (Console Pi ou page « Serveur » de ton ordinateur).":"Introduce el código de vinculación que muestra el servidor (Consola Pi o la página «Servidor» de tu ordenador).","Relier":"Vincular","🔒 Tes fichiers restent sur ton serveur, à la maison. Aucun nuage, aucun abonnement.":"🔒 Tus archivos se quedan en tu servidor, en casa. Sin nube, sin suscripción.","Envoie les photos et vidéos de cet appareil dans":"Envía las fotos y vídeos de este dispositivo a","sur ton serveur.":"en tu servidor.","Choisir des photos":"Elegir fotos","Les photos déjà envoyées sont sautées. Garde l'app ouverte pendant l'envoi.":"Las fotos ya enviadas se omiten. Mantén la app abierta durante el envío.","Le presse-papier est chiffré avec ta phrase secrète (la même que sur tes autres appareils). Le serveur ne peut pas le lire.":"El portapapeles se cifra con tu frase secreta (la misma que en tus otros dispositivos). El servidor no puede leerlo.","Phrase secrète":"Frase secreta","Enregistrer":"Guardar","Recevoir":"Recibir","Copier":"Copiar","Texte à envoyer à tes appareils":"Texto para enviar a tus dispositivos","Envoyer":"Enviar","Contacts, agendas et icône":"Contactos, calendarios e icono","Installe le profil SyncMaison : tes contacts et agendas arrivent dans les apps d'Apple, et l'icône SyncMaison sur l'écran d'accueil.":"Instala el perfil SyncMaison: tus contactos y calendarios aparecen en las apps de Apple, y el icono SyncMaison en la pantalla de inicio.","Installer le profil":"Instalar el perfil","Touche « Autoriser », puis ouvre Réglages › Profil téléchargé › Installer.":"Toca «Permitir» y abre Ajustes › Perfil descargado › Instalar.","Réglages › Général › Informations › Réglages des certificats : active « SyncMaison » (seulement si ton serveur n'a pas de domaine).":"Ajustes › General › Información › Ajustes de confianza de certificados: activa «SyncMaison» (solo si tu servidor no tiene dominio).","Cet appareil":"Este dispositivo","Oublier ce serveur":"Olvidar este servidor","Fichiers":"Archivos","Photos":"Fotos","Presse-papier":"Portapapeles","Réglages":"Ajustes","Bureau":"Escritorio","Documents":"Documentos","Musique":"Música","Images":"Imágenes","Vidéos":"Vídeos","Téléchargements":"Descargas","(vide)":"(vacío)","Envoi de":"Enviando","sur":"de","Terminé :":"Listo:","envoyées,":"enviadas,","déjà là.":"ya estaban.","Envoyé ✔":"Enviado ✔","Rien de nouveau.":"Nada nuevo.","Copié ✔":"Copiado ✔","Phrase secrète incorrecte ?":"¿Frase secreta incorrecta?","Code invalide ou expiré.":"Código no válido o caducado.","Serveur injoignable.":"Servidor inaccesible.","Oublier ce serveur ? Touche encore pour confirmer.":"¿Olvidar este servidor? Toca otra vez para confirmar.","de":"de","Ouvrir":"Abrir"}
+}[(navigator.language || "fr").slice(0, 2)] || {};
+const T = t => TR[t] || t;
+for (const e of document.querySelectorAll("p,b,small,button,li,label,span,header")) for (const n of e.childNodes)
+  if (n.nodeType === 3 && n.textContent.trim() && TR[n.textContent.trim()]) n.textContent = n.textContent.replace(n.textContent.trim(), TR[n.textContent.trim()]);
+for (const e of document.querySelectorAll("[placeholder]")) e.placeholder = T(e.placeholder);
+
+const $ = id => document.getElementById(id);
+const DOSSIERS = {bureau: "Bureau", documents: "Documents", musique: "Musique", images: "Images", videos: "Vidéos", telechargements: "Téléchargements"};
+let jeton = localStorage.getItem("jeton"), appareil = localStorage.getItem("appareil") || "";
+
+async function api(chemin, options = {}) {
+  const r = await fetch("/api/" + chemin, {...options, headers: {...(options.headers || {}), Authorization: "Bearer " + jeton}});
+  if (r.status === 401) { oublier(); throw new Error("401"); }
+  return r;
+}
+function voir(nom) {
+  for (const s of document.querySelectorAll("main section")) s.hidden = s.id !== "v-" + nom;
+  for (const b of document.querySelectorAll("nav button")) b.classList.toggle("on", b.dataset.v === nom);
+  if (nom === "fichiers") lister();
+  if (nom === "pp") { $("pp-phrase").hidden = !!localStorage.getItem("phrase"); $("pp-ok").hidden = !localStorage.getItem("phrase"); }
+}
+function oublier() { localStorage.clear(); jeton = null; demarrer(); }
+
+// --- jumelage --------------------------------------------------------------
+async function relier(code) {
+  $("err-relier").textContent = "";
+  try {
+    const r = await fetch("/api/appairage", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({code})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(r.status === 403 ? T("Code invalide ou expiré.") : d.erreur);
+    jeton = d.jeton; appareil = d.appareil;
+    localStorage.setItem("jeton", jeton); localStorage.setItem("appareil", appareil);
+    demarrer();
+  } catch (e) { $("err-relier").textContent = e.message === "Failed to fetch" ? T("Serveur injoignable.") : e.message; }
+}
+$("b-relier").onclick = () => relier($("code").value);
+
+// --- fichiers --------------------------------------------------------------
+let entrees = [], dossierCourant = "documents", sous = "";
+$("dossier").replaceChildren(...Object.entries(DOSSIERS).map(([k, v]) => new Option(T(v), k)));
+$("dossier").value = dossierCourant;
+$("dossier").onchange = () => { dossierCourant = $("dossier").value; sous = ""; lister(); };
+async function lister(recharger = true) {
+  if (recharger) {
+    const r = await api(`dossiers/${dossierCourant}/changements?depuis=0`);
+    entrees = (await r.json()).entrees.filter(e => !e.supprime);
+  }
+  $("chemin").textContent = sous ? "/" + sous : "";
+  $("apercu").replaceChildren();
+  const prefixe = sous ? sous + "/" : "", dossiers = new Set(), fichiers = [];
+  for (const e of entrees) {
+    if (!e.chemin.startsWith(prefixe)) continue;
+    const reste = e.chemin.slice(prefixe.length), i = reste.indexOf("/");
+    if (i >= 0) dossiers.add(reste.slice(0, i)); else fichiers.push(e);
+  }
+  const ul = $("liste"); ul.replaceChildren();
+  const ligne = (icone, nom, droite, action) => {
+    const li = document.createElement("li");
+    for (const [t, c] of [[icone, ""], [nom, ""], [droite, "g"]]) li.append(Object.assign(document.createElement("span"), {textContent: t, className: c}));
+    li.onclick = action; ul.append(li);
+  };
+  if (sous) ligne("⬆️", "..", "", () => { sous = sous.includes("/") ? sous.slice(0, sous.lastIndexOf("/")) : ""; lister(false); });
+  for (const d of [...dossiers].sort((a, b) => a.localeCompare(b))) ligne("📁", d, "", () => { sous = prefixe + d; lister(false); });
+  for (const f of fichiers.sort((a, b) => a.chemin.localeCompare(b.chemin)))
+    ligne(/\.(jpe?g|png|heic|gif|webp)$/i.test(f.chemin) ? "🖼️" : "📄", f.chemin.slice(prefixe.length), taille(f.taille), () => ouvrir(f));
+  if (!ul.children.length) ul.append(Object.assign(document.createElement("li"), {textContent: T("(vide)"), className: "g"}));
+}
+const taille = o => o > 1e9 ? (o / 1e9).toFixed(1) + " Go" : o > 1e6 ? (o / 1e6).toFixed(1) + " Mo" : Math.ceil(o / 1e3) + " ko";
+async function ouvrir(f) {
+  const r = await api(`dossiers/${dossierCourant}/fichier?chemin=${encodeURIComponent(f.chemin)}`);
+  const nom = f.chemin.split("/").pop(), blob = await r.blob();
+  const fichier = new File([blob], nom, {type: blob.type});
+  if (navigator.canShare && navigator.canShare({files: [fichier]})) {  // Enregistrer dans Fichiers ou Photos
+    try { await navigator.share({files: [fichier]}); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const url = URL.createObjectURL(blob), a = Object.assign(document.createElement("a"), {href: url, download: nom, textContent: T("Ouvrir") + " " + nom});
+  a.className = "bouton"; $("apercu").replaceChildren(a); scrollTo(0, 0);
+}
+
+// --- photos -----------------------------------------------------------------
+$("photos").onchange = async () => {
+  const liste = [...$("photos").files]; let envoyees = 0, deja = 0;
+  const dossierPhotos = "Appareil photo " + appareil;
+  for (const [i, f] of liste.entries()) {
+    $("etat-photos").textContent = `${T("Envoi de")} ${f.name} (${i + 1} ${T("sur")} ${liste.length})`;
+    $("barre").style.width = (100 * i / liste.length) + "%";
+    const chemin = dossierPhotos + "/" + f.name;
+    const e = (await (await api(`dossiers/images/entree?chemin=${encodeURIComponent(chemin)}`)).json()).entree;
+    if (e && !e.supprime && e.taille === f.size) { deja++; continue; }
+    const q = new URLSearchParams({chemin, base: e ? e.version : 0, mtime: (f.lastModified || Date.now()) / 1000});
+    const r = await api(`dossiers/images/fichier?${q}`, {method: "PUT", body: f});
+    if (r.ok) envoyees++;
+  }
+  $("barre").style.width = "100%";
+  $("etat-photos").textContent = `${T("Terminé :")} ${envoyees} ${T("envoyées,")} ${deja} ${T("déjà là.")}`;
+  $("photos").value = "";
+};
+
+// --- presse-papier (Fernet, compatible avec les apps PC et Android) ----------
+const enc = new TextEncoder(), dec = new TextDecoder();
+async function cles() {
+  const base = await crypto.subtle.importKey("raw", enc.encode(localStorage.getItem("phrase")), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({name: "PBKDF2", hash: "SHA-256", salt: enc.encode("syncmaison-wifi-v1"), iterations: 600000}, base, 256));
+  return {signe: await crypto.subtle.importKey("raw", bits.slice(0, 16), {name: "HMAC", hash: "SHA-256"}, false, ["sign", "verify"]),
+          chiffre: await crypto.subtle.importKey("raw", bits.slice(16), "AES-CBC", false, ["encrypt", "decrypt"])};
+}
+let clesCache = null;
+const b64u = b => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_");
+const deb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+async function chiffrer(texte) {
+  const k = clesCache ||= await cles(), iv = crypto.getRandomValues(new Uint8Array(16));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-CBC", iv}, k.chiffre, enc.encode(texte)));
+  const d = new Uint8Array(25 + ct.length); d[0] = 0x80;
+  new DataView(d.buffer).setBigUint64(1, BigInt(Math.floor(Date.now() / 1000))); d.set(iv, 9); d.set(ct, 25);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", k.signe, d));
+  const tout = new Uint8Array(d.length + 32); tout.set(d); tout.set(mac, d.length); return b64u(tout);
+}
+async function dechiffrer(jetonF) {
+  const k = clesCache ||= await cles(), t = deb64u(jetonF), d = t.slice(0, -32);
+  if (!await crypto.subtle.verify("HMAC", k.signe, t.slice(-32), d)) throw new Error("mac");
+  return dec.decode(await crypto.subtle.decrypt({name: "AES-CBC", iv: d.slice(9, 25)}, k.chiffre, d.slice(25)));
+}
+$("b-phrase").onclick = () => { if ($("phrase").value) { localStorage.setItem("phrase", $("phrase").value); clesCache = null; voir("pp"); } };
+let versionPP = 0;
+$("b-recevoir").onclick = async () => {
+  $("etat-pp").textContent = "…";
+  const o = await (await api("objets/presse-papier/dernier?apres=-1&attendre=0")).json();
+  versionPP = o.version || 0;
+  if (!o.contenu) { $("etat-pp").textContent = T("Rien de nouveau."); return; }
+  try {
+    const d = JSON.parse(await dechiffrer(atob(o.contenu)));
+    $("texte").value = d.texte; $("etat-pp").textContent = d.appareil ? T("de") + " " + d.appareil : "";
+  } catch (e) { $("etat-pp").textContent = T("Phrase secrète incorrecte ?"); }
+};
+$("b-copier").onclick = async () => { await navigator.clipboard.writeText($("texte").value); $("etat-pp").textContent = T("Copié ✔"); };
+$("b-envoyer").onclick = async () => {
+  const corps = await chiffrer(JSON.stringify({texte: $("texte").value, appareil, quand: Date.now() / 1000}));
+  for (let essai = 0; essai < 3; essai++) {
+    const r = await api(`objets/presse-papier/dernier?base=${versionPP}`, {method: "PUT", body: corps});
+    const d = await r.json();
+    if (r.ok) { versionPP = d.version; $("etat-pp").textContent = T("Envoyé ✔"); return; }
+    versionPP = d.version || versionPP;
+  }
+};
+
+// --- réglages ----------------------------------------------------------------
+$("b-profil").onclick = async () => {
+  const d = await (await api("profil-apple", {method: "POST"})).json();
+  location.href = d.url;
+};
+let confirmerOubli = 0;
+$("b-oublier").onclick = () => {
+  if (Date.now() - confirmerOubli < 4000) return oublier();
+  confirmerOubli = Date.now(); $("b-oublier").textContent = T("Oublier ce serveur ? Touche encore pour confirmer.");
+};
+for (const b of document.querySelectorAll("nav button")) b.onclick = () => voir(b.dataset.v);
+
+function demarrer() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.get("j")) { jeton = p.get("j"); localStorage.setItem("jeton", jeton); }  // icône installée par le profil
+  if (location.hash) history.replaceState(null, "", location.pathname);  // ni code ni clé dans l'historique
+  $("nav").hidden = !jeton;
+  if (!jeton) {
+    voir("relier");
+    if (p.get("c")) relier(p.get("c"));
+    return;
+  }
+  if (!appareil) api("moi").then(r => r.json()).then(d => { appareil = d.appareil; localStorage.setItem("appareil", appareil); $("moi").textContent = appareil; });
+  $("moi").textContent = appareil;
+  voir("fichiers");
+}
+demarrer();
+</script></html>

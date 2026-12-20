@@ -8,9 +8,9 @@ import markdown
 
 RACINE = Path(__file__).resolve().parent.parent
 LANGUES = [("fr", "README.fr.md", "Français"), ("en", "README.md", "English"), ("es", "README.es.md", "Español")]
-TITRES = {"fr": "SyncMaison : la synchro maison pour Linux et Android",
-          "en": "SyncMaison: home sync for Linux and Android",
-          "es": "SyncMaison: sincronización casera para Linux y Android"}
+TITRES = {"fr": "SyncMaison : votre propre nuage à la maison, sans abonnement, vos données restent chez vous",
+          "en": "SyncMaison: your own cloud at home. No subscription, your data stays in your home",
+          "es": "SyncMaison: tu propia nube en casa, sin suscripción, tus datos se quedan en tu casa"}
 
 sections = []
 for code, fichier, nom in LANGUES:

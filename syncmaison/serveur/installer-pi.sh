@@ -61,10 +61,12 @@ choisir() {  # $1 = question, puis paires « clé » « texte » ; affiche la cl
 }
 
 installer_programme() {
-  apt-get install -y -q python3 libimage-exiftool-perl >/dev/null
-  install -d -m 755 /etc/syncmaison /opt/syncmaison /opt/syncmaison/donnees
+  apt-get install -y -q python3 python3-cryptography libimage-exiftool-perl >/dev/null
+  install -d -m 755 /etc/syncmaison /opt/syncmaison /opt/syncmaison/donnees /opt/syncmaison/web /opt/syncmaison/langues
   install -m 755 "$ICI/syncmaison_serveur.py" /opt/syncmaison/syncmaison_serveur.py
-  install -m 644 "$ICI/tri.py" /opt/syncmaison/tri.py
+  install -m 644 "$ICI/tri.py" "$ICI/qr.py" /opt/syncmaison/
+  install -m 644 "$ICI"/web/* /opt/syncmaison/web/
+  install -m 644 "$ICI"/langues/* /opt/syncmaison/langues/
   install -m 644 "$ICI"/donnees/* /opt/syncmaison/donnees/
   sed -n 's/^VERSION = "\([^"]*\)".*/\1/p' "$ICI/syncmaison_serveur.py" > /opt/syncmaison/VERSION
   cat > /usr/local/bin/syncmaison-serveur <<'EOF'
@@ -280,6 +282,8 @@ appareils = "/etc/syncmaison/appareils.json"
 jours_versions = 60
 certificat = "$CERT"
 cle = "$CLE"
+# Sans domaine : HTTPS avec un certificat maison, reconnu par les appareils au jumelage.
+tls = "$([ -n "$CERT" ] && echo "" || echo auto)"
 EOF
 [ -s /etc/syncmaison/appareils.json ] || echo '{}' > /etc/syncmaison/appareils.json
 chown "$UTIL:$GROUPE" /etc/syncmaison/appareils.json; chmod 600 /etc/syncmaison/appareils.json
@@ -296,10 +300,10 @@ systemctl --no-pager status syncmaison-serveur | head -5 || true
 
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 if [ -n "$CERT" ]; then
-  SUITE="Dans ton routeur, redirige le port TCP $PORT vers ce Pi ($IP) pour la synchro hors de la maison."
+  SUITE="$(t "Dans ton routeur, redirige le port TCP %s vers ce Pi (%s) pour la synchro hors de la maison." "$PORT" "$IP")"
 elif [ -n "$DOMAINE" ]; then
-  SUITE="Pas encore de HTTPS : n'ouvre PAS le port $PORT sur ton routeur.\nPour la synchro hors de la maison : sudo ./activer-https.sh"
+  SUITE="$(t "HTTPS avec certificat maison : n'ouvre PAS encore le port %s sur ton routeur.\nPour un vrai certificat (hors de la maison) : sudo ./activer-https.sh" "$PORT")"
 else
-  SUITE="Synchro à la maison seulement (adresse http://$IP:$PORT)."
+  SUITE="$(t "Synchro à la maison (adresse https://%s:%s, certificat maison reconnu au jumelage)." "$IP" "$PORT")"
 fi
 dire "$(t "C'est installé !\n\nDossier : %s\n%s\n\nPour relier un appareil : Console Pi › SyncMaison › « Relier un nouvel appareil »\n(ou : sudo syncmaison-serveur ajouter-appareil NOM)." "$STOCKAGE" "$SUITE")"

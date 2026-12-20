@@ -28,6 +28,21 @@ def detecter() -> str:
         v = os.environ.get(var, "")
         if v and v not in ("C", "POSIX", "C.UTF-8"):
             return v.split(":")[0][:2].lower()
+    import sys
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            return locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(), "fr")[:2].lower()
+        except Exception:
+            pass
+    if sys.platform == "darwin":
+        try:
+            import subprocess
+            sortie = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True,
+                                    text=True, timeout=5).stdout
+            return sortie.split('"')[1][:2].lower()
+        except Exception:
+            pass
     try:
         return (locale.getlocale()[0] or "fr")[:2].lower()
     except ValueError:

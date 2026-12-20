@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SyncMaison</title>
-<meta name="description" content="SyncMaison: home sync for Linux and Android">
+<meta name="description" content="SyncMaison: your own cloud at home. No subscription, your data stays in your home">
 <link rel="icon" href="icone.svg">
 <style>
 :root { --fond:#fafafb; --carte:#fff; --texte:#1e1e22; --discret:#6e6e76; --accent:#3584e4; --bord:rgba(0,0,0,.08); }
@@ -33,8 +33,57 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 <main>
 <article lang="fr" id="fr" hidden>
 <h1>SyncMaison</h1>
-<p><strong>SyncMaison synchronise tes PC Linux et tes appareils Android avec un Raspberry Pi, chez toi.</strong> Tu n'as besoin ni de nuage ni de compte. Le Pi range tout sur son stockage interne, sur un disque USB ou sur ton NAS.</p>
-<p>C'est l'équivalent maison de OneDrive et de la Sauvegarde Windows, pour Linux. Tout est codé de zéro en Python (serveur et app PC) et en Java (app Android), sans bibliothèque externe lourde. Le code est ouvert : tu peux tout lire et tout vérifier.</p>
+<h3>Ton propre nuage, chez toi. Aucun abonnement à payer. Tes données ne quittent jamais ta maison.</h3>
+<p>SyncMaison remplace OneDrive, iCloud et Google Drive par un serveur qui t'appartient : un Raspberry Pi, un vieux PC, ton ordinateur Windows ou ton Mac. Tes fichiers, tes photos, tes contacts et tes calendriers restent <strong>chez toi</strong>, sur ton disque ou ton NAS, et se synchronisent entre tous tes appareils.</p>
+<h2>Pourquoi SyncMaison ?</h2>
+<ul>
+<li>💸 <strong>Aucun abonnement.</strong> Pas de frais par mois pour plus d'espace : ta seule limite est la taille de ton disque.</li>
+<li>🏠 <strong>Tes données restent à la maison.</strong> Aucune entreprise ne garde tes fichiers. Personne ne peut les lire, les analyser, les vendre ou s'en servir pour entraîner une intelligence artificielle.</li>
+<li>🙈 <strong>Aucun compte, aucune pub, aucun pistage.</strong> Le serveur SyncMaison ne contacte aucun service extérieur : pas de télémétrie, pas de statistiques, pas de « nuage » caché.</li>
+<li>🔓 <strong>Code ouvert (GPL-3.0).</strong> Tout est ici. N'importe qui peut lire et vérifier ce que fait le logiciel.</li>
+<li>🖥️ <strong>Tous tes appareils.</strong> Linux, Windows, macOS, Android, iPhone et iPad.</li>
+</ul>
+<h2>Vie privée et sécurité</h2>
+<p>SyncMaison est conçu pour qu'<strong>aucune autre personne</strong> que toi ne puisse voir tes données, même sur ton propre Wi-Fi :</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>🔐 <strong>HTTPS partout, même à la maison</strong></td>
+<td>Le serveur crée son propre certificat. Chaque appareil le reçoit au jumelage et vérifie son <strong>empreinte</strong> (cachée dans le code QR). Un appareil pirate qui se ferait passer pour ton serveur est refusé.</td>
+</tr>
+<tr>
+<td>🚫 <strong>Rien en clair sur Internet</strong></td>
+<td>Sans HTTPS, le serveur refuse toute connexion qui ne vient pas de ta maison.</td>
+</tr>
+<tr>
+<td>🔑 <strong>Jumelage sûr</strong></td>
+<td>Code de 8 caractères, valide 15 minutes, une seule fois. 10 mauvais essais bloquent le jumelage 10 minutes.</td>
+</tr>
+<tr>
+<td>🧱 <strong>Anti-devinette</strong></td>
+<td>Les clés des appareils sont gardées hachées (SHA-256). Après 30 mauvaises clés, l'adresse est bloquée 10 minutes.</td>
+</tr>
+<tr>
+<td>🕵️ <strong>Chiffrement de bout en bout</strong></td>
+<td>Le presse-papier, les mots de passe Wi-Fi et le Bluetooth sont chiffrés <strong>sur tes appareils</strong> avec ta phrase secrète (AES-128 + HMAC-SHA256). Le serveur ne la connaît jamais.</td>
+</tr>
+<tr>
+<td>🛡️ <strong>Administration protégée</strong></td>
+<td>La page « Serveur » ne s'ouvre que sur l'ordinateur du serveur lui-même. La Console Pi demande un mot de passe et un code à deux facteurs.</td>
+</tr>
+<tr>
+<td>🍪 <strong>Aucun témoin, aucun traceur</strong></td>
+<td>Les pages n'utilisent ni cookies publicitaires ni scripts externes, et envoient des en-têtes de sécurité stricts.</td>
+</tr>
+</tbody>
+</table>
+<p>💡 <strong>Conseil :</strong> active le chiffrement du disque de ton serveur (BitLocker sur Windows, FileVault sur Mac, LUKS sur Linux) pour protéger tes données si l'appareil est volé.</p>
 <h2>Ce que ça fait</h2>
 <table>
 <thead>
@@ -57,16 +106,8 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 <td>Chaque personne a son dossier, ses contacts, ses calendriers et son presse-papier, bien séparés.</td>
 </tr>
 <tr>
-<td>📱 <strong>Android</strong></td>
-<td>Synchronise les dossiers et les photos de l'appareil photo, les contacts et les calendriers. Partage aussi le Wi-Fi, le Bluetooth et le presse-papier avec les PC.</td>
-</tr>
-<tr>
-<td>🧩 <strong>Applications Linux</strong></td>
-<td>Une app installée sur un PC (apt, Snap, Flatpak, .deb) est proposée sur les autres. Rien ne s'installe sans ton accord.</td>
-</tr>
-<tr>
-<td>🎨 <strong>Réglages GNOME, Wi-Fi, Bluetooth</strong></td>
-<td>Le thème, le fond d'écran, les raccourcis et les réseaux Wi-Fi passent d'un PC à l'autre. Les mots de passe Wi-Fi sont chiffrés.</td>
+<td>📷 <strong>Photos</strong></td>
+<td>Les photos du téléphone vont toutes seules sur le serveur. Il les range par pays (ou par pays et région) grâce au GPS, sans Internet.</td>
 </tr>
 <tr>
 <td>📋 <strong>Presse-papier partagé</strong></td>
@@ -74,23 +115,78 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 </tr>
 <tr>
 <td>📇 <strong>Contacts et calendriers</strong></td>
-<td>Un serveur CardDAV/CalDAV est intégré, donc pas besoin de Radicale ni de DAVx5.</td>
+<td>Serveur CardDAV/CalDAV intégré : aucun service de Google ou d'Apple nécessaire.</td>
 </tr>
 <tr>
-<td>🗺️ <strong>Tri des photos</strong></td>
-<td>Le Pi range les photos par pays (ou par pays et région) grâce à leur position GPS, sans Internet. Les vidéos vont dans Vidéos.</td>
-</tr>
-<tr>
-<td>🖥️ <strong>Console Pi</strong></td>
-<td>Une page web pour tout gérer : appareils, utilisateurs, mises à jour, Docker, services, fichiers, mémoire.</td>
-</tr>
-<tr>
-<td>🔒 <strong>Sécurité</strong></td>
-<td>HTTPS hors de la maison et appareils reliés par un code à usage unique (QR code). Les secrets sont chiffrés sur tes appareils avec ta phrase secrète, que le serveur ne voit jamais.</td>
+<td>🧩 <strong>Applications et réglages Linux</strong></td>
+<td>Une app installée sur un PC Linux est proposée sur les autres (avec ton accord). Le thème, les raccourcis et les réseaux Wi-Fi suivent aussi.</td>
 </tr>
 <tr>
 <td>🌍 <strong>Langues</strong></td>
 <td>Français, English, Español. Le choix se fait dans chaque app.</td>
+</tr>
+</tbody>
+</table>
+<h3>Selon l'appareil</h3>
+<table>
+<thead>
+<tr>
+<th>Fonction</th>
+<th style="text-align: center;">Linux (GNOME)</th>
+<th style="text-align: center;">Windows</th>
+<th style="text-align: center;">macOS</th>
+<th style="text-align: center;">Android</th>
+<th style="text-align: center;">iPhone / iPad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dossiers synchronisés</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">📂 voir et télécharger</td>
+</tr>
+<tr>
+<td>Envoi des photos</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">✅ automatique</td>
+<td style="text-align: center;">✅ quand tu les choisis</td>
+</tr>
+<tr>
+<td>Presse-papier chiffré</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅ (bouton)</td>
+</tr>
+<tr>
+<td>Contacts et calendriers</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">✅ (profil)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅ (profil)</td>
+</tr>
+<tr>
+<td>Apps, réglages, Wi-Fi, Bluetooth</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">Wi-Fi, Bluetooth</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td><strong>Serveur</strong> possible</td>
+<td style="text-align: center;">✅ (Raspberry Pi)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅ (puces Apple et Intel)</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
 </tr>
 </tbody>
 </table>
@@ -138,47 +234,115 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 </tbody>
 </table>
 <p><strong>Confirmé sur ce matériel :</strong> synchro des dossiers (PC et Android), sauvegarde et versions, plusieurs utilisateurs, jumelage par code et QR, contacts et calendriers (téléphone et GNOME), presse-papier partagé, partage Internet du téléphone, Console Pi, HTTPS hors de la maison.</p>
-<p><strong>Pas encore essayé sur du vrai matériel :</strong> l'installeur avec le choix interne/USB/réseau, les traductions anglaise et espagnole, la copie des contacts existants d'un téléphone, le réglage du tri des photos dans l'app.</p>
+<p><strong>Nouveau, testé automatiquement mais pas encore sur du vrai matériel :</strong> serveur et app sur Windows et macOS, app web et profil pour iPhone/iPad, certificat maison, installeur avec choix du stockage, traductions anglaise et espagnole. Tes retours sont les bienvenus dans les <a href="https://github.com/alexgiroux/syncmaison/issues">Issues</a>.</p>
 <p><strong>Ce qu'il faut :</strong>
-- <strong>Serveur :</strong> un Raspberry Pi 4 ou 5 (ou un autre PC Debian/Ubuntu) avec Python 3.11 ou plus.
-- <strong>PC :</strong> Linux avec GNOME, GTK 4 et libadwaita 1.5 ou plus (Ubuntu 24.04 ou plus récent).
-- <strong>Android :</strong> Android 8 ou plus. Certaines options (routine qui allume le point d'accès) sont propres à Samsung.</p>
+- <strong>Serveur :</strong> Raspberry Pi 4 ou 5 (ou PC Debian/Ubuntu), Windows 10 ou 11 (64 bits), ou macOS 12 ou plus récent.
+- <strong>PC Linux :</strong> GNOME, GTK 4 et libadwaita 1.5 ou plus (Ubuntu 24.04 ou plus récent).
+- <strong>Android :</strong> Android 8 ou plus. <strong>iPhone et iPad :</strong> iOS / iPadOS 16 ou plus, avec Safari.</p>
 <h2>Installation</h2>
-<h3>1. Le serveur, sur le Raspberry Pi</h3>
-<p>Ouvre un terminal sur le Pi et colle :</p>
+<p>Il y a deux étapes : <strong>installer le serveur</strong> sur un seul ordinateur qui reste allumé, puis <strong>relier tes appareils</strong>.</p>
+<h3>Étape 1 — Le serveur</h3>
+<details open><summary><b>🍓 Sur un Raspberry Pi (ou un PC Linux)</b> — recommandé, il reste allumé jour et nuit</summary>
+
+Ouvre un terminal sur le Pi et colle :
+
+
 <pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/alexgiroux/syncmaison/main/installer-en-ligne.sh | sudo bash
 </code></pre>
-<p>Un menu te guide :
-1. <strong>la langue</strong> ;
-2. <strong>ton nom d'utilisateur</strong> : ton dossier portera ce nom ;
-3. <strong>où ranger les fichiers</strong> :
-   - le <strong>stockage interne</strong> du Pi (carte SD ou SSD) ;
-   - une <strong>clé ou un disque USB</strong>, choisi dans une liste et monté tout seul au démarrage ;
-   - un <strong>stockage réseau</strong> : partage SMB (UniFi, Synology, QNAP, Windows…), NFS, ou un partage déjà monté ;
-4. <strong>ton adresse Internet</strong> (facultatif, par exemple une adresse DuckDNS gratuite) pour synchroniser hors de la maison.</p>
-<p>La Console Pi s'installe ensuite. Ouvre l'adresse affichée à la fin, par exemple <code>http://192.168.1.10:8780</code>, et choisis ton mot de passe.</p>
-<blockquote>
-<p>Tu préfères sans <code>curl | sudo bash</code> ? Télécharge le zip de la <a href="https://github.com/alexgiroux/syncmaison/releases/latest">dernière version</a>, décompresse-le et lance <code>sudo ./installer.sh</code>. Tu peux lire le script avant de le lancer.</p>
-</blockquote>
-<p>Si SyncMaison est déjà installé, l'installeur <strong>garde ta configuration</strong> et ne met à jour que le programme.</p>
-<h3>2. L'app sur chaque PC Linux</h3>
-<p>Dans un terminal, <strong>sans sudo</strong> :</p>
+
+
+Un menu te guide : la **langue**, ton **nom d'utilisateur**, **où ranger les fichiers** (stockage interne, disque USB monté tout seul au démarrage, ou stockage réseau SMB/NFS comme un NAS UniFi, Synology ou QNAP) et, si tu veux, ton **adresse Internet**.
+
+La Console Pi s'installe ensuite. Ouvre l'adresse affichée à la fin, par exemple `http://192.168.1.10:8780`, et choisis ton mot de passe.
+
+> Tu préfères sans `curl | sudo bash` ? Télécharge `installation-pi.zip` de la [dernière version](https://github.com/alexgiroux/syncmaison/releases/latest), décompresse-le et lance `sudo ./installer.sh`. Si SyncMaison est déjà installé, l'installeur **garde ta configuration**.
+</details>
+
+<details><summary><b>🪟 Sur Windows 10 ou 11</b></summary>
+
+1. Télécharge **[SyncMaison-Serveur-Windows.exe](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-Serveur-Windows.exe)**.
+2. Double-clique dessus. Si Windows affiche « Windows a protégé votre ordinateur », clique **Informations complémentaires**, puis **Exécuter quand même** (l'appli n'est pas signée par Microsoft, c'est normal pour un logiciel libre).
+3. Réponds aux deux questions : le **dossier des fichiers** (Entrée = `C:\Users\toi\SyncMaison`, ou un autre disque) et **démarrer avec l'ordinateur** (Entrée = oui).
+4. Si le pare-feu demande l'accès au réseau, coche **Réseaux privés** et clique **Autoriser**.
+5. La page **SyncMaison – Serveur** s'ouvre dans ton navigateur. Pour la rouvrir plus tard, double-clique encore sur l'appli.
+
+⚠️ Le serveur ne marche que si l'ordinateur est allumé : dans **Paramètres › Système › Alimentation**, mets la mise en veille sur **Jamais** quand il est branché.
+</details>
+
+<details><summary><b>🍎 Sur macOS (puce Apple M1 à M4, ou Intel)</b></summary>
+
+1. Vérifie ton type de Mac :  › **À propos de ce Mac**. « Puce Apple M… » = Apple Silicon ; « Processeur Intel » = Intel.
+2. Télécharge **[SyncMaison-Serveur-macOS-AppleSilicon.zip](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-Serveur-macOS-AppleSilicon.zip)** ou **[SyncMaison-Serveur-macOS-Intel.zip](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-Serveur-macOS-Intel.zip)** et ouvre le zip.
+3. Fais un **clic droit** (ou Contrôle-clic) sur `SyncMaison-Serveur` › **Ouvrir** › **Ouvrir**. Si macOS refuse : **Réglages Système › Confidentialité et sécurité** › **Ouvrir quand même**.
+4. Le Terminal pose deux questions (dossier des fichiers et démarrage automatique), puis la page **SyncMaison – Serveur** s'ouvre.
+5. Si macOS demande d'accepter les connexions entrantes, clique **Autoriser**.
+
+⚠️ Pour un serveur toujours disponible : **Réglages Système › Énergie** › empêcher la suspension automatique quand l'écran est éteint.
+</details>
+
+<h3>Étape 2 — Relier tes appareils</h3>
+<p>Sur le serveur, ouvre la <strong>Console Pi</strong> (page SyncMaison › Relier un nouvel appareil) ou la page <strong>SyncMaison – Serveur</strong> (Windows/Mac). Donne un nom à l'appareil et clique <strong>Créer un code</strong> : un code et un <strong>code QR</strong> apparaissent. Ils marchent 15 minutes, une seule fois.</p>
+<details><summary><b>🐧 PC Linux (Ubuntu, GNOME)</b></summary>
+
+Dans un terminal, **sans sudo** :
+
+
 <pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/alexgiroux/syncmaison/main/installer-pc-en-ligne.sh | bash
 </code></pre>
-<p>Puis, dans la Console Pi : <strong>SyncMaison › Relier un nouvel appareil › Linux</strong>. Entre le code affiché dans l'app SyncMaison du PC (il marche 15 minutes, une seule fois). Choisis ensuite une <strong>phrase secrète</strong> et mets la même sur tous tes appareils : elle chiffre tes Wi-Fi, ton Bluetooth et ton presse-papier.</p>
-<h3>3. L'app sur Android</h3>
-<ol>
-<li>Télécharge <strong><a href="https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison.apk">SyncMaison.apk</a></strong> sur le téléphone et ouvre-le. Android demande d'autoriser l'installation depuis cette source.</li>
-<li>Dans la Console Pi : <strong>SyncMaison › Relier un nouvel appareil › Téléphone ou tablette Android</strong>.</li>
-<li>Scanne le <strong>code QR</strong> avec l'appareil photo, puis touche « Ouvrir dans l'app SyncMaison » et « Relier ».</li>
-</ol>
-<p>Les mises à jour suivantes passent par le bouton <strong>Mises à jour</strong> de chaque app.</p>
-<h3>4. Hors de la maison (facultatif)</h3>
-<p>À la maison, tout marche sans rien ouvrir. Pour synchroniser à l'extérieur :
-1. Crée une adresse gratuite sur <a href="https://www.duckdns.org">duckdns.org</a>.
-2. Sur le Pi, lance <code>sudo ./activer-https.sh</code> dans le dossier <code>syncmaison/serveur</code>. Le script obtient un certificat Let's Encrypt sans ouvrir de port.
-3. <strong>Seulement ensuite</strong>, redirige le port TCP <strong>8770</strong> de ton routeur vers le Pi.</p>
+
+
+Ouvre l'app SyncMaison, colle le **lien** (sous le code QR) ou entre le **code**, puis choisis une **phrase secrète**. Mets la même sur tous tes appareils : elle chiffre tes Wi-Fi, ton Bluetooth et ton presse-papier.
+</details>
+
+<details><summary><b>🪟 PC Windows</b></summary>
+
+1. Télécharge **[SyncMaison-Windows.exe](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-Windows.exe)** et ouvre-le (même avertissement que plus haut : **Informations complémentaires › Exécuter quand même**).
+2. Colle le **lien** sous le code QR (ou entre le code et l'adresse du serveur), ajoute ta **phrase secrète**, puis clique **Relier**.
+3. C'est tout : tes dossiers Bureau, Documents, Images… se synchronisent, même fenêtre fermée, et SyncMaison démarre avec Windows.
+</details>
+
+<details><summary><b>🍎 Mac</b></summary>
+
+1. Télécharge **[SyncMaison-macOS-AppleSilicon.zip](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-macOS-AppleSilicon.zip)** ou **[SyncMaison-macOS-Intel.zip](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-macOS-Intel.zip)**, ouvre le zip et glisse **SyncMaison** dans **Applications**.
+2. **Clic droit › Ouvrir** la première fois (ou **Réglages Système › Confidentialité et sécurité › Ouvrir quand même**).
+3. Colle le **lien** sous le code QR, ajoute ta **phrase secrète** et clique **Relier**.
+4. Pour les **contacts et calendriers** : ouvre `https://<adresse-du-serveur>:8770/app` dans Safari, relie-la avec un autre code, puis **Réglages › Installer le profil**.
+</details>
+
+<details><summary><b>🤖 Android</b></summary>
+
+1. Télécharge **[SyncMaison.apk](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison.apk)** sur le téléphone et ouvre-le. Android demande d'autoriser l'installation depuis cette source.
+2. Scanne le **code QR** avec l'appareil photo, puis touche **Ouvrir dans l'app SyncMaison** et **Relier**.
+</details>
+
+<details><summary><b>📱 iPhone et iPad</b></summary>
+
+Apple ne permet pas d'installer une app hors de l'App Store sans compte développeur payant. SyncMaison utilise donc une **app web** (comme une vraie app sur l'écran d'accueil) et un **profil** Apple pour les contacts et calendriers.
+
+1. Scanne le **code QR** avec l'appareil photo et touche **Ouvrir dans l'app SyncMaison**.
+2. Safari peut afficher « Cette connexion n'est pas privée » : c'est le certificat maison de ton serveur, pas encore connu de l'iPhone. Touche **Afficher les détails › consulter ce site web**.
+3. L'app web se relie toute seule. Va dans l'onglet **Réglages › Installer le profil**, touche **Autoriser**.
+4. Ouvre **Réglages › Profil téléchargé › Installer**.
+5. Si ton serveur n'a pas de domaine : **Réglages › Général › Informations › Réglages des certificats** et active **SyncMaison**.
+
+L'icône **SyncMaison** apparaît sur l'écran d'accueil. Tes contacts et calendriers sont dans les apps Contacts et Calendrier. Dans l'app : **Fichiers** pour voir et télécharger, **Photos** pour envoyer, **Presse-papier** pour échanger du texte chiffré.
+
+ℹ️ iOS ne laisse pas une app web travailler en arrière-plan : les photos partent quand tu ouvres l'app et que tu les choisis.
+</details>
+
+<h3>Étape 3 — Hors de la maison (facultatif)</h3>
+<p>À la maison, tout marche sans rien ouvrir. Pour synchroniser à l'extérieur, deux choix :</p>
+<ul>
+<li><strong>Le plus simple et le plus privé : un VPN</strong> comme <a href="https://www.wireguard.com">WireGuard</a> ou <a href="https://tailscale.com">Tailscale</a>. Tes appareils se comportent comme s'ils étaient à la maison, sans ouvrir de port.</li>
+<li><strong>Avec une adresse Internet (Raspberry Pi)</strong> : crée une adresse gratuite sur <a href="https://www.duckdns.org">duckdns.org</a>, lance <code>sudo ./activer-https.sh</code> dans <code>syncmaison/serveur</code> pour obtenir un certificat Let's Encrypt, et <strong>seulement ensuite</strong> redirige le port TCP <strong>8770</strong> de ton routeur vers le serveur.</li>
+</ul>
 <p>⚠️ N'ouvre jamais le port 8770 tant que le HTTPS n'est pas actif.</p>
+<h2>Mises à jour</h2>
+<ul>
+<li><strong>Raspberry Pi :</strong> dépose <code>syncmaison.zip</code> et <code>piadmin.zip</code> dans <em>Documents › Mises à jour Pi</em>, puis <strong>Console Pi › Mises à jour</strong> (mets la Console à jour en premier).</li>
+<li><strong>Apps Linux et Android :</strong> bouton <strong>Mises à jour</strong> dans chaque app.</li>
+<li><strong>Windows et Mac :</strong> télécharge la nouvelle version et remplace l'ancienne. Tes réglages sont gardés.</li>
+</ul>
 <h2>Vérifier le code</h2>
 <p>Tout le code est ici, sans partie cachée :</p>
 <table>
@@ -191,11 +355,11 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 <tbody>
 <tr>
 <td><code>syncmaison/serveur/</code></td>
-<td>Serveur du Pi (<code>syncmaison_serveur.py</code>, Python standard seulement) et tri des photos (<code>tri.py</code>)</td>
+<td>Serveur (<code>syncmaison_serveur.py</code>, Python standard), tri des photos (<code>tri.py</code>), page Serveur et app web iPhone (<code>web/</code>)</td>
 </tr>
 <tr>
 <td><code>syncmaison/client/</code></td>
-<td>App PC (GTK 4 + libadwaita) et son installeur</td>
+<td>App PC : fenêtre GNOME (<code>fenetre.py</code>) et Windows/macOS (<code>fenetre_simple.py</code>)</td>
 </tr>
 <tr>
 <td><code>syncmaison/android/</code></td>
@@ -210,8 +374,8 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 <td>Tests automatiques</td>
 </tr>
 <tr>
-<td><code>installer.sh</code>, <code>installer-en-ligne.sh</code></td>
-<td>Installation du Pi</td>
+<td><code>.github/workflows/versions.yml</code></td>
+<td>Construction des applis Windows et macOS, faite par GitHub à partir de ce code</td>
 </tr>
 </tbody>
 </table>
@@ -223,10 +387,10 @@ python3 -m unittest discover -s piadmin/tests
 <pre><code class="language-bash">sudo apt install aapt apksigner zipalign dalvik-exchange openjdk-21-jdk-headless
 ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 </code></pre>
-<p>Ton APK sera signé avec ta propre clé. Celui de la page des versions est signé avec la clé du projet. Pour vérifier un fichier téléchargé, compare son empreinte avec <code>SHA256SUMS.txt</code> :</p>
+<p>Les applis Windows et Mac sont construites par GitHub Actions directement depuis ce code (le journal de construction est public, onglet <strong>Actions</strong>). Pour vérifier un fichier téléchargé, compare son empreinte avec <code>SHA256SUMS.txt</code> :</p>
 <pre><code class="language-bash">sha256sum -c SHA256SUMS.txt
 </code></pre>
-<p><strong>Ce que le serveur ne voit jamais :</strong> ta phrase secrète, tes mots de passe Wi-Fi et ton presse-papier en clair. Tout ça est chiffré sur tes appareils (Fernet : AES-128 + HMAC-SHA256). Les clés des appareils sont gardées hachées (SHA-256) sur le Pi.</p>
+<p><strong>Ce que le serveur ne voit jamais :</strong> ta phrase secrète, tes mots de passe Wi-Fi et ton presse-papier en clair. Tout ça est chiffré sur tes appareils (Fernet : AES-128 + HMAC-SHA256). Les clés des appareils sont gardées hachées (SHA-256).</p>
 <h2>Ajouter une langue</h2>
 <p>Les textes sont en français dans le code, et chaque traduction est un simple fichier :
 - app PC : <code>syncmaison/client/syncmaison/langues/&lt;code&gt;.json</code>
@@ -243,8 +407,57 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 </article>
 <article lang="en" id="en" hidden>
 <h1>SyncMaison</h1>
-<p><strong>SyncMaison keeps your Linux PCs and Android devices in sync through a Raspberry Pi at home.</strong> You don't need a cloud or an account. The Pi stores everything on its internal storage, on a USB drive or on your NAS.</p>
-<p>It's a home-made OneDrive plus Windows Backup, for Linux. Everything is written from scratch in Python (server and PC app) and Java (Android app), with no heavy external libraries. The code is open, so you can read and check all of it.</p>
+<h3>Your own cloud, at home. No subscription to pay. Your data never leaves your house.</h3>
+<p>SyncMaison replaces OneDrive, iCloud and Google Drive with a server you own: a Raspberry Pi, an old PC, your Windows computer or your Mac. Your files, photos, contacts and calendars stay <strong>at home</strong>, on your drive or your NAS, and sync across all your devices.</p>
+<h2>Why SyncMaison?</h2>
+<ul>
+<li>💸 <strong>No subscription.</strong> No monthly fee for more space: your only limit is the size of your drive.</li>
+<li>🏠 <strong>Your data stays at home.</strong> No company keeps your files. Nobody can read, analyse or sell them, or use them to train an artificial intelligence.</li>
+<li>🙈 <strong>No account, no ads, no tracking.</strong> The SyncMaison server contacts no outside service: no telemetry, no statistics, no hidden "cloud".</li>
+<li>🔓 <strong>Open source (GPL-3.0).</strong> Everything is here. Anyone can read and check what the software does.</li>
+<li>🖥️ <strong>All your devices.</strong> Linux, Windows, macOS, Android, iPhone and iPad.</li>
+</ul>
+<h2>Privacy and security</h2>
+<p>SyncMaison is built so that <strong>nobody but you</strong> can see your data, even on your own Wi-Fi:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>🔐 <strong>HTTPS everywhere, even at home</strong></td>
+<td>The server creates its own certificate. Each device receives it when pairing and checks its <strong>fingerprint</strong> (hidden in the QR code). A rogue device pretending to be your server is rejected.</td>
+</tr>
+<tr>
+<td>🚫 <strong>Nothing in clear text on the Internet</strong></td>
+<td>Without HTTPS, the server refuses every connection that doesn't come from your home.</td>
+</tr>
+<tr>
+<td>🔑 <strong>Safe pairing</strong></td>
+<td>8-character code, valid 15 minutes, single use. 10 wrong tries lock pairing for 10 minutes.</td>
+</tr>
+<tr>
+<td>🧱 <strong>Anti-guessing</strong></td>
+<td>Device keys are stored hashed (SHA-256). After 30 wrong keys, the address is blocked for 10 minutes.</td>
+</tr>
+<tr>
+<td>🕵️ <strong>End-to-end encryption</strong></td>
+<td>The clipboard, Wi-Fi passwords and Bluetooth are encrypted <strong>on your devices</strong> with your passphrase (AES-128 + HMAC-SHA256). The server never knows it.</td>
+</tr>
+<tr>
+<td>🛡️ <strong>Protected administration</strong></td>
+<td>The "Server" page only opens on the server computer itself. The Pi Console asks for a password and a two-factor code.</td>
+</tr>
+<tr>
+<td>🍪 <strong>No cookies, no trackers</strong></td>
+<td>Pages use no advertising cookies or outside scripts, and send strict security headers.</td>
+</tr>
+</tbody>
+</table>
+<p>💡 <strong>Tip:</strong> turn on disk encryption on your server (BitLocker on Windows, FileVault on Mac, LUKS on Linux) to protect your data if the device is stolen.</p>
 <h2>What it does</h2>
 <table>
 <thead>
@@ -260,47 +473,94 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 </tr>
 <tr>
 <td>🕘 <strong>Backup</strong></td>
-<td>Every old version is kept for 60 days. Deleted files stay in “Fichiers supprimés” for 365 days. If there's a conflict, nothing is lost.</td>
+<td>Every old version is kept 60 days. Deleted files stay 365 days in "Fichiers supprimés". On conflict, nothing is lost.</td>
 </tr>
 <tr>
 <td>👨‍👩‍👧 <strong>Several users</strong></td>
-<td>Each person has their own folder, contacts, calendars and clipboard, kept fully separate.</td>
+<td>Each person has their own folder, contacts, calendars and clipboard, kept apart.</td>
 </tr>
 <tr>
-<td>📱 <strong>Android</strong></td>
-<td>Syncs folders and camera photos, contacts and calendars. It also shares Wi-Fi, Bluetooth and the clipboard with your PCs.</td>
-</tr>
-<tr>
-<td>🧩 <strong>Linux apps</strong></td>
-<td>An app installed on one PC (apt, Snap, Flatpak, .deb) is suggested on the others. Nothing is installed without your approval.</td>
-</tr>
-<tr>
-<td>🎨 <strong>GNOME settings, Wi-Fi, Bluetooth</strong></td>
-<td>Theme, wallpaper, shortcuts and Wi-Fi networks follow you from PC to PC. Wi-Fi passwords are encrypted.</td>
+<td>📷 <strong>Photos</strong></td>
+<td>Phone photos go to the server on their own. It sorts them by country (or country and region) from their GPS position, offline.</td>
 </tr>
 <tr>
 <td>📋 <strong>Shared clipboard</strong></td>
-<td>Copy on one device and paste on another. The content is end-to-end encrypted.</td>
+<td>Copy on one device, paste on another. The content is end-to-end encrypted.</td>
 </tr>
 <tr>
 <td>📇 <strong>Contacts and calendars</strong></td>
-<td>A CardDAV/CalDAV server is built in, so you don't need Radicale or DAVx5.</td>
+<td>Built-in CardDAV/CalDAV server: no Google or Apple service needed.</td>
 </tr>
 <tr>
-<td>🗺️ <strong>Photo sorting</strong></td>
-<td>The Pi sorts photos by country (or by country and region) from their GPS location, offline. Videos go to Videos.</td>
-</tr>
-<tr>
-<td>🖥️ <strong>Pi Console</strong></td>
-<td>A web page to manage everything: devices, users, updates, Docker, services, files and memory.</td>
-</tr>
-<tr>
-<td>🔒 <strong>Security</strong></td>
-<td>HTTPS away from home, and devices are linked with a one-time code (QR code). Secrets are encrypted on your devices with your passphrase, which the server never sees.</td>
+<td>🧩 <strong>Linux apps and settings</strong></td>
+<td>An app installed on one Linux PC is offered on the others (with your OK). Theme, shortcuts and Wi-Fi networks follow too.</td>
 </tr>
 <tr>
 <td>🌍 <strong>Languages</strong></td>
 <td>Français, English, Español. You choose in each app.</td>
+</tr>
+</tbody>
+</table>
+<h3>By device</h3>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th style="text-align: center;">Linux (GNOME)</th>
+<th style="text-align: center;">Windows</th>
+<th style="text-align: center;">macOS</th>
+<th style="text-align: center;">Android</th>
+<th style="text-align: center;">iPhone / iPad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Synced folders</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">📂 browse and download</td>
+</tr>
+<tr>
+<td>Photo upload</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">✅ automatic</td>
+<td style="text-align: center;">✅ when you pick them</td>
+</tr>
+<tr>
+<td>Encrypted clipboard</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅ (button)</td>
+</tr>
+<tr>
+<td>Contacts and calendars</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">✅ (profile)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅ (profile)</td>
+</tr>
+<tr>
+<td>Apps, settings, Wi-Fi, Bluetooth</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">Wi-Fi, Bluetooth</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>Can be the <strong>server</strong></td>
+<td style="text-align: center;">✅ (Raspberry Pi)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅ (Apple silicon and Intel)</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
 </tr>
 </tbody>
 </table>
@@ -348,49 +608,117 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 </tbody>
 </table>
 <p><strong>Confirmed on this hardware:</strong> folder sync (PC and Android), backup and versions, several users, pairing by code and QR, contacts and calendars (phone and GNOME), shared clipboard, phone Internet sharing, Pi Console, HTTPS away from home.</p>
-<p><strong>Not tried on real hardware yet:</strong> the installer with the internal/USB/network choice, the English and Spanish translations, copying a phone's existing contacts, the photo-sorting setting in the app.</p>
+<p><strong>New, tested automatically but not yet on real hardware:</strong> server and app on Windows and macOS, web app and profile for iPhone/iPad, home-made certificate, installer with storage choice, English and Spanish translations. Feedback is welcome in the <a href="https://github.com/alexgiroux/syncmaison/issues">Issues</a>.</p>
 <p><strong>What you need:</strong>
-- <strong>Server:</strong> a Raspberry Pi 4 or 5 (or any Debian/Ubuntu machine) with Python 3.11 or later.
-- <strong>PC:</strong> Linux with GNOME, GTK 4 and libadwaita 1.5 or later (Ubuntu 24.04 or newer).
-- <strong>Android:</strong> Android 8 or later. A few options (the routine that turns on the hotspot) are Samsung-specific.</p>
+- <strong>Server:</strong> Raspberry Pi 4 or 5 (or a Debian/Ubuntu PC), Windows 10 or 11 (64-bit), or macOS 12 or later.
+- <strong>Linux PC:</strong> GNOME, GTK 4 and libadwaita 1.5 or later (Ubuntu 24.04 or newer).
+- <strong>Android:</strong> Android 8 or later. <strong>iPhone and iPad:</strong> iOS / iPadOS 16 or later, with Safari.</p>
 <h2>Installation</h2>
-<h3>1. The server, on the Raspberry Pi</h3>
-<p>Open a terminal on the Pi and paste:</p>
+<p>There are two steps: <strong>install the server</strong> on one computer that stays on, then <strong>link your devices</strong>.</p>
+<h3>Step 1 — The server</h3>
+<details open><summary><b>🍓 On a Raspberry Pi (or a Linux PC)</b> — recommended, it stays on day and night</summary>
+
+Open a terminal on the Pi and paste:
+
+
 <pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/alexgiroux/syncmaison/main/installer-en-ligne.sh | sudo bash
 </code></pre>
-<p>A menu guides you through:
-1. <strong>the language</strong>;
-2. <strong>your user name</strong>: your folder gets this name;
-3. <strong>where to store the files</strong>:
-   - the Pi's <strong>internal storage</strong> (SD card or SSD);
-   - a <strong>USB stick or drive</strong>, picked from a list and mounted automatically at startup;
-   - <strong>network storage</strong>: an SMB share (UniFi, Synology, QNAP, Windows…), NFS, or a share that's already mounted;
-4. <strong>your Internet address</strong> (optional, for example a free DuckDNS address) to sync away from home.</p>
-<p>The Pi Console is installed next. Open the address shown at the end, for example <code>http://192.168.1.10:8780</code>, and choose your password.</p>
-<blockquote>
-<p>Rather not use <code>curl | sudo bash</code>? Download the zip of the <a href="https://github.com/alexgiroux/syncmaison/releases/latest">latest release</a>, unzip it and run <code>sudo ./installer.sh</code>. You can read the script before running it.</p>
-</blockquote>
-<p>If SyncMaison is already installed, the installer <strong>keeps your configuration</strong> and only updates the program.</p>
-<h3>2. The app on each Linux PC</h3>
-<p>In a terminal, <strong>without sudo</strong>:</p>
+
+
+A menu guides you: the **language**, your **user name**, **where to keep files** (internal storage, a USB drive mounted automatically at boot, or SMB/NFS network storage such as a UniFi, Synology or QNAP NAS) and, if you want, your **Internet address**.
+
+The Pi Console is installed next. Open the address shown at the end, for example `http://192.168.1.10:8780`, and choose your password.
+
+> Rather not use `curl | sudo bash`? Download `installation-pi.zip` from the [latest release](https://github.com/alexgiroux/syncmaison/releases/latest), unzip it and run `sudo ./installer.sh`. If SyncMaison is already installed, the installer **keeps your configuration**.
+</details>
+
+<details><summary><b>🪟 On Windows 10 or 11</b></summary>
+
+1. Download **[SyncMaison-Serveur-Windows.exe](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-Serveur-Windows.exe)**.
+2. Double-click it. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway** (the app isn't signed by Microsoft, which is normal for free software).
+3. Answer the two questions: the **files folder** (Enter = `C:\Users\you\SyncMaison`, or another drive) and **start with the computer** (Enter = yes).
+4. If the firewall asks for network access, tick **Private networks** and click **Allow**.
+5. The **SyncMaison – Server** page opens in your browser. To open it again later, double-click the app again.
+
+⚠️ The server only works while the computer is on: in **Settings › System › Power**, set sleep to **Never** when plugged in.
+</details>
+
+<details><summary><b>🍎 On macOS (Apple M1 to M4 chip, or Intel)</b></summary>
+
+1. Check your Mac type:  › **About This Mac**. "Chip Apple M…" = Apple silicon; "Processor Intel" = Intel.
+2. Download **[SyncMaison-Serveur-macOS-AppleSilicon.zip](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-Serveur-macOS-AppleSilicon.zip)** or **[SyncMaison-Serveur-macOS-Intel.zip](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-Serveur-macOS-Intel.zip)** and open the zip.
+3. **Right-click** (or Control-click) `SyncMaison-Serveur` › **Open** › **Open**. If macOS refuses: **System Settings › Privacy & Security** › **Open Anyway**.
+4. Terminal asks two questions (files folder and automatic start), then the **SyncMaison – Server** page opens.
+5. If macOS asks to accept incoming connections, click **Allow**.
+
+⚠️ For an always-available server: **System Settings › Energy** › prevent automatic sleeping when the display is off.
+</details>
+
+<h3>Step 2 — Link your devices</h3>
+<p>On the server, open the <strong>Pi Console</strong> (SyncMaison page › Link a new device) or the <strong>SyncMaison – Server</strong> page (Windows/Mac). Name the device and click <strong>Create a code</strong>: a code and a <strong>QR code</strong> appear. They work for 15 minutes, once.</p>
+<details><summary><b>🐧 Linux PC (Ubuntu, GNOME)</b></summary>
+
+In a terminal, **without sudo**:
+
+
 <pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/alexgiroux/syncmaison/main/installer-pc-en-ligne.sh | bash
 </code></pre>
-<p>Then, in the Pi Console, go to <strong>SyncMaison › Link a new device › Linux</strong>. Enter the code shown into the SyncMaison app on the PC (it works for 15 minutes, one time only). Then choose a <strong>passphrase</strong> and use the same one on all your devices: it encrypts your Wi-Fi, Bluetooth and clipboard.</p>
-<h3>3. The app on Android</h3>
-<ol>
-<li>Download <strong><a href="https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison.apk">SyncMaison.apk</a></strong> on the phone and open it. Android asks you to allow installs from this source.</li>
-<li>In the Pi Console, go to <strong>SyncMaison › Link a new device › Android phone or tablet</strong>.</li>
-<li>Scan the <strong>QR code</strong> with the camera, then tap “Open in the SyncMaison app” and “Link”.</li>
-</ol>
-<p>Later updates go through the <strong>Updates</strong> button in each app.</p>
-<h3>4. Away from home (optional)</h3>
-<p>At home, everything works without opening anything. To sync from outside:
-1. Create a free address on <a href="https://www.duckdns.org">duckdns.org</a>.
-2. On the Pi, run <code>sudo ./activer-https.sh</code> in the <code>syncmaison/serveur</code> folder. The script gets a Let's Encrypt certificate without opening any port.
-3. <strong>Only after that</strong>, forward TCP port <strong>8770</strong> on your router to the Pi.</p>
+
+
+Open the SyncMaison app, paste the **link** (under the QR code) or enter the **code**, then choose a **passphrase**. Use the same one on all your devices: it encrypts your Wi-Fi, Bluetooth and clipboard.
+</details>
+
+<details><summary><b>🪟 Windows PC</b></summary>
+
+1. Download **[SyncMaison-Windows.exe](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-Windows.exe)** and open it (same warning as above: **More info › Run anyway**).
+2. Paste the **link** under the QR code (or enter the code and the server address), add your **passphrase**, then click **Link**.
+3. That's it: your Desktop, Documents, Pictures… folders sync, even with the window closed, and SyncMaison starts with Windows.
+</details>
+
+<details><summary><b>🍎 Mac</b></summary>
+
+1. Download **[SyncMaison-macOS-AppleSilicon.zip](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-macOS-AppleSilicon.zip)** or **[SyncMaison-macOS-Intel.zip](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-macOS-Intel.zip)**, open the zip and drag **SyncMaison** to **Applications**.
+2. **Right-click › Open** the first time (or **System Settings › Privacy & Security › Open Anyway**).
+3. Paste the **link** under the QR code, add your **passphrase** and click **Link**.
+4. For **contacts and calendars**: open `https://<server-address>:8770/app` in Safari, link it with another code, then **Settings › Install the profile**.
+</details>
+
+<details><summary><b>🤖 Android</b></summary>
+
+1. Download **[SyncMaison.apk](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison.apk)** on the phone and open it. Android asks you to allow installs from this source.
+2. Scan the **QR code** with the camera, then tap **Open in the SyncMaison app** and **Link**.
+</details>
+
+<details><summary><b>📱 iPhone and iPad</b></summary>
+
+Apple doesn't allow installing an app outside the App Store without a paid developer account. So SyncMaison uses a **web app** (like a real app on the Home Screen) and an Apple **profile** for contacts and calendars.
+
+1. Scan the **QR code** with the Camera and tap **Open in the SyncMaison app**.
+2. Safari may show "This Connection Is Not Private": it's your server's home-made certificate, not yet known by the iPhone. Tap **Show Details › visit this website**.
+3. The web app links itself. Go to the **Settings** tab › **Install the profile**, tap **Allow**.
+4. Open **Settings › Profile Downloaded › Install**.
+5. If your server has no domain: **Settings › General › About › Certificate Trust Settings** and turn on **SyncMaison**.
+
+The **SyncMaison** icon appears on your Home Screen. Your contacts and calendars are in the Contacts and Calendar apps. In the app: **Files** to browse and download, **Photos** to upload, **Clipboard** to exchange encrypted text.
+
+ℹ️ iOS doesn't let a web app work in the background: photos are sent when you open the app and pick them.
+</details>
+
+<h3>Step 3 — Away from home (optional)</h3>
+<p>At home, everything works without opening anything. To sync outside, two choices:</p>
+<ul>
+<li><strong>Simplest and most private: a VPN</strong> such as <a href="https://www.wireguard.com">WireGuard</a> or <a href="https://tailscale.com">Tailscale</a>. Your devices behave as if they were at home, with no port to open.</li>
+<li><strong>With an Internet address (Raspberry Pi)</strong>: create a free address at <a href="https://www.duckdns.org">duckdns.org</a>, run <code>sudo ./activer-https.sh</code> in <code>syncmaison/serveur</code> to get a Let's Encrypt certificate, and <strong>only then</strong> forward TCP port <strong>8770</strong> on your router to the server.</li>
+</ul>
 <p>⚠️ Never open port 8770 before HTTPS is active.</p>
+<h2>Updates</h2>
+<ul>
+<li><strong>Raspberry Pi:</strong> put <code>syncmaison.zip</code> and <code>piadmin.zip</code> in <em>Documents › Mises à jour Pi</em>, then <strong>Pi Console › Updates</strong> (update the Console first).</li>
+<li><strong>Linux and Android apps:</strong> <strong>Updates</strong> button in each app.</li>
+<li><strong>Windows and Mac:</strong> download the new version and replace the old one. Your settings are kept.</li>
+</ul>
 <h2>Check the code</h2>
-<p>All the code is here, with nothing hidden:</p>
+<p>All the code is here, nothing hidden:</p>
 <table>
 <thead>
 <tr>
@@ -401,15 +729,15 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 <tbody>
 <tr>
 <td><code>syncmaison/serveur/</code></td>
-<td>Pi server (<code>syncmaison_serveur.py</code>, standard Python only) and photo sorting (<code>tri.py</code>)</td>
+<td>Server (<code>syncmaison_serveur.py</code>, standard Python), photo sorting (<code>tri.py</code>), Server page and iPhone web app (<code>web/</code>)</td>
 </tr>
 <tr>
 <td><code>syncmaison/client/</code></td>
-<td>PC app (GTK 4 + libadwaita) and its installer</td>
+<td>PC app: GNOME window (<code>fenetre.py</code>) and Windows/macOS window (<code>fenetre_simple.py</code>)</td>
 </tr>
 <tr>
 <td><code>syncmaison/android/</code></td>
-<td>Android app (Java, no Android Studio needed)</td>
+<td>Android app (Java, without Android Studio)</td>
 </tr>
 <tr>
 <td><code>piadmin/</code></td>
@@ -417,11 +745,11 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 </tr>
 <tr>
 <td><code>syncmaison/tests/</code>, <code>piadmin/tests/</code></td>
-<td>Automated tests</td>
+<td>Automatic tests</td>
 </tr>
 <tr>
-<td><code>installer.sh</code>, <code>installer-en-ligne.sh</code></td>
-<td>Pi installation</td>
+<td><code>.github/workflows/versions.yml</code></td>
+<td>Builds the Windows and macOS apps, done by GitHub from this code</td>
 </tr>
 </tbody>
 </table>
@@ -429,14 +757,14 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 <pre><code class="language-bash">(cd syncmaison &amp;&amp; python3 -m unittest discover -s tests)
 python3 -m unittest discover -s piadmin/tests
 </code></pre>
-<p><strong>Build the APK yourself</strong> (on Ubuntu, no Android Studio needed):</p>
+<p><strong>Build the APK yourself</strong> (on Ubuntu, without Android Studio):</p>
 <pre><code class="language-bash">sudo apt install aapt apksigner zipalign dalvik-exchange openjdk-21-jdk-headless
 ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 </code></pre>
-<p>Your APK will be signed with your own key. The one on the releases page is signed with the project key. To check a downloaded file, compare its fingerprint with <code>SHA256SUMS.txt</code>:</p>
+<p>The Windows and Mac apps are built by GitHub Actions straight from this code (the build log is public, <strong>Actions</strong> tab). To check a downloaded file, compare its fingerprint with <code>SHA256SUMS.txt</code>:</p>
 <pre><code class="language-bash">sha256sum -c SHA256SUMS.txt
 </code></pre>
-<p><strong>What the server never sees:</strong> your passphrase, and your Wi-Fi passwords and clipboard in plain text. All of that is encrypted on your devices (Fernet: AES-128 + HMAC-SHA256). Device keys are stored hashed (SHA-256) on the Pi.</p>
+<p><strong>What the server never sees:</strong> your passphrase, your Wi-Fi passwords and your clipboard in clear text. All of that is encrypted on your devices (Fernet: AES-128 + HMAC-SHA256). Device keys are stored hashed (SHA-256).</p>
 <h2>Add a language</h2>
 <p>Texts are in French in the code, and each translation is a simple file:
 - PC app: <code>syncmaison/client/syncmaison/langues/&lt;code&gt;.json</code>
@@ -453,8 +781,57 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 </article>
 <article lang="es" id="es" hidden>
 <h1>SyncMaison</h1>
-<p><strong>SyncMaison sincroniza tus PC Linux y tus dispositivos Android a través de una Raspberry Pi en casa.</strong> No necesitas nube ni cuenta. La Pi guarda todo en su almacenamiento interno, en un disco USB o en tu NAS.</p>
-<p>Es un OneDrive y una Copia de seguridad de Windows caseros, para Linux. Todo está escrito desde cero en Python (servidor y app de PC) y en Java (app Android), sin bibliotecas externas pesadas. El código es abierto: puedes leerlo y comprobarlo todo.</p>
+<h3>Tu propia nube, en casa. Sin suscripción que pagar. Tus datos nunca salen de tu casa.</h3>
+<p>SyncMaison sustituye OneDrive, iCloud y Google Drive por un servidor que es tuyo: una Raspberry Pi, un PC viejo, tu ordenador Windows o tu Mac. Tus archivos, fotos, contactos y calendarios se quedan <strong>en casa</strong>, en tu disco o tu NAS, y se sincronizan entre todos tus dispositivos.</p>
+<h2>¿Por qué SyncMaison?</h2>
+<ul>
+<li>💸 <strong>Sin suscripción.</strong> Sin cuota mensual por más espacio: tu único límite es el tamaño de tu disco.</li>
+<li>🏠 <strong>Tus datos se quedan en casa.</strong> Ninguna empresa guarda tus archivos. Nadie puede leerlos, analizarlos, venderlos ni usarlos para entrenar una inteligencia artificial.</li>
+<li>🙈 <strong>Sin cuenta, sin anuncios, sin rastreo.</strong> El servidor SyncMaison no contacta ningún servicio externo: sin telemetría, sin estadísticas, sin «nube» escondida.</li>
+<li>🔓 <strong>Código abierto (GPL-3.0).</strong> Todo está aquí. Cualquiera puede leer y comprobar lo que hace el programa.</li>
+<li>🖥️ <strong>Todos tus dispositivos.</strong> Linux, Windows, macOS, Android, iPhone y iPad.</li>
+</ul>
+<h2>Privacidad y seguridad</h2>
+<p>SyncMaison está pensado para que <strong>nadie más que tú</strong> pueda ver tus datos, incluso en tu propio Wi-Fi:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>🔐 <strong>HTTPS en todas partes, también en casa</strong></td>
+<td>El servidor crea su propio certificado. Cada dispositivo lo recibe al vincularse y comprueba su <strong>huella</strong> (escondida en el código QR). Un dispositivo pirata que se haga pasar por tu servidor es rechazado.</td>
+</tr>
+<tr>
+<td>🚫 <strong>Nada en claro por Internet</strong></td>
+<td>Sin HTTPS, el servidor rechaza toda conexión que no venga de tu casa.</td>
+</tr>
+<tr>
+<td>🔑 <strong>Vinculación segura</strong></td>
+<td>Código de 8 caracteres, válido 15 minutos, un solo uso. 10 intentos fallidos bloquean la vinculación 10 minutos.</td>
+</tr>
+<tr>
+<td>🧱 <strong>Anti-adivinanza</strong></td>
+<td>Las claves de los dispositivos se guardan cifradas con hash (SHA-256). Tras 30 claves erróneas, la dirección se bloquea 10 minutos.</td>
+</tr>
+<tr>
+<td>🕵️ <strong>Cifrado de extremo a extremo</strong></td>
+<td>El portapapeles, las contraseñas Wi-Fi y el Bluetooth se cifran <strong>en tus dispositivos</strong> con tu frase secreta (AES-128 + HMAC-SHA256). El servidor nunca la conoce.</td>
+</tr>
+<tr>
+<td>🛡️ <strong>Administración protegida</strong></td>
+<td>La página «Servidor» solo se abre en el propio ordenador del servidor. La Consola Pi pide contraseña y código de doble factor.</td>
+</tr>
+<tr>
+<td>🍪 <strong>Sin cookies, sin rastreadores</strong></td>
+<td>Las páginas no usan cookies publicitarias ni scripts externos, y envían cabeceras de seguridad estrictas.</td>
+</tr>
+</tbody>
+</table>
+<p>💡 <strong>Consejo:</strong> activa el cifrado del disco de tu servidor (BitLocker en Windows, FileVault en Mac, LUKS en Linux) para proteger tus datos si roban el equipo.</p>
 <h2>Qué hace</h2>
 <table>
 <thead>
@@ -470,23 +847,15 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 </tr>
 <tr>
 <td>🕘 <strong>Copia de seguridad</strong></td>
-<td>Cada versión anterior se guarda 60 días. Los archivos borrados se quedan 365 días en «Fichiers supprimés». Si hay un conflicto, no se pierde nada.</td>
+<td>Cada versión antigua se guarda 60 días. Los archivos borrados quedan 365 días en «Fichiers supprimés». En caso de conflicto, no se pierde nada.</td>
 </tr>
 <tr>
 <td>👨‍👩‍👧 <strong>Varios usuarios</strong></td>
 <td>Cada persona tiene su carpeta, sus contactos, sus calendarios y su portapapeles, bien separados.</td>
 </tr>
 <tr>
-<td>📱 <strong>Android</strong></td>
-<td>Sincroniza las carpetas y las fotos de la cámara, los contactos y los calendarios. También comparte el Wi-Fi, el Bluetooth y el portapapeles con los PC.</td>
-</tr>
-<tr>
-<td>🧩 <strong>Apps de Linux</strong></td>
-<td>Una app instalada en un PC (apt, Snap, Flatpak, .deb) se sugiere en los demás. Nada se instala sin tu permiso.</td>
-</tr>
-<tr>
-<td>🎨 <strong>Ajustes de GNOME, Wi-Fi, Bluetooth</strong></td>
-<td>El tema, el fondo, los atajos y las redes Wi-Fi pasan de un PC a otro. Las contraseñas Wi-Fi van cifradas.</td>
+<td>📷 <strong>Fotos</strong></td>
+<td>Las fotos del teléfono van solas al servidor. Las ordena por país (o país y región) gracias al GPS, sin Internet.</td>
 </tr>
 <tr>
 <td>📋 <strong>Portapapeles compartido</strong></td>
@@ -494,19 +863,11 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 </tr>
 <tr>
 <td>📇 <strong>Contactos y calendarios</strong></td>
-<td>Incluye un servidor CardDAV/CalDAV, así que no necesitas Radicale ni DAVx5.</td>
+<td>Servidor CardDAV/CalDAV integrado: no hace falta ningún servicio de Google ni de Apple.</td>
 </tr>
 <tr>
-<td>🗺️ <strong>Clasificación de fotos</strong></td>
-<td>La Pi ordena las fotos por país (o por país y región) según su ubicación GPS, sin Internet. Los vídeos van a Vídeos.</td>
-</tr>
-<tr>
-<td>🖥️ <strong>Consola Pi</strong></td>
-<td>Una página web para gestionarlo todo: dispositivos, usuarios, actualizaciones, Docker, servicios, archivos y memoria.</td>
-</tr>
-<tr>
-<td>🔒 <strong>Seguridad</strong></td>
-<td>HTTPS fuera de casa y dispositivos vinculados con un código de un solo uso (código QR). Los secretos se cifran en tus dispositivos con tu frase secreta, que el servidor nunca ve.</td>
+<td>🧩 <strong>Apps y ajustes de Linux</strong></td>
+<td>Una app instalada en un PC Linux se propone en los demás (con tu permiso). El tema, los atajos y las redes Wi-Fi también siguen.</td>
 </tr>
 <tr>
 <td>🌍 <strong>Idiomas</strong></td>
@@ -514,8 +875,71 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 </tr>
 </tbody>
 </table>
+<h3>Según el dispositivo</h3>
+<table>
+<thead>
+<tr>
+<th>Función</th>
+<th style="text-align: center;">Linux (GNOME)</th>
+<th style="text-align: center;">Windows</th>
+<th style="text-align: center;">macOS</th>
+<th style="text-align: center;">Android</th>
+<th style="text-align: center;">iPhone / iPad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Carpetas sincronizadas</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">📂 ver y descargar</td>
+</tr>
+<tr>
+<td>Envío de fotos</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">✅ automático</td>
+<td style="text-align: center;">✅ cuando las eliges</td>
+</tr>
+<tr>
+<td>Portapapeles cifrado</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅ (botón)</td>
+</tr>
+<tr>
+<td>Contactos y calendarios</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">✅ (perfil)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅ (perfil)</td>
+</tr>
+<tr>
+<td>Apps, ajustes, Wi-Fi, Bluetooth</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">Wi-Fi, Bluetooth</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>Puede ser el <strong>servidor</strong></td>
+<td style="text-align: center;">✅ (Raspberry Pi)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅ (Apple silicon e Intel)</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+</tbody>
+</table>
 <h2>Dispositivos probados</h2>
-<p>SyncMaison funciona a diario en este hardware:</p>
+<p>SyncMaison funciona cada día en este equipo:</p>
 <table>
 <thead>
 <tr>
@@ -528,7 +952,7 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 <tr>
 <td>Servidor</td>
 <td>Raspberry Pi 5</td>
-<td>Linux (Debian), Python 3.11 o posterior</td>
+<td>Linux (Debian), Python 3.11 o superior</td>
 </tr>
 <tr>
 <td>Almacenamiento</td>
@@ -557,48 +981,116 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 </tr>
 </tbody>
 </table>
-<p><strong>Confirmado en este hardware:</strong> sincronización de carpetas (PC y Android), copia de seguridad y versiones, varios usuarios, vinculación por código y QR, contactos y calendarios (teléfono y GNOME), portapapeles compartido, Internet compartido desde el teléfono, Consola Pi, HTTPS fuera de casa.</p>
-<p><strong>Aún no probado en hardware real:</strong> el instalador con la elección interno/USB/red, las traducciones al inglés y al español, la copia de los contactos existentes de un teléfono, el ajuste de clasificación de fotos en la app.</p>
+<p><strong>Confirmado en este equipo:</strong> sincronización de carpetas (PC y Android), copias y versiones, varios usuarios, vinculación por código y QR, contactos y calendarios (teléfono y GNOME), portapapeles compartido, compartir Internet del teléfono, Consola Pi, HTTPS fuera de casa.</p>
+<p><strong>Nuevo, probado automáticamente pero aún no en equipos reales:</strong> servidor y app en Windows y macOS, app web y perfil para iPhone/iPad, certificado propio, instalador con elección de almacenamiento, traducciones al inglés y al español. Tus comentarios son bienvenidos en los <a href="https://github.com/alexgiroux/syncmaison/issues">Issues</a>.</p>
 <p><strong>Qué necesitas:</strong>
-- <strong>Servidor:</strong> una Raspberry Pi 4 o 5 (u otro equipo Debian/Ubuntu) con Python 3.11 o posterior.
-- <strong>PC:</strong> Linux con GNOME, GTK 4 y libadwaita 1.5 o posterior (Ubuntu 24.04 o más reciente).
-- <strong>Android:</strong> Android 8 o posterior. Algunas opciones (la rutina que activa el punto de acceso) son propias de Samsung.</p>
+- <strong>Servidor:</strong> Raspberry Pi 4 o 5 (o un PC Debian/Ubuntu), Windows 10 u 11 (64 bits), o macOS 12 o posterior.
+- <strong>PC Linux:</strong> GNOME, GTK 4 y libadwaita 1.5 o superior (Ubuntu 24.04 o más reciente).
+- <strong>Android:</strong> Android 8 o superior. <strong>iPhone y iPad:</strong> iOS / iPadOS 16 o superior, con Safari.</p>
 <h2>Instalación</h2>
-<h3>1. El servidor, en la Raspberry Pi</h3>
-<p>Abre un terminal en la Pi y pega:</p>
+<p>Son dos pasos: <strong>instalar el servidor</strong> en un solo ordenador que quede encendido y luego <strong>vincular tus dispositivos</strong>.</p>
+<h3>Paso 1 — El servidor</h3>
+<details open><summary><b>🍓 En una Raspberry Pi (o un PC Linux)</b> — recomendado, queda encendida día y noche</summary>
+
+Abre un terminal en la Pi y pega:
+
+
 <pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/alexgiroux/syncmaison/main/installer-en-ligne.sh | sudo bash
 </code></pre>
-<p>Un menú te guía:
-1. <strong>el idioma</strong>;
-2. <strong>tu nombre de usuario</strong>: tu carpeta llevará ese nombre;
-3. <strong>dónde guardar los archivos</strong>:
-   - el <strong>almacenamiento interno</strong> de la Pi (tarjeta SD o SSD);
-   - una <strong>memoria o disco USB</strong>, elegido de una lista y montado automáticamente al arrancar;
-   - un <strong>almacenamiento en red</strong>: recurso SMB (UniFi, Synology, QNAP, Windows…), NFS, o un recurso ya montado;
-4. <strong>tu dirección de Internet</strong> (opcional, por ejemplo una dirección DuckDNS gratuita) para sincronizar fuera de casa.</p>
-<p>Después se instala la Consola Pi. Abre la dirección que aparece al final, por ejemplo <code>http://192.168.1.10:8780</code>, y elige tu contraseña.</p>
-<blockquote>
-<p>¿Prefieres no usar <code>curl | sudo bash</code>? Descarga el zip de la <a href="https://github.com/alexgiroux/syncmaison/releases/latest">última versión</a>, descomprímelo y ejecuta <code>sudo ./installer.sh</code>. Puedes leer el script antes de ejecutarlo.</p>
-</blockquote>
-<p>Si SyncMaison ya está instalado, el instalador <strong>conserva tu configuración</strong> y solo actualiza el programa.</p>
-<h3>2. La app en cada PC Linux</h3>
-<p>En un terminal, <strong>sin sudo</strong>:</p>
+
+
+Un menú te guía: el **idioma**, tu **nombre de usuario**, **dónde guardar los archivos** (almacenamiento interno, un disco USB montado solo al arrancar, o almacenamiento en red SMB/NFS como un NAS UniFi, Synology o QNAP) y, si quieres, tu **dirección de Internet**.
+
+Después se instala la Consola Pi. Abre la dirección que aparece al final, por ejemplo `http://192.168.1.10:8780`, y elige tu contraseña.
+
+> ¿Prefieres no usar `curl | sudo bash`? Descarga `installation-pi.zip` de la [última versión](https://github.com/alexgiroux/syncmaison/releases/latest), descomprímelo y ejecuta `sudo ./installer.sh`. Si SyncMaison ya está instalado, el instalador **conserva tu configuración**.
+</details>
+
+<details><summary><b>🪟 En Windows 10 u 11</b></summary>
+
+1. Descarga **[SyncMaison-Serveur-Windows.exe](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-Serveur-Windows.exe)**.
+2. Haz doble clic. Si Windows muestra «Windows protegió su PC», haz clic en **Más información** y luego en **Ejecutar de todas formas** (la app no está firmada por Microsoft, algo normal en software libre).
+3. Responde las dos preguntas: la **carpeta de archivos** (Intro = `C:\Users\tú\SyncMaison`, u otro disco) e **iniciar con el ordenador** (Intro = sí).
+4. Si el cortafuegos pide acceso a la red, marca **Redes privadas** y haz clic en **Permitir**.
+5. La página **SyncMaison – Servidor** se abre en tu navegador. Para volver a abrirla, haz doble clic otra vez en la app.
+
+⚠️ El servidor solo funciona con el ordenador encendido: en **Configuración › Sistema › Energía**, pon la suspensión en **Nunca** cuando esté enchufado.
+</details>
+
+<details><summary><b>🍎 En macOS (chip Apple M1 a M4, o Intel)</b></summary>
+
+1. Comprueba tu tipo de Mac:  › **Acerca de este Mac**. «Chip Apple M…» = Apple silicon; «Procesador Intel» = Intel.
+2. Descarga **[SyncMaison-Serveur-macOS-AppleSilicon.zip](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-Serveur-macOS-AppleSilicon.zip)** o **[SyncMaison-Serveur-macOS-Intel.zip](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-Serveur-macOS-Intel.zip)** y abre el zip.
+3. Haz **clic derecho** (o Control-clic) en `SyncMaison-Serveur` › **Abrir** › **Abrir**. Si macOS se niega: **Ajustes del Sistema › Privacidad y seguridad** › **Abrir igualmente**.
+4. El Terminal hace dos preguntas (carpeta de archivos e inicio automático) y luego se abre la página **SyncMaison – Servidor**.
+5. Si macOS pide aceptar conexiones entrantes, haz clic en **Permitir**.
+
+⚠️ Para un servidor siempre disponible: **Ajustes del Sistema › Energía** › evitar el reposo automático con la pantalla apagada.
+</details>
+
+<h3>Paso 2 — Vincular tus dispositivos</h3>
+<p>En el servidor, abre la <strong>Consola Pi</strong> (página SyncMaison › Vincular un dispositivo nuevo) o la página <strong>SyncMaison – Servidor</strong> (Windows/Mac). Pon un nombre al dispositivo y haz clic en <strong>Crear un código</strong>: aparecen un código y un <strong>código QR</strong>. Sirven 15 minutos, una sola vez.</p>
+<details><summary><b>🐧 PC Linux (Ubuntu, GNOME)</b></summary>
+
+En un terminal, **sin sudo**:
+
+
 <pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/alexgiroux/syncmaison/main/installer-pc-en-ligne.sh | bash
 </code></pre>
-<p>Luego, en la Consola Pi: <strong>SyncMaison › Vincular un dispositivo nuevo › Linux</strong>. Introduce el código mostrado en la app SyncMaison del PC (funciona 15 minutos, un solo uso). Después elige una <strong>frase secreta</strong> y usa la misma en todos tus dispositivos: cifra tu Wi-Fi, tu Bluetooth y tu portapapeles.</p>
-<h3>3. La app en Android</h3>
-<ol>
-<li>Descarga <strong><a href="https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison.apk">SyncMaison.apk</a></strong> en el teléfono y ábrelo. Android pide permitir la instalación desde esta fuente.</li>
-<li>En la Consola Pi: <strong>SyncMaison › Vincular un dispositivo nuevo › Teléfono o tableta Android</strong>.</li>
-<li>Escanea el <strong>código QR</strong> con la cámara y toca «Abrir en la app SyncMaison» y luego «Vincular».</li>
-</ol>
-<p>Las actualizaciones siguientes se hacen con el botón <strong>Actualizaciones</strong> de cada app.</p>
-<h3>4. Fuera de casa (opcional)</h3>
-<p>En casa todo funciona sin abrir nada. Para sincronizar desde fuera:
-1. Crea una dirección gratuita en <a href="https://www.duckdns.org">duckdns.org</a>.
-2. En la Pi, ejecuta <code>sudo ./activer-https.sh</code> en la carpeta <code>syncmaison/serveur</code>. El script obtiene un certificado Let's Encrypt sin abrir ningún puerto.
-3. <strong>Solo después</strong>, redirige el puerto TCP <strong>8770</strong> de tu router a la Pi.</p>
-<p>⚠️ Nunca abras el puerto 8770 antes de que el HTTPS esté activo.</p>
+
+
+Abre la app SyncMaison, pega el **enlace** (bajo el código QR) o introduce el **código**, y elige una **frase secreta**. Usa la misma en todos tus dispositivos: cifra tu Wi-Fi, tu Bluetooth y tu portapapeles.
+</details>
+
+<details><summary><b>🪟 PC Windows</b></summary>
+
+1. Descarga **[SyncMaison-Windows.exe](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-Windows.exe)** y ábrelo (mismo aviso que antes: **Más información › Ejecutar de todas formas**).
+2. Pega el **enlace** bajo el código QR (o introduce el código y la dirección del servidor), añade tu **frase secreta** y haz clic en **Vincular**.
+3. Listo: tus carpetas Escritorio, Documentos, Imágenes… se sincronizan, incluso con la ventana cerrada, y SyncMaison arranca con Windows.
+</details>
+
+<details><summary><b>🍎 Mac</b></summary>
+
+1. Descarga **[SyncMaison-macOS-AppleSilicon.zip](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-macOS-AppleSilicon.zip)** o **[SyncMaison-macOS-Intel.zip](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison-macOS-Intel.zip)**, abre el zip y arrastra **SyncMaison** a **Aplicaciones**.
+2. **Clic derecho › Abrir** la primera vez (o **Ajustes del Sistema › Privacidad y seguridad › Abrir igualmente**).
+3. Pega el **enlace** bajo el código QR, añade tu **frase secreta** y haz clic en **Vincular**.
+4. Para **contactos y calendarios**: abre `https://<dirección-del-servidor>:8770/app` en Safari, vincúlala con otro código y luego **Ajustes › Instalar el perfil**.
+</details>
+
+<details><summary><b>🤖 Android</b></summary>
+
+1. Descarga **[SyncMaison.apk](https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison.apk)** en el teléfono y ábrelo. Android pide permitir instalaciones de este origen.
+2. Escanea el **código QR** con la cámara y toca **Abrir en la app SyncMaison** y **Vincular**.
+</details>
+
+<details><summary><b>📱 iPhone y iPad</b></summary>
+
+Apple no permite instalar una app fuera del App Store sin una cuenta de desarrollador de pago. Por eso SyncMaison usa una **app web** (como una app de verdad en la pantalla de inicio) y un **perfil** de Apple para contactos y calendarios.
+
+1. Escanea el **código QR** con la Cámara y toca **Abrir en la app SyncMaison**.
+2. Safari puede mostrar «Esta conexión no es privada»: es el certificado propio de tu servidor, que el iPhone aún no conoce. Toca **Mostrar detalles › visitar este sitio web**.
+3. La app web se vincula sola. Ve a la pestaña **Ajustes › Instalar el perfil** y toca **Permitir**.
+4. Abre **Ajustes › Perfil descargado › Instalar**.
+5. Si tu servidor no tiene dominio: **Ajustes › General › Información › Ajustes de confianza de certificados** y activa **SyncMaison**.
+
+El icono **SyncMaison** aparece en la pantalla de inicio. Tus contactos y calendarios están en las apps Contactos y Calendario. En la app: **Archivos** para ver y descargar, **Fotos** para enviar, **Portapapeles** para intercambiar texto cifrado.
+
+ℹ️ iOS no deja que una app web trabaje en segundo plano: las fotos se envían cuando abres la app y las eliges.
+</details>
+
+<h3>Paso 3 — Fuera de casa (opcional)</h3>
+<p>En casa todo funciona sin abrir nada. Para sincronizar fuera, dos opciones:</p>
+<ul>
+<li><strong>Lo más sencillo y privado: una VPN</strong> como <a href="https://www.wireguard.com">WireGuard</a> o <a href="https://tailscale.com">Tailscale</a>. Tus dispositivos se comportan como si estuvieran en casa, sin abrir ningún puerto.</li>
+<li><strong>Con una dirección de Internet (Raspberry Pi)</strong>: crea una dirección gratuita en <a href="https://www.duckdns.org">duckdns.org</a>, ejecuta <code>sudo ./activer-https.sh</code> en <code>syncmaison/serveur</code> para obtener un certificado Let's Encrypt y <strong>solo después</strong> redirige el puerto TCP <strong>8770</strong> de tu router al servidor.</li>
+</ul>
+<p>⚠️ No abras nunca el puerto 8770 mientras HTTPS no esté activo.</p>
+<h2>Actualizaciones</h2>
+<ul>
+<li><strong>Raspberry Pi:</strong> deja <code>syncmaison.zip</code> y <code>piadmin.zip</code> en <em>Documents › Mises à jour Pi</em> y luego <strong>Consola Pi › Actualizaciones</strong> (actualiza primero la Consola).</li>
+<li><strong>Apps Linux y Android:</strong> botón <strong>Actualizaciones</strong> en cada app.</li>
+<li><strong>Windows y Mac:</strong> descarga la versión nueva y reemplaza la anterior. Tus ajustes se conservan.</li>
+</ul>
 <h2>Comprobar el código</h2>
 <p>Todo el código está aquí, sin partes ocultas:</p>
 <table>
@@ -611,11 +1103,11 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 <tbody>
 <tr>
 <td><code>syncmaison/serveur/</code></td>
-<td>Servidor de la Pi (<code>syncmaison_serveur.py</code>, solo Python estándar) y clasificación de fotos (<code>tri.py</code>)</td>
+<td>Servidor (<code>syncmaison_serveur.py</code>, Python estándar), orden de fotos (<code>tri.py</code>), página Servidor y app web de iPhone (<code>web/</code>)</td>
 </tr>
 <tr>
 <td><code>syncmaison/client/</code></td>
-<td>App de PC (GTK 4 + libadwaita) y su instalador</td>
+<td>App de PC: ventana GNOME (<code>fenetre.py</code>) y Windows/macOS (<code>fenetre_simple.py</code>)</td>
 </tr>
 <tr>
 <td><code>syncmaison/android/</code></td>
@@ -630,8 +1122,8 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 <td>Pruebas automáticas</td>
 </tr>
 <tr>
-<td><code>installer.sh</code>, <code>installer-en-ligne.sh</code></td>
-<td>Instalación de la Pi</td>
+<td><code>.github/workflows/versions.yml</code></td>
+<td>Construcción de las apps de Windows y macOS, hecha por GitHub a partir de este código</td>
 </tr>
 </tbody>
 </table>
@@ -639,14 +1131,14 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 <pre><code class="language-bash">(cd syncmaison &amp;&amp; python3 -m unittest discover -s tests)
 python3 -m unittest discover -s piadmin/tests
 </code></pre>
-<p><strong>Compilar el APK tú mismo</strong> (en Ubuntu, sin Android Studio):</p>
+<p><strong>Construir el APK tú mismo</strong> (en Ubuntu, sin Android Studio):</p>
 <pre><code class="language-bash">sudo apt install aapt apksigner zipalign dalvik-exchange openjdk-21-jdk-headless
 ANDROID_JAR=/ruta/a/android.jar ./syncmaison/android/construire.sh
 </code></pre>
-<p>Tu APK irá firmado con tu propia clave. El de la página de versiones está firmado con la clave del proyecto. Para comprobar un archivo descargado, compara su huella con <code>SHA256SUMS.txt</code>:</p>
+<p>Las apps de Windows y Mac las construye GitHub Actions directamente desde este código (el registro de construcción es público, pestaña <strong>Actions</strong>). Para comprobar un archivo descargado, compara su huella con <code>SHA256SUMS.txt</code>:</p>
 <pre><code class="language-bash">sha256sum -c SHA256SUMS.txt
 </code></pre>
-<p><strong>Lo que el servidor nunca ve:</strong> tu frase secreta, ni tus contraseñas Wi-Fi ni tu portapapeles en claro. Todo eso se cifra en tus dispositivos (Fernet: AES-128 + HMAC-SHA256). Las claves de los dispositivos se guardan como hash (SHA-256) en la Pi.</p>
+<p><strong>Lo que el servidor nunca ve:</strong> tu frase secreta, tus contraseñas Wi-Fi y tu portapapeles en claro. Todo eso se cifra en tus dispositivos (Fernet: AES-128 + HMAC-SHA256). Las claves de los dispositivos se guardan con hash (SHA-256).</p>
 <h2>Añadir un idioma</h2>
 <p>Los textos están en francés en el código, y cada traducción es un archivo sencillo:
 - app de PC: <code>syncmaison/client/syncmaison/langues/&lt;código&gt;.json</code>

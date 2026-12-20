@@ -18,6 +18,8 @@ Commandes :
 from __future__ import annotations
 
 import argparse
+import getpass
+import socket
 import base64
 import copy
 import hashlib
@@ -40,7 +42,42 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, unquote, urlparse
 
-CONFIG_DEFAUT = "/etc/syncmaison/serveur.toml"
+# --------------------------------------------------------------------------
+# Système : Linux (Raspberry Pi…), Windows ou macOS
+# --------------------------------------------------------------------------
+_NOM_UTILISATEUR = re.compile(r"^[^\W_][\w-]{0,31}$")
+SYSTEME = "windows" if sys.platform == "win32" else "mac" if sys.platform == "darwin" else "linux"
+if not hasattr(os, "chown"):  # Windows : pas de propriétaire Unix à recopier
+    os.chown = lambda *a, **k: None
+
+
+def dossier_systeme() -> Path:
+    """Où le serveur garde sa configuration, ses clés d'appareils, sa base et son certificat."""
+    if os.environ.get("SYNCMAISON_DOSSIER"):
+        return Path(os.environ["SYNCMAISON_DOSSIER"])
+    if SYSTEME == "windows":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "SyncMaison" / "Serveur"
+    if SYSTEME == "mac":
+        return Path.home() / "Library" / "Application Support" / "SyncMaison" / "Serveur"
+    return Path("/etc/syncmaison")
+
+
+def nom_session() -> str:
+    """Nom de la session (« alex ») utilisable comme nom d'utilisateur SyncMaison."""
+    try:
+        nom = re.sub(r"[^\w-]", "", getpass.getuser().lower())[:32]
+    except Exception:
+        nom = ""
+    return nom if _NOM_UTILISATEUR.match(nom or "-") else "principal"
+
+
+def stockage_defaut() -> Path:
+    if SYSTEME == "linux":
+        return Path("/srv/syncmaison/synchronisation/principal")
+    return Path.home() / "SyncMaison" / "synchronisation" / nom_session()
+
+
+CONFIG_DEFAUT = os.environ.get("SYNCMAISON_CONFIG") or str(dossier_systeme() / "serveur.toml")
 SUPPRIMES = "Fichiers supprimés"
 NOMS_DOSSIERS = {"bureau": "Bureau", "documents": "Documents", "musique": "Musique", "images": "Images",
                  "videos": "Vidéos", "telechargements": "Téléchargements", "paquets": "Paquets"}
@@ -48,13 +85,12 @@ DOSSIERS = ("bureau", "documents", "musique", "images", "videos", "telechargemen
             "paquets")  # « paquets » : fichiers .deb partagés entre les PC
 ESPACES_OBJETS = ("parametres", "wifi", "apps-inventaire", "apps-sources", "presse-papier")
 TAILLE_BLOC = 1024 * 1024
-VERSION = "1.16.0"  # version du serveur (lue aussi par la Console Pi)
+VERSION = "1.17.0"  # version du serveur (lue aussi par la Console Pi)
 
 
 # --------------------------------------------------------------------------
 # Configuration
 # --------------------------------------------------------------------------
-_NOM_UTILISATEUR = re.compile(r"^[^\W_][\w-]{0,31}$")
 
 
 class Config:
@@ -66,10 +102,11 @@ class Config:
         self.adresse = donnees.get("adresse", "0.0.0.0")
         self.port = int(donnees.get("port", 8770))
         # Dossier sur le NAS (partage SMB monté) où vont les fichiers.
-        self.stockage = Path(donnees.get("stockage", "/srv/syncmaison/synchronisation/principal"))
+        self.stockage = Path(donnees.get("stockage", stockage_defaut()))
         # Base de données : sur le disque local du Pi, jamais sur le partage SMB.
-        self.base = Path(donnees.get("base", "/var/lib/syncmaison/etat.db"))
-        self.appareils = Path(donnees.get("appareils", "/etc/syncmaison/appareils.json"))
+        self.base = Path(donnees.get("base", "/var/lib/syncmaison/etat.db" if SYSTEME == "linux"
+                                     else dossier_systeme() / "etat.db"))
+        self.appareils = Path(donnees.get("appareils", dossier_systeme() / "appareils.json"))
         # Combien de jours on garde les anciennes versions (la « sauvegarde »).
         self.jours_versions = int(donnees.get("jours_versions", 60))
         # Fichiers supprimés : gardés dans « Fichiers supprimés » sur le NAS pendant ce nombre de jours.
@@ -81,6 +118,10 @@ class Config:
         # Obligatoire si le port est ouvert sur Internet.
         self.certificat = donnees.get("certificat", "")
         self.cle = donnees.get("cle", "")
+        # tls = "auto" : le serveur crée son propre certificat (sans domaine ni Internet).
+        # Les appareils le reconnaissent par son empreinte, reçue au jumelage.
+        self.tls = donnees.get("tls", "" if SYSTEME == "linux" else "auto")
+        self.ca: Path | None = None  # certificat racine maison (tls = "auto")
         # Tri automatique : vidéos -> Vidéos, photos avec GPS -> Images/Pays/Région.
         self.tri = bool(donnees.get("tri", True))
         # Plusieurs utilisateurs : chacun a son dossier dans « racine » (ex. synchronisation/marie).
@@ -246,6 +287,22 @@ class Appairage:
                     "erreur": f"le Pi ne peut pas enregistrer l'appareil ({e.strerror} : {e.filename})"}
             return HTTPStatus.OK, {"jeton": jeton, "appareil": entree["nom"],
                                    "utilisateur": utilisateur_de(self.config, entree["nom"])}
+
+
+def retirer_appareil(config: Config, nom: str) -> bool:
+    """L'appareil ne peut plus se connecter (ses fichiers restent sur le serveur)."""
+    appareils = lire_appareils(config.appareils)
+    restants = {h: n for h, n in appareils.items() if n != nom}
+    if len(restants) == len(appareils):
+        return False
+    _ecrire_secret(config.appareils, restants)
+    utilisateurs = lire_utilisateurs(config)
+    for u in utilisateurs.values():
+        if nom in u.get("appareils", []):
+            u["appareils"].remove(nom)
+    if utilisateurs:
+        _ecrire_secret(fichier_utilisateurs(config), utilisateurs)
+    return True
 
 
 def remplacer_jeton(config: Config, nom: str) -> str:
@@ -422,6 +479,27 @@ CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT);
 """
 
 
+# Windows refuse certains caractères dans les noms (« : », « ? »…) qui sont permis sur Linux,
+# macOS et Android. On les remplace sur le disque par des caractères Unicode privés (même méthode
+# que WSL et Cygwin) : le nom reste le vrai dans la base et sur les autres appareils.
+_INTERDITS_WIN = {c: chr(0xF000 + ord(c)) for c in '<>:"|?*'}
+_RESERVES_WIN = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
+def sur_disque(chemin: str) -> str:
+    if SYSTEME != "windows":
+        return chemin
+    parties = []
+    for p in chemin.split("/"):
+        p = "".join(_INTERDITS_WIN.get(c, c) for c in p)
+        if p and p[-1] in ". ":
+            p = p[:-1] + chr(0xF000 + ord(p[-1]))
+        if p.split(".")[0].upper() in _RESERVES_WIN:
+            p = chr(0xF000 + ord(p[0])) + p[1:]
+        parties.append(p)
+    return "/".join(parties)
+
+
 class CheminInvalide(ValueError):
     pass
 
@@ -471,7 +549,7 @@ class Depot:
         return r[0] if r else 0
 
     def chemin_reel(self, dossier: str, chemin: str) -> Path:
-        return self.config.stockage / "fichiers" / dossier / chemin
+        return self.config.stockage / "fichiers" / dossier / sur_disque(chemin)
 
     def reglage(self, cle: str, defaut: str | None = None) -> str | None:
         r = self.db.execute("SELECT valeur FROM reglages WHERE cle=?", (cle,)).fetchone()
@@ -492,11 +570,11 @@ class Depot:
         if not reel.exists():
             return
         horodatage = time.strftime("%Y%m%d-%H%M%S")
-        dest = self.config.stockage / "versions" / dossier / f"{chemin}.{horodatage}"
+        dest = self.config.stockage / "versions" / dossier / f"{sur_disque(chemin)}.{horodatage}"
         dest.parent.mkdir(parents=True, exist_ok=True)
         n = 1
         while dest.exists():
-            dest = dest.with_name(f"{PurePosixPath(chemin).name}.{horodatage}-{n}")
+            dest = dest.with_name(f"{PurePosixPath(sur_disque(chemin)).name}.{horodatage}-{n}")
             n += 1
         shutil.move(str(reel), str(dest))
 
@@ -506,10 +584,10 @@ class Depot:
         if not reel.exists():
             return
         racine = self.config.stockage / SUPPRIMES
-        dest = racine / NOMS_DOSSIERS.get(dossier, dossier) / chemin
+        dest = racine / NOMS_DOSSIERS.get(dossier, dossier) / sur_disque(chemin)
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.exists():  # déjà un fichier supprimé avec ce nom : on ajoute la date
-            pp = PurePosixPath(chemin)
+            pp = PurePosixPath(sur_disque(chemin))
             date = time.strftime("%Y-%m-%d %Hh%M")
             dest = dest.with_name(f"{pp.stem} (supprimé le {date}){pp.suffix}")
             n = 2
@@ -777,16 +855,19 @@ text-decoration:none;font-weight:600;margin:1em 0}small{color:#666}
 <div id="ok" hidden><p>Code de jumelage (15 minutes, une seule fois) :</p><div class="code" id="code"></div>
 <a class="b" id="ouvrir" href="#">Ouvrir dans l'app SyncMaison</a>
 <p><small>Sur Android : touche le bouton, puis « Relier » dans l'app.<br>
-Sur un PC Linux : ouvre l'app SyncMaison et entre ce code (ou colle l'adresse de cette page).</small></p></div>
-<p id="rien" hidden>Aucun code. Crée-en un dans la Console Pi (page SyncMaison).</p>
+Sur iPhone ou iPad : touche le bouton pour ouvrir l'app web SyncMaison.<br>
+Sur un ordinateur (Linux, Windows, Mac) : ouvre l'app SyncMaison et entre ce code.</small></p></div>
+<p id="rien" hidden>Aucun code. Crée-en un dans la Console Pi (page SyncMaison) ou sur la page « Serveur » de l'ordinateur.</p>
 <script>
 const p = new URLSearchParams(location.hash.slice(1));
 const c = (p.get("c") || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 9);
 if (c) {
   document.getElementById("ok").hidden = false;
   document.getElementById("code").textContent = c;
-  const q = new URLSearchParams({c: c, s: location.origin, l: p.get("l") || ""});
-  document.getElementById("ouvrir").href = "intent://relier?" + q +
+  const e = (p.get("e") || "").toLowerCase().replace(/[^0-9a-f]/g, "").slice(0, 64);
+  const q = new URLSearchParams({c: c, s: location.origin, l: p.get("l") || "", e: e});
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  document.getElementById("ouvrir").href = apple ? "/app#c=" + encodeURIComponent(c) : "intent://relier?" + q +
     "#Intent;scheme=syncmaison;package=io.github.syncmaison.android;end";
   history.replaceState(null, "", location.pathname);  // le code ne reste pas dans l'historique
 } else document.getElementById("rien").hidden = false;
@@ -802,10 +883,12 @@ RELIER_TRADUCTIONS = {
         "Ouvrir dans l'app SyncMaison": "Open in the SyncMaison app",
         "Sur Android : touche le bouton, puis « Relier » dans l'app.":
             "On Android: tap the button, then “Link” in the app.",
-        "Sur un PC Linux : ouvre l'app SyncMaison et entre ce code (ou colle l'adresse de cette page).":
-            "On a Linux PC: open the SyncMaison app and enter this code (or paste the address of this page).",
-        "Aucun code. Crée-en un dans la Console Pi (page SyncMaison).":
-            "No code. Create one in the Pi Console (SyncMaison page).",
+        "Sur iPhone ou iPad : touche le bouton pour ouvrir l'app web SyncMaison.":
+            "On iPhone or iPad: tap the button to open the SyncMaison web app.",
+        "Sur un ordinateur (Linux, Windows, Mac) : ouvre l'app SyncMaison et entre ce code.":
+            "On a computer (Linux, Windows, Mac): open the SyncMaison app and enter this code.",
+        "Aucun code. Crée-en un dans la Console Pi (page SyncMaison) ou sur la page « Serveur » de l'ordinateur.":
+            "No code. Create one in the Pi Console (SyncMaison page) or on the computer's “Server” page.",
     },
     "es": {
         'lang="fr"': 'lang="es"',
@@ -815,10 +898,12 @@ RELIER_TRADUCTIONS = {
         "Ouvrir dans l'app SyncMaison": "Abrir en la app SyncMaison",
         "Sur Android : touche le bouton, puis « Relier » dans l'app.":
             "En Android: toca el botón y luego «Vincular» en la app.",
-        "Sur un PC Linux : ouvre l'app SyncMaison et entre ce code (ou colle l'adresse de cette page).":
-            "En un PC Linux: abre la app SyncMaison e introduce este código (o pega la dirección de esta página).",
-        "Aucun code. Crée-en un dans la Console Pi (page SyncMaison).":
-            "No hay código. Crea uno en la Consola Pi (página SyncMaison).",
+        "Sur iPhone ou iPad : touche le bouton pour ouvrir l'app web SyncMaison.":
+            "En iPhone o iPad: toca el botón para abrir la app web SyncMaison.",
+        "Sur un ordinateur (Linux, Windows, Mac) : ouvre l'app SyncMaison et entre ce code.":
+            "En un ordenador (Linux, Windows, Mac): abre la app SyncMaison e introduce este código.",
+        "Aucun code. Crée-en un dans la Console Pi (page SyncMaison) ou sur la page « Serveur » de l'ordinateur.":
+            "No hay código. Crea uno en la Consola Pi (página SyncMaison) o en la página «Servidor» del ordenador.",
     },
 }
 
@@ -832,14 +917,53 @@ def langue_navigateur(entete: str) -> str:
     return "fr"
 
 
+DOSSIER_WEB = Path(__file__).resolve().parent / "web"
+SECRET_ADMIN = secrets.token_urlsafe(32)  # change à chaque démarrage
+PROFILS: dict = {}
+VERROU_PROFILS = threading.Lock()
+
+
 class Gestionnaire(BaseHTTPRequestHandler):
     depot: Depot = None  # rempli au démarrage
     config: Config = None
     server_version = "SyncMaison/1.0"
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, format, *args):  # journal plus discret
+    echecs: dict = {}  # IP -> heures des essais de clé ratés (anti-devinette)
+    verrou_echecs = threading.Lock()
+
+    def log_message(self, format, *args):  # journal plus discret, sans le détail des requêtes
         sys.stderr.write("%s %s\n" % (self.address_string(), format % args))
+
+    def end_headers(self):
+        # Vie privée et sécurité sur toutes les réponses.
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def _ip(self):
+        ip = ipaddress.ip_address(self.client_address[0])
+        return ip.ipv4_mapped or ip if ip.version == 6 else ip
+
+    def _a_la_maison(self) -> bool:
+        """Réseau local, la machine elle-même, ou Tailscale/VPN (100.64.0.0/10)."""
+        ip = self._ip()
+        return ip.is_private or ip.is_loopback or ip in ipaddress.ip_network("100.64.0.0/10")
+
+    def _trop_d_echecs(self) -> bool:
+        with self.verrou_echecs:
+            maintenant = time.time()
+            liste = [t for t in self.echecs.get(str(self._ip()), []) if maintenant - t < 600]
+            self.echecs[str(self._ip())] = liste
+            return len(liste) >= 30
+
+    def _noter_echec(self):
+        with self.verrou_echecs:
+            self.echecs.setdefault(str(self._ip()), []).append(time.time())
+            if len(self.echecs) > 10000:  # ne grossit jamais sans fin
+                self.echecs.clear()
 
     # -- réponses -------------------------------------------------------------
     def _json(self, statut, donnees):
@@ -895,6 +1019,15 @@ class Gestionnaire(BaseHTTPRequestHandler):
 
     def _traiter(self, methode):
         parties, params = self._route()
+        # Sans HTTPS, rien ne doit passer en clair sur Internet : seulement la maison.
+        if not self.config.certificat and not self._a_la_maison():
+            self._vider_corps()
+            return self._json(HTTPStatus.FORBIDDEN, {"erreur": "HTTPS requis hors de la maison"})
+        if self._trop_d_echecs():
+            self._vider_corps()
+            return self._json(HTTPStatus.TOO_MANY_REQUESTS, {"erreur": "trop d'essais, attends 10 minutes"})
+        if parties[:1] == ["admin"]:
+            return self._admin(methode, parties[1:])
         if parties[:1] == ["dav"] or parties[:1] == [".well-known"]:
             if parties[:1] == [".well-known"]:
                 self._vider_corps()
@@ -905,6 +1038,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return
             appareil = self._appareil_dav()
             if appareil is None or not self._choisir_espace(appareil):
+                if self.headers.get("Authorization"):
+                    self._noter_echec()
                 self._vider_corps()
                 self.send_response(HTTPStatus.UNAUTHORIZED)
                 self.send_header("WWW-Authenticate", 'Basic realm="SyncMaison"')
@@ -920,11 +1055,22 @@ class Gestionnaire(BaseHTTPRequestHandler):
             return self._json(HTTPStatus.METHOD_NOT_ALLOWED, {"erreur": "méthode non permise"})
         if methode == "GET" and parties in ([], ["etat.html"]):
             # La page d'état n'est visible que depuis la maison (réseau local).
-            if ipaddress.ip_address(self.client_address[0]).is_private:
+            if self._a_la_maison():
                 return self._page_etat()
             return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
         if methode == "GET" and parties == ["relier"]:
             return self._page_relier()
+        if methode == "GET" and parties[:1] == ["app"]:
+            return self._app_web(parties[1:])
+        if methode == "GET" and len(parties) == 2 and parties[0] == "profil" and parties[1].endswith(".mobileconfig"):
+            with VERROU_PROFILS:
+                entree = PROFILS.pop(parties[1][:-len(".mobileconfig")], None)
+            if not entree or entree[0] < time.time():
+                return self._json(HTTPStatus.NOT_FOUND, {"erreur": "lien expiré, recommence depuis l'app"})
+            return self._envoyer_octets(entree[1], "application/x-apple-aspen-config",
+                                        {"Content-Disposition": 'attachment; filename="SyncMaison.mobileconfig"'})
+        if methode == "GET" and parties == ["ca.pem"] and self.config.ca:
+            return self._envoyer_octets(self.config.ca.read_bytes(), "application/x-pem-file")
         if not parties or parties[0] != "api":
             self._vider_corps()
             return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
@@ -937,8 +1083,14 @@ class Gestionnaire(BaseHTTPRequestHandler):
             except (ValueError, AttributeError):
                 return self._json(HTTPStatus.BAD_REQUEST, {"erreur": "requête invalide"})
             return self._json(*self.appairage.utiliser(code))
+        if parties == ["api", "certificat"] and methode == "GET":
+            # Public : permet à l'appareil de vérifier l'empreinte reçue avec le code de jumelage.
+            ca = self.config.ca.read_text() if self.config.ca else ""
+            return self._json(HTTPStatus.OK, {"ca": ca, "empreinte": empreinte_serveur(self.config)})
         appareil = self._appareil()
         if appareil is None or not self._choisir_espace(appareil):
+            if self.headers.get("Authorization"):
+                self._noter_echec()
             self._vider_corps()
             return self._json(HTTPStatus.UNAUTHORIZED, {"erreur": "jeton invalide"})
         self.depot.noter_activite(appareil)
@@ -953,6 +1105,16 @@ class Gestionnaire(BaseHTTPRequestHandler):
 
     def _api(self, methode, p, params, appareil):
         d = self.depot
+        if p == ["profil-apple"] and methode == "POST":
+            # Lien à usage unique (5 min) : Safari doit ouvrir le profil par une vraie adresse.
+            jeton = self.headers.get("Authorization", "")[7:].strip()
+            corps = self._profil_apple(appareil, jeton)
+            ident = secrets.token_urlsafe(24)
+            with VERROU_PROFILS:
+                for k in [k for k, v in PROFILS.items() if v[0] < time.time()]:
+                    del PROFILS[k]
+                PROFILS[ident] = (time.time() + 300, corps)
+            return self._json(HTTPStatus.OK, {"url": f"/profil/{ident}.mobileconfig"})
         if p == ["moi"] and methode == "GET":
             return self._json(HTTPStatus.OK, {"appareil": appareil, "utilisateur": self.utilisateur,
                                            "dossiers": DOSSIERS, "version": VERSION})
@@ -1092,12 +1254,129 @@ class Gestionnaire(BaseHTTPRequestHandler):
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(page)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy",
                          "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'")
         self.end_headers()
         self.wfile.write(page)
+
+    def _envoyer_octets(self, corps: bytes, type_: str, entetes: dict | None = None, statut=HTTPStatus.OK):
+        self.send_response(statut)
+        self.send_header("Content-Type", type_)
+        self.send_header("Content-Length", str(len(corps)))
+        for k, v in (entetes or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(corps)
+
+    # -- administration (seulement depuis l'ordinateur du serveur) -------------------
+    def _admin(self, methode, p):
+        """Page http(s)://localhost:8770/admin : relier des appareils sans Console Pi (Windows, Mac, Linux)."""
+        hote = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
+        if not self._ip().is_loopback or hote not in ("127.0.0.1", "localhost", "::1"):
+            self._vider_corps()
+            return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
+        if methode == "GET" and not p:
+            page = (DOSSIER_WEB / "admin.html").read_text(encoding="utf-8").replace("@SECRET@", SECRET_ADMIN)
+            return self._envoyer_octets(page.encode(), "text/html; charset=utf-8", {
+                "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                                           "style-src 'unsafe-inline'; img-src 'self' data:"})
+        # Une page d'un autre site ne peut pas envoyer cet en-tête (CORS) : protège contre le CSRF.
+        if not secrets.compare_digest(self.headers.get("X-Admin", ""), SECRET_ADMIN):
+            self._vider_corps()
+            return self._json(HTTPStatus.FORBIDDEN, {"erreur": "refusé"})
+        c = self.config
+        if methode == "GET" and p == ["etat"]:
+            utilisateurs = lire_utilisateurs(c)
+            ip = adresse_principale()
+            return self._json(HTTPStatus.OK, {
+                "version": VERSION, "systeme": SYSTEME, "stockage": str(c.stockage),
+                "adresse": f"{'https' if c.certificat else 'http'}://{ip}:{c.port}",
+                "empreinte": empreinte_serveur(c),
+                "utilisateurs": noms_utilisateurs(c),
+                "appareils": [{"nom": n, "utilisateur": utilisateur_de(c, n, utilisateurs)}
+                              for n in sorted(set(lire_appareils(c.appareils).values()))]})
+        if methode != "POST":
+            return self._json(HTTPStatus.METHOD_NOT_ALLOWED, {"erreur": "méthode non permise"})
+        longueur = int(self.headers.get("Content-Length") or 0)
+        try:
+            corps = json.loads(self.rfile.read(min(longueur, 4096)) or b"{}")
+            nom = str(corps.get("nom", "")).strip()
+        except (ValueError, AttributeError):
+            return self._json(HTTPStatus.BAD_REQUEST, {"erreur": "requête invalide"})
+        try:
+            if p == ["code"]:
+                if not nom or len(nom) > 60 or "/" in nom:
+                    raise SystemExit("Nom d'appareil invalide.")
+                code = creer_code(c, nom, corps.get("utilisateur") or None, bool(corps.get("remplacer")))
+                ip = adresse_principale()
+                schema = "https" if c.certificat else "http"
+                lien = f"{schema}://{ip}:{c.port}/relier#c={code}&l={ip}"
+                if empreinte_serveur(c):
+                    lien += "&e=" + empreinte_serveur(c)
+                from qr import qr_svg
+                return self._json(HTTPStatus.OK, {"code": code, "lien": lien, "qr": qr_svg(lien, 5)})
+            if p == ["utilisateur"]:
+                ajouter_utilisateur(c, nom)
+                return self._json(HTTPStatus.OK, {"ok": True})
+            if p == ["retirer"]:
+                return self._json(HTTPStatus.OK, {"ok": retirer_appareil(c, nom)})
+        except SystemExit as e:
+            return self._json(HTTPStatus.CONFLICT, {"erreur": str(e)})
+        return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
+
+    # -- app web (iPhone, iPad, tout navigateur) -------------------------------------
+    def _app_web(self, p):
+        fichiers = {(): ("app.html", "text/html; charset=utf-8"),
+                    ("manifest.json",): ("manifest.json", "application/manifest+json"),
+                    ("icone.png",): ("icone.png", "image/png"), ("icone.svg",): ("icone.svg", "image/svg+xml")}
+        nom, type_ = fichiers.get(tuple(p), (None, None))
+        if not nom or not (DOSSIER_WEB / nom).exists():
+            return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
+        entetes = {}
+        if nom == "app.html":
+            entetes["Content-Security-Policy"] = ("default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                                                  "style-src 'unsafe-inline'; img-src 'self' blob: data:; "
+                                                  "media-src 'self' blob:; connect-src 'self'")
+        return self._envoyer_octets((DOSSIER_WEB / nom).read_bytes(), type_, entetes)
+
+    def _profil_apple(self, appareil: str, jeton: str) -> bytes:
+        """Profil iPhone/iPad/Mac : certificat maison, contacts (CardDAV), agendas (CalDAV), icône de l'app."""
+        import plistlib
+        import uuid
+        hote = self.headers.get("Host", "")
+        m = re.fullmatch(r"(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.\-]+)(?::(\d{1,5}))?", hote)
+        if not m:
+            raise ValueError("hôte invalide")
+        nom_hote = m.group(1).strip("[]")
+        port = int(m.group(2) or (443 if self.config.certificat else 80))
+        ssl_ = bool(self.config.certificat)
+        ident = "io.github.syncmaison." + re.sub(r"[^A-Za-z0-9]", "-", appareil)
+        contenu = []
+
+        def charge(type_, suffixe, **champs):
+            contenu.append({"PayloadType": type_, "PayloadVersion": 1, "PayloadIdentifier": f"{ident}.{suffixe}",
+                            "PayloadUUID": str(uuid.uuid4()), **champs})
+        if self.config.ca:
+            charge("com.apple.security.root", "certificat", PayloadDisplayName="Certificat SyncMaison",
+                   PayloadContent=ssl.PEM_cert_to_DER_cert(self.config.ca.read_text()))
+        dav = {"HostName": nom_hote, "Port": port, "PrincipalURL": "/dav/", "UseSSL": ssl_,
+               "Username": appareil, "Password": jeton}
+        charge("com.apple.carddav.account", "contacts", PayloadDisplayName="Contacts SyncMaison",
+               CardDAVAccountDescription="SyncMaison", **{"CardDAV" + k: v for k, v in dav.items()})
+        charge("com.apple.caldav.account", "agendas", PayloadDisplayName="Agendas SyncMaison",
+               CalDAVAccountDescription="SyncMaison", **{"CalDAV" + k: v for k, v in dav.items()})
+        schema = "https" if ssl_ else "http"
+        clip = {"Label": "SyncMaison", "URL": f"{schema}://{hote}/app#j={jeton}", "IsRemovable": True,
+                "FullScreen": True, "Precomposed": True}
+        if (DOSSIER_WEB / "icone.png").exists():
+            clip["Icon"] = (DOSSIER_WEB / "icone.png").read_bytes()
+        charge("com.apple.webClip.managed", "app", PayloadDisplayName="App SyncMaison", **clip)
+        return plistlib.dumps({
+            "PayloadType": "Configuration", "PayloadVersion": 1, "PayloadIdentifier": ident,
+            "PayloadUUID": str(uuid.uuid4()), "PayloadDisplayName": f"SyncMaison ({appareil})",
+            "PayloadDescription": "Contacts, agendas et app SyncMaison. Tout reste sur ton serveur à la maison.",
+            "PayloadOrganization": "SyncMaison", "PayloadRemovalDisallowed": False, "PayloadContent": contenu})
 
     def _page_etat(self):
         """Petite page web pour voir l'état depuis un navigateur."""
@@ -1729,15 +2008,153 @@ class GestionDav:
         return self.envoyer(207, _dav_xml(ms))
 
 
+# --------------------------------------------------------------------------
+# HTTPS sans domaine : certificat maison (tls = "auto")
+# --------------------------------------------------------------------------
+# Un certificat racine propre à ce serveur (10 ans) signe le certificat du serveur (2 ans, refait
+# tout seul). Les appareils gardent l'empreinte du certificat racine, reçue au jumelage : personne
+# ne peut se faire passer pour le serveur, même sur le Wi-Fi de la maison.
+def adresses_locales() -> list[str]:
+    ips = {"127.0.0.1"}
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))  # aucun paquet envoyé : choisit seulement l'interface
+            ips.add(s.getsockname()[0])
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ips.add(info[4][0])
+    except OSError:
+        pass
+    return sorted(ip for ip in ips if not ip.startswith("169.254."))
+
+
+def adresse_principale() -> str:
+    autres = [ip for ip in adresses_locales() if ip != "127.0.0.1"]
+    privees = [ip for ip in autres if ipaddress.ip_address(ip).is_private]
+    return (privees or autres or ["127.0.0.1"])[0]
+
+
+def noms_locaux() -> list[str]:
+    nom = socket.gethostname().split(".")[0] or "syncmaison"
+    return sorted({"localhost", nom, f"{nom}.local"})
+
+
+def empreinte_pem(pem: bytes) -> str:
+    return hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem.decode())).hexdigest()
+
+
+def _sans_du_certificat(chemin: Path) -> set[str] | None:
+    from cryptography import x509
+    try:
+        cert = x509.load_pem_x509_certificate(chemin.read_bytes())
+        from datetime import datetime, timedelta, timezone
+        if cert.not_valid_after_utc - datetime.now(timezone.utc) < timedelta(days=60):
+            return None
+        san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+        return {str(v) for v in san.get_values_for_type(x509.IPAddress)} | set(san.get_values_for_type(x509.DNSName))
+    except Exception:
+        return None
+
+
+def preparer_tls(config: Config) -> bool:
+    """Prépare le certificat maison si tls = "auto". Renvoie True si HTTPS est actif."""
+    if config.certificat:
+        return True
+    if config.tls != "auto":
+        return False
+    try:
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+    except ImportError:
+        print("HTTPS automatique impossible : installe le module « cryptography » "
+              "(sudo apt install python3-cryptography). Le serveur reste en HTTP, seulement à la maison.",
+              file=sys.stderr)
+        return False
+    from datetime import datetime, timedelta, timezone
+    d = config.base.parent / "tls"
+    d.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(d, 0o700)
+    except OSError:
+        pass
+    ca_pem, ca_cle_pem = d / "ca.pem", d / "ca.key"
+    cert_pem, cle_pem = d / "serveur.pem", d / "serveur.key"
+    maintenant = datetime.now(timezone.utc)
+
+    def ecrire_cle(chemin, cle):
+        chemin.write_bytes(cle.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                             serialization.NoEncryption()))
+        os.chmod(chemin, 0o600)
+
+    nouveau_ca = not (ca_pem.exists() and ca_cle_pem.exists())
+    if nouveau_ca:
+        cle_ca = ec.generate_private_key(ec.SECP256R1())
+        nom = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"SyncMaison {socket.gethostname()[:40]}"),
+                         x509.NameAttribute(NameOID.ORGANIZATION_NAME, "SyncMaison")])
+        ca = (x509.CertificateBuilder().subject_name(nom).issuer_name(nom).public_key(cle_ca.public_key())
+              .serial_number(x509.random_serial_number())
+              .not_valid_before(maintenant - timedelta(days=1)).not_valid_after(maintenant + timedelta(days=3650))
+              .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+              .add_extension(x509.KeyUsage(False, False, False, False, False, True, True, False, False), critical=True)
+              .add_extension(x509.SubjectKeyIdentifier.from_public_key(cle_ca.public_key()), critical=False)
+              .sign(cle_ca, hashes.SHA256()))
+        ecrire_cle(ca_cle_pem, cle_ca)
+        ca_pem.write_bytes(ca.public_bytes(serialization.Encoding.PEM))
+    ca = x509.load_pem_x509_certificate(ca_pem.read_bytes())
+    cle_ca = serialization.load_pem_private_key(ca_cle_pem.read_bytes(), None)
+    voulus = set(adresses_locales()) | set(noms_locaux())
+    actuels = None if nouveau_ca or not cle_pem.exists() else _sans_du_certificat(cert_pem)
+    if actuels is None or not voulus <= actuels:
+        cle = ec.generate_private_key(ec.SECP256R1())
+        noms = sorted(voulus | (actuels or set()))
+        alt = [x509.DNSName(n) for n in noms if not re.fullmatch(r"[\d.]+", n)]
+        alt += [x509.IPAddress(ipaddress.ip_address(n)) for n in noms if re.fullmatch(r"[\d.]+", n)]
+        # 800 jours au plus : la limite d'Apple pour les certificats de serveur.
+        cert = (x509.CertificateBuilder()
+                .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, noms_locaux()[0])]))
+                .issuer_name(ca.subject).public_key(cle.public_key()).serial_number(x509.random_serial_number())
+                .not_valid_before(maintenant - timedelta(days=1)).not_valid_after(maintenant + timedelta(days=800))
+                .add_extension(x509.SubjectAlternativeName(alt), critical=False)
+                .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+                .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+                .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(cle_ca.public_key()),
+                               critical=False)
+                .sign(cle_ca, hashes.SHA256()))
+        ecrire_cle(cle_pem, cle)
+        cert_pem.write_bytes(cert.public_bytes(serialization.Encoding.PEM) + ca_pem.read_bytes())
+    config.certificat, config.cle, config.ca = str(cert_pem), str(cle_pem), ca_pem
+    return True
+
+
+def empreinte_serveur(config: Config) -> str:
+    """Empreinte SHA-256 du certificat racine maison ("" si le serveur utilise un vrai domaine)."""
+    return empreinte_pem(config.ca.read_bytes()) if config.ca and config.ca.exists() else ""
+
+
+class ServeurHTTP(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        erreur = sys.exc_info()[1]
+        if isinstance(erreur, (ssl.SSLError, ConnectionError, TimeoutError)):
+            # Connexion refusée par TLS (mauvais certificat, robot) ou coupée : une ligne suffit.
+            print(f"{client_address[0]} connexion interrompue : {erreur.__class__.__name__}", file=sys.stderr)
+            return
+        super().handle_error(request, client_address)
+
+
 def creer_serveur(config: Config, boucles: bool = False) -> ThreadingHTTPServer:
     espaces = Espaces(config, boucles)
     depot, dav = espaces.principal
     gestionnaire = type("G", (Gestionnaire,), {"depot": depot, "config": config, "appairage": Appairage(config),
                                                "dav": dav, "espaces": espaces})
-    serveur = ThreadingHTTPServer((config.adresse, config.port), gestionnaire)
+    serveur = ServeurHTTP((config.adresse, config.port), gestionnaire)
     serveur.daemon_threads = True
     serveur.depot = depot
     serveur.espaces = espaces
+    preparer_tls(config)
     if config.certificat:
         contexte = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         contexte.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -1874,11 +2291,180 @@ def demenager_principal(config: Config, chemin_config: str,
     return faits
 
 
+# --------------------------------------------------------------------------
+# Assistant d'installation (Windows, macOS, Linux sans Console Pi)
+# --------------------------------------------------------------------------
+def _langue() -> str:
+    code = os.environ.get("SM_LANGUE") or os.environ.get("LANG", "")
+    if not code and SYSTEME == "windows":
+        try:
+            import ctypes
+            import locale
+            code = locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(), "")
+        except Exception:
+            code = ""
+    if not code and SYSTEME == "mac":
+        try:
+            import subprocess
+            code = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True,
+                                  text=True, timeout=5).stdout.split('"')[1]
+        except Exception:
+            code = ""
+    return re.split(r"[_.:@-]", code or "fr")[0].lower()
+
+
+_TRAD: dict | None = None
+
+
+def _t(texte: str) -> str:
+    """Traduction des messages de l'assistant (langues/<code>.tsv, le français sert de clé)."""
+    global _TRAD
+    if _TRAD is None:
+        _TRAD = {}
+        f = Path(__file__).resolve().parent / "langues" / f"{_langue()}.tsv"
+        if f.exists():
+            for ligne in f.read_text(encoding="utf-8").splitlines():
+                if "\t" in ligne:
+                    k, v = ligne.split("\t", 1)
+                    _TRAD[k] = v
+    return _TRAD.get(texte, texte)
+
+
+def commande_serveur(chemin_config: str) -> list[str]:
+    if getattr(sys, "frozen", False):  # appli construite (SyncMaison-Serveur.exe, app macOS)
+        prog = [sys.executable]
+    else:
+        py = sys.executable
+        if SYSTEME == "windows" and Path(py).with_name("pythonw.exe").exists():
+            py = str(Path(py).with_name("pythonw.exe"))  # sans fenêtre noire
+        prog = [py, str(Path(__file__).resolve())]
+    return prog + ["--config", str(chemin_config), "demarrer"]
+
+
+def regler_demarrage_auto(chemin_config: str, actif: bool = True) -> str:
+    """Lance le serveur à l'ouverture de session (Windows : dossier Démarrage ; macOS : LaunchAgent)."""
+    import subprocess
+    cmd = commande_serveur(chemin_config)
+    if SYSTEME == "windows":
+        dossier = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / \
+            "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+        f = dossier / "SyncMaison Serveur.vbs"
+        if not actif:
+            f.unlink(missing_ok=True)
+            return _t("Démarrage automatique retiré.")
+        ligne = " ".join('""' + c.replace('"', "") + '""' for c in cmd)
+        dossier.mkdir(parents=True, exist_ok=True)
+        f.write_text(f'CreateObject("WScript.Shell").Run "{ligne}", 0, False\r\n', encoding="utf-16")
+        return _t("Démarrage automatique : ") + str(f)
+    if SYSTEME == "mac":
+        import plistlib
+        f = Path.home() / "Library" / "LaunchAgents" / "io.github.syncmaison.serveur.plist"
+        cible = f"gui/{os.getuid()}"
+        subprocess.run(["launchctl", "bootout", cible, str(f)], capture_output=True)
+        if not actif:
+            f.unlink(missing_ok=True)
+            return _t("Démarrage automatique retiré.")
+        f.parent.mkdir(parents=True, exist_ok=True)
+        journal = str(Path.home() / "Library" / "Logs" / "SyncMaison-serveur.log")
+        f.write_bytes(plistlib.dumps({"Label": "io.github.syncmaison.serveur", "ProgramArguments": cmd,
+                                      "RunAtLoad": True, "KeepAlive": True, "ProcessType": "Background",
+                                      "StandardOutPath": journal, "StandardErrorPath": journal}))
+        subprocess.run(["launchctl", "bootstrap", cible, str(f)], capture_output=True)
+        return _t("Démarrage automatique : ") + str(f)
+    return _t("Linux : utilise ./installer.sh, il installe le service systemd.")
+
+
+def serveur_repond(port: int) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def lancer_en_arriere_plan(chemin_config: str):
+    import subprocess
+    options = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    if SYSTEME == "windows":
+        options["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000  # détaché, nouveau groupe, sans fenêtre
+    else:
+        options["start_new_session"] = True
+    if SYSTEME == "mac" and (Path.home() / "Library/LaunchAgents/io.github.syncmaison.serveur.plist").exists():
+        subprocess.run(["launchctl", "kickstart", f"gui/{os.getuid()}/io.github.syncmaison.serveur"],
+                       capture_output=True)
+        return
+    subprocess.Popen(commande_serveur(chemin_config), **options)
+
+
+def adresse_admin(config: Config) -> str:
+    port = config.port + 1 if (config.certificat or config.tls == "auto") else config.port
+    return f"http://127.0.0.1:{port}/admin"
+
+
+def installer_assistant(chemin_config: str) -> Config:
+    """Questions simples, puis tout est prêt : dossier, HTTPS maison, démarrage automatique."""
+    print("\n  🏠 SyncMaison – " + _t("installation du serveur") + "\n")
+    print("  " + _t("Tes fichiers resteront sur cet ordinateur (ou sur le disque que tu choisis)."))
+    print("  " + _t("Aucun nuage, aucun abonnement, rien n'est envoyé ailleurs.") + "\n")
+    defaut = stockage_defaut()
+    rep = input("  " + _t("Dossier où garder les fichiers") + f"\n  [{defaut}] : ").strip().strip('"')
+    stockage = Path(os.path.expanduser(rep)) if rep else defaut
+    if stockage.parent.name != "synchronisation":
+        stockage = stockage / "synchronisation" / nom_session()
+    stockage.mkdir(parents=True, exist_ok=True)
+    chemin = Path(chemin_config)
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+
+    def lit(p) -> str:  # chaîne TOML littérale (les \ de Windows restent tels quels)
+        return "'" + str(p).replace("'", "") + "'"
+    chemin.write_text("# Configuration du serveur SyncMaison\n"
+                      f"stockage = {lit(stockage)}\n"
+                      "port = 8770\n"
+                      "# HTTPS avec un certificat maison (les appareils le reconnaissent au jumelage)\n"
+                      'tls = "auto"\n', encoding="utf-8")
+    config = Config(str(chemin))
+    preparer_tls(config)
+    print("\n  ✔ " + _t("Dossier : ") + str(stockage))
+    if empreinte_serveur(config):
+        print("  ✔ " + _t("HTTPS prêt (certificat maison)."))
+    if input("\n  " + _t("Démarrer SyncMaison avec l'ordinateur ? [O/n] ")).strip().lower() not in ("n", "non", "no"):
+        print("  ✔ " + regler_demarrage_auto(str(chemin)))
+    if SYSTEME == "windows":
+        print("\n  " + _t("Si Windows demande l'accès au réseau : coche « Réseaux privés » et autorise."))
+    if SYSTEME == "mac":
+        print("\n  " + _t("Si macOS demande d'accepter les connexions entrantes : clique « Autoriser »."))
+    return config
+
+
+def assistant(chemin_config: str):
+    """Double-clic sur l'appli : installe au besoin, démarre le serveur et ouvre la page d'administration."""
+    import webbrowser
+    config = Config(chemin_config) if Path(chemin_config).exists() else installer_assistant(chemin_config)
+    if not serveur_repond(config.port):
+        lancer_en_arriere_plan(chemin_config)
+        for _ in range(40):
+            if serveur_repond(config.port + 1) or serveur_repond(config.port):
+                break
+            time.sleep(0.25)
+    url = adresse_admin(config)
+    print("\n  ✔ " + _t("SyncMaison fonctionne. Page d'administration : ") + url)
+    print("  " + _t("Tu peux fermer cette fenêtre, le serveur continue."))
+    webbrowser.open(url)
+    time.sleep(3)
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Serveur SyncMaison (Raspberry Pi)")
+    if argv is None and len(sys.argv) == 1:  # double-clic, sans rien
+        return assistant(CONFIG_DEFAUT)
+    ap = argparse.ArgumentParser(description="Serveur SyncMaison (Linux, Windows, macOS)")
     ap.add_argument("--config", default=CONFIG_DEFAUT)
     sous = ap.add_subparsers(dest="commande", required=True)
     sous.add_parser("demarrer")
+    sous.add_parser("installer", help="assistant : dossier, HTTPS maison, démarrage automatique")
+    sous.add_parser("admin", help="démarrer au besoin et ouvrir la page d'administration")
+    da = sous.add_parser("demarrage-auto", help="lancer (ou non) le serveur à l'ouverture de session")
+    da.add_argument("etat", choices=["oui", "non"])
+    sous.add_parser("empreinte", help="empreinte du certificat maison (à comparer au jumelage)")
     aj = sous.add_parser("ajouter-appareil")
     aj.add_argument("nom")
     aj.add_argument("--code", action="store_true", help="(par défaut) code court de 15 minutes, PC ou Android")
@@ -1902,6 +2488,16 @@ def main(argv=None):
 
     if args.commande == "version":
         return print(VERSION)
+    if args.commande == "installer":
+        installer_assistant(args.config)
+        return assistant(args.config)
+    if args.commande == "admin":
+        return assistant(args.config)
+    if args.commande == "demarrage-auto":
+        return print(regler_demarrage_auto(args.config, args.etat == "oui"))
+    if args.commande == "empreinte":
+        preparer_tls(config)
+        return print(empreinte_serveur(config) or _t("Pas de certificat maison (tls n'est pas « auto »)."))
     if getattr(args, "utilisateur", None) and args.commande != "ajouter-appareil":
         config = config_utilisateur(config, verifier_utilisateur(config, args.utilisateur))
     if args.commande == "ajouter-utilisateur":
@@ -1961,6 +2557,14 @@ def main(argv=None):
                 print(f"Utilisateur {nom} : {e}", file=sys.stderr)
         schema = "https" if config.certificat else "http"
         print(f"SyncMaison écoute sur {schema}://{config.adresse}:{config.port}, stockage {config.stockage}")
+        if config.certificat:
+            # Page d'administration en HTTP simple, seulement pour cet ordinateur (127.0.0.1).
+            try:
+                local = ThreadingHTTPServer(("127.0.0.1", config.port + 1), serveur.RequestHandlerClass)
+                local.daemon_threads = True
+                threading.Thread(target=local.serve_forever, daemon=True).start()
+            except OSError as e:
+                print(f"Page d'administration locale indisponible : {e}", file=sys.stderr)
         serveur.serve_forever()
 
 

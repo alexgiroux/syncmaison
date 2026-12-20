@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import os
+import platform
 import subprocess
+import sys
 try:
     import tomllib
 except ModuleNotFoundError:  # Ubuntu 22.04 (Python 3.10) : paquet python3-tomli
@@ -10,9 +12,21 @@ except ModuleNotFoundError:  # Ubuntu 22.04 (Python 3.10) : paquet python3-tomli
 from dataclasses import dataclass, field
 from pathlib import Path
 
-DOSSIER_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "syncmaison"
-DOSSIER_DONNEES = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "syncmaison"
+SYSTEME = "windows" if sys.platform == "win32" else "mac" if sys.platform == "darwin" else "linux"
+if SYSTEME == "windows":
+    DOSSIER_CONFIG = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "SyncMaison"
+    DOSSIER_DONNEES = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "SyncMaison"
+elif SYSTEME == "mac":
+    DOSSIER_CONFIG = DOSSIER_DONNEES = Path.home() / "Library" / "Application Support" / "SyncMaison"
+else:
+    DOSSIER_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "syncmaison"
+    DOSSIER_DONNEES = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "syncmaison"
 FICHIER_CONFIG = DOSSIER_CONFIG / "config.toml"
+FICHIER_CA = DOSSIER_CONFIG / "serveur-ca.pem"  # certificat racine maison du serveur (tls = "auto")
+
+
+def nom_ordinateur() -> str:
+    return (platform.node() or "ordinateur").split(".")[0]
 
 # Identifiant sur le serveur -> nom XDG du dossier personnel.
 DOSSIERS_XDG = {
@@ -25,8 +39,38 @@ DOSSIERS_XDG = {
 }
 
 
+# Dossiers connus de Windows (SHGetKnownFolderPath) et de macOS.
+_DOSSIERS_WINDOWS = {"DESKTOP": "B4BFCC3A-DB2C-424C-B029-7FE99A87C641",
+                     "DOCUMENTS": "FDD39AD0-238F-46AF-ADB4-6C85480369C7",
+                     "MUSIC": "4BD8D571-6D19-48D3-BE97-422220080E43",
+                     "PICTURES": "33E28130-4E1E-4676-835A-98395C3BC3BB",
+                     "VIDEOS": "18989B1D-99B5-455B-841C-AB7C74E4DDFC",
+                     "DOWNLOAD": "374DE290-123F-4565-9164-39C4925E467B"}
+_DOSSIERS_MAC = {"DESKTOP": "Desktop", "DOCUMENTS": "Documents", "MUSIC": "Music", "PICTURES": "Pictures",
+                 "VIDEOS": "Movies", "DOWNLOAD": "Downloads"}
+
+
+def _dossier_windows(nom_xdg: str) -> Path | None:
+    try:
+        import ctypes
+        import uuid
+        guid = uuid.UUID(_DOSSIERS_WINDOWS[nom_xdg]).bytes_le
+        chemin = ctypes.c_wchar_p()
+        if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.c_char_p(guid), 0, None, ctypes.byref(chemin)) != 0:
+            return None
+        p = Path(chemin.value)
+        ctypes.windll.ole32.CoTaskMemFree(chemin)
+        return p
+    except Exception:
+        return None
+
+
 def dossier_xdg(nom_xdg: str) -> Path | None:
-    """Trouve le vrai dossier (ex. ~/Bureau en français, ~/Desktop en anglais)."""
+    """Trouve le vrai dossier (ex. ~/Bureau en français, ~/Desktop en anglais, OneDrive\\Documents…)."""
+    if SYSTEME == "windows":
+        return _dossier_windows(nom_xdg) or Path.home() / _DOSSIERS_MAC[nom_xdg].replace("Movies", "Videos")
+    if SYSTEME == "mac":
+        return Path.home() / _DOSSIERS_MAC[nom_xdg]
     try:
         sortie = subprocess.run(["xdg-user-dir", nom_xdg], capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
@@ -62,6 +106,11 @@ class Config:
     parametres_exclus: list[str] = field(default_factory=list)
     donnees: Path = DOSSIER_DONNEES
     langue: str = ""  # "" = langue du système, sinon "fr", "en", "es"…
+    empreinte: str = ""  # empreinte du certificat racine maison du serveur (vide = certificat public)
+
+    @property
+    def ca(self) -> str:
+        return str(FICHIER_CA) if self.empreinte and FICHIER_CA.exists() else ""
 
     @classmethod
     def charger(cls, chemin: Path = FICHIER_CONFIG) -> "Config":
@@ -73,7 +122,7 @@ class Config:
         return cls(
             serveur=d["serveur"].rstrip("/"),
             jeton=d["jeton"],
-            nom_appareil=d.get("nom_appareil", os.uname().nodename),
+            nom_appareil=d.get("nom_appareil", nom_ordinateur()),
             adresse_locale=d.get("adresse_locale", ADRESSE_LOCALE_DEFAUT),
             reglages_dossiers=reglages,
             dossiers=resoudre_dossiers(reglages),
@@ -90,6 +139,7 @@ class Config:
             parametres_exclus=list(d.get("parametres_exclus", [])),
             donnees=Path(os.path.expanduser(d.get("donnees", str(DOSSIER_DONNEES)))),
             langue=str(d.get("langue", "")),
+            empreinte=str(d.get("empreinte", "")),
         )
 
 
@@ -123,6 +173,17 @@ def _b(v: bool) -> str:
     return "true" if v else "false"
 
 
+def enregistrer_ca(c: Config, pem: str):
+    """Garde le certificat racine maison reçu au jumelage : seules les connexions signées par lui passent."""
+    if not pem:
+        return
+    import hashlib
+    import ssl
+    FICHIER_CA.parent.mkdir(parents=True, exist_ok=True)
+    FICHIER_CA.write_text(pem)
+    c.empreinte = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest()
+
+
 def sauver(c: Config, chemin: Path = FICHIER_CONFIG):
     """Écrit la configuration (utilisé par l'assistant et par la fenêtre)."""
     reglages = {i: c.reglages_dossiers.get(i, "auto") for i in DOSSIERS_XDG}
@@ -149,6 +210,9 @@ sync_contacts = {_b(c.sync_contacts)}
 
 # Langue de l'application : "" = celle du système, ou "fr", "en", "es"…
 langue = {_q(c.langue)}
+
+# Empreinte du certificat maison du serveur (reçue au jumelage ; vide = certificat public).
+empreinte = {_q(c.empreinte)}
 
 # Raccourcis avec F1 à F12 : propres à chaque PC (true) ou synchronisés (false).
 touches_f_locales = {_b(c.touches_f_locales)}

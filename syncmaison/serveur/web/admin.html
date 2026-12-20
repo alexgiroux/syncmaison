@@ -1,0 +1,88 @@
+<!doctype html><html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>SyncMaison – Serveur</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:46em;margin:1.5em auto;padding:0 1em;color:#222;background:#fafafa}
+h1{font-size:1.5em}h2{font-size:1.1em;margin-top:1.6em}
+.carte{background:#fff;border-radius:12px;padding:1em 1.2em;box-shadow:0 1px 3px #0002;margin:.8em 0}
+button{background:#3584e4;color:#fff;border:0;border-radius:2em;padding:.55em 1.2em;font:inherit;cursor:pointer}
+button.l{background:#e01b24}input,select{font:inherit;padding:.45em;border:1px solid #bbb;border-radius:8px}
+.code{font:700 2em monospace;letter-spacing:.1em}small,.gris{color:#666}code{word-break:break-all}
+li{margin:.3em 0}.ligne{display:flex;gap:.5em;flex-wrap:wrap;align-items:center}
+@media(prefers-color-scheme:dark){body{background:#1e1e1e;color:#eee}.carte{background:#2a2a2a}small,.gris{color:#aaa}}
+</style>
+<h1>🏠 SyncMaison – Serveur</h1>
+<p class="gris">Cette page n'est visible que sur cet ordinateur. Tes fichiers restent ici, chez toi : aucun nuage, aucun abonnement.</p>
+<div class="carte"><b>Adresse à la maison :</b> <code id="adresse"></code><br>
+<b>Dossier des fichiers :</b> <code id="stockage"></code><br>
+<small id="emp"></small></div>
+
+<h2>Relier un appareil</h2>
+<div class="carte">
+<div class="ligne"><input id="nom" placeholder="Nom (ex. telephone-marie)" maxlength="60">
+<select id="pour"></select><button id="creer">Créer un code</button></div>
+<div id="resultat" hidden><p>Code (15 minutes, une seule fois) : <span class="code" id="code"></span></p>
+<div id="qr"></div>
+<p><small>Téléphone ou tablette : scanne le code QR avec l'appareil photo.<br>
+Ordinateur : ouvre l'app SyncMaison et entre le code.</small></p>
+<p><small>Lien : <code id="lien"></code></small></p></div>
+<p id="erreur" style="color:#e01b24"></p></div>
+
+<h2>Appareils reliés</h2>
+<div class="carte"><ul id="appareils"></ul></div>
+
+<h2>Utilisateurs</h2>
+<div class="carte"><p class="gris">Chaque utilisateur a son propre dossier, ses contacts et ses agendas.</p>
+<ul id="utilisateurs"></ul>
+<div class="ligne"><input id="nouvel" placeholder="Nom (ex. marie)" maxlength="32"><button id="ajouter">Ajouter</button></div></div>
+<script>
+const SECRET = "@SECRET@";
+const TR = {
+ en: {"SyncMaison – Serveur":"SyncMaison – Server","Cette page n'est visible que sur cet ordinateur. Tes fichiers restent ici, chez toi : aucun nuage, aucun abonnement.":"This page is only visible on this computer. Your files stay here, at home: no cloud, no subscription.","Adresse à la maison :":"Home address:","Dossier des fichiers :":"Files folder:","Relier un appareil":"Link a device","Nom (ex. telephone-marie)":"Name (e.g. phone-mary)","Créer un code":"Create a code","Code (15 minutes, une seule fois) :":"Code (15 minutes, single use):","Téléphone ou tablette : scanne le code QR avec l'appareil photo.":"Phone or tablet: scan the QR code with the camera.","Ordinateur : ouvre l'app SyncMaison et entre le code.":"Computer: open the SyncMaison app and enter the code.","Lien :":"Link:","Appareils reliés":"Linked devices","Utilisateurs":"Users","Chaque utilisateur a son propre dossier, ses contacts et ses agendas.":"Each user has their own folder, contacts and calendars.","Nom (ex. marie)":"Name (e.g. mary)","Ajouter":"Add","Retirer":"Remove","aucun appareil":"no devices","Empreinte du certificat :":"Certificate fingerprint:","Retirer cet appareil ? Il ne pourra plus se connecter (ses fichiers restent).":"Remove this device? It will no longer connect (its files stay)."},
+ es: {"SyncMaison – Serveur":"SyncMaison – Servidor","Cette page n'est visible que sur cet ordinateur. Tes fichiers restent ici, chez toi : aucun nuage, aucun abonnement.":"Esta página solo se ve en este ordenador. Tus archivos se quedan aquí, en casa: sin nube, sin suscripción.","Adresse à la maison :":"Dirección en casa:","Dossier des fichiers :":"Carpeta de archivos:","Relier un appareil":"Vincular un dispositivo","Nom (ex. telephone-marie)":"Nombre (ej. telefono-maria)","Créer un code":"Crear un código","Code (15 minutes, une seule fois) :":"Código (15 minutos, un solo uso):","Téléphone ou tablette : scanne le code QR avec l'appareil photo.":"Teléfono o tableta: escanea el código QR con la cámara.","Ordinateur : ouvre l'app SyncMaison et entre le code.":"Ordenador: abre la app SyncMaison e introduce el código.","Lien :":"Enlace:","Appareils reliés":"Dispositivos vinculados","Utilisateurs":"Usuarios","Chaque utilisateur a son propre dossier, ses contacts et ses agendas.":"Cada usuario tiene su propia carpeta, contactos y calendarios.","Nom (ex. marie)":"Nombre (ej. maria)","Ajouter":"Añadir","Retirer":"Quitar","aucun appareil":"ningún dispositivo","Empreinte du certificat :":"Huella del certificado:","Retirer cet appareil ? Il ne pourra plus se connecter (ses fichiers restent).":"¿Quitar este dispositivo? Ya no podrá conectarse (sus archivos se quedan)."}
+}[(navigator.language||"fr").slice(0,2)] || {};
+const T = t => TR[t] || t;
+document.querySelectorAll("h1,h2,p,b,small,button,li,span").forEach(e => e.childNodes.forEach(n => {
+  if (n.nodeType === 3 && n.textContent.trim()) { const k = n.textContent.trim(); if (TR[k]) n.textContent = n.textContent.replace(k, TR[k]); }}));
+document.querySelectorAll("[placeholder]").forEach(e => e.placeholder = T(e.placeholder));
+document.title = T(document.title);
+const $ = id => document.getElementById(id);
+async function api(chemin, corps) {
+  const r = await fetch("/admin/" + chemin, {method: corps ? "POST" : "GET", headers: {"X-Admin": SECRET, "Content-Type": "application/json"},
+    body: corps ? JSON.stringify(corps) : undefined});
+  const d = await r.json(); if (!r.ok) throw new Error(d.erreur || r.status); return d;
+}
+async function charger() {
+  const e = await api("etat");
+  $("adresse").textContent = e.adresse; $("stockage").textContent = e.stockage;
+  $("emp").textContent = e.empreinte ? T("Empreinte du certificat :") + " " + e.empreinte.match(/.{1,4}/g).slice(0, 8).join(" ") + "…" : "";
+  $("pour").replaceChildren(...e.utilisateurs.map(u => new Option(u, u)));
+  $("utilisateurs").replaceChildren(...e.utilisateurs.map(u => Object.assign(document.createElement("li"), {textContent: u})));
+  const ul = $("appareils"); ul.replaceChildren();
+  for (const a of e.appareils) {
+    const li = document.createElement("li"); li.textContent = a.nom + " (" + a.utilisateur + ") ";
+    const b = Object.assign(document.createElement("button"), {className: "l", textContent: T("Retirer")});
+    b.onclick = async () => { if (confirmer(b)) { await api("retirer", {nom: a.nom}); charger(); } };
+    li.append(b); ul.append(li);
+  }
+  if (!e.appareils.length) ul.append(Object.assign(document.createElement("li"), {textContent: T("aucun appareil"), className: "gris"}));
+}
+// Confirmation dans la page (deux clics) : certains navigateurs bloquent window.confirm.
+function confirmer(b) {
+  if (b.dataset.ok) return true;
+  b.dataset.ok = 1; b.textContent = "✔ " + T("Retirer") + " ?";
+  setTimeout(() => { delete b.dataset.ok; b.textContent = T("Retirer"); }, 4000); return false;
+}
+$("creer").onclick = async () => {
+  $("erreur").textContent = "";
+  try {
+    const r = await api("code", {nom: $("nom").value.trim(), utilisateur: $("pour").value});
+    $("code").textContent = r.code; $("lien").textContent = r.lien; $("qr").innerHTML = r.qr; $("resultat").hidden = false;
+    charger();
+  } catch (e) { $("erreur").textContent = e.message; }
+};
+$("ajouter").onclick = async () => {
+  try { await api("utilisateur", {nom: $("nouvel").value.trim()}); $("nouvel").value = ""; charger(); }
+  catch (e) { $("erreur").textContent = e.message; }
+};
+charger();
+</script></html>

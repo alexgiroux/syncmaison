@@ -1,0 +1,102 @@
+# Construit les applis Windows et macOS (serveur + app) et les ajoute à la version (Releases).
+# Se lance tout seul quand une étiquette « v1.2.3 » est publiée, ou à la main (onglet Actions).
+name: Versions
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  applis:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            nom: Windows
+          - os: macos-latest      # puces Apple (M1, M2, M3, M4…)
+            nom: macOS-AppleSilicon
+          - os: macos-15-intel    # Mac Intel
+            nom: macOS-Intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils
+        run: python -m pip install pyinstaller==6.* requests cryptography pillow
+      - name: Tests
+        continue-on-error: true
+        working-directory: syncmaison
+        run: python -m unittest tests.test_multiplateforme tests.test_certificat_maison
+      - name: Serveur
+        working-directory: syncmaison/serveur
+        shell: bash
+        run: |
+          SEP=":"; [ "$RUNNER_OS" = Windows ] && SEP=";"
+          pyinstaller --noconfirm --onefile --console --name SyncMaison-Serveur \
+            --icon web/icone.png --hidden-import qr --hidden-import tri \
+            --add-data "web${SEP}web" --add-data "langues${SEP}langues" --add-data "donnees${SEP}donnees" \
+            syncmaison_serveur.py
+      - name: App
+        working-directory: syncmaison/client
+        shell: bash
+        run: |
+          SEP=":"; [ "$RUNNER_OS" = Windows ] && SEP=";"
+          MODE="--onefile"; [ "$RUNNER_OS" = macOS ] && MODE="--onedir"
+          pyinstaller --noconfirm $MODE --windowed --name SyncMaison \
+            --icon ../serveur/web/icone.png --collect-submodules syncmaison \
+            --add-data "syncmaison/langues${SEP}syncmaison/langues" \
+            --osx-bundle-identifier io.github.syncmaison.client lanceur.py
+      - name: Paquets
+        shell: bash
+        run: |
+          mkdir -p sortie
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp syncmaison/serveur/dist/SyncMaison-Serveur.exe "sortie/SyncMaison-Serveur-Windows.exe"
+            cp syncmaison/client/dist/SyncMaison.exe "sortie/SyncMaison-Windows.exe"
+          else
+            (cd syncmaison/serveur/dist && zip -q -9 "$GITHUB_WORKSPACE/sortie/SyncMaison-Serveur-${{ matrix.nom }}.zip" SyncMaison-Serveur)
+            (cd syncmaison/client/dist && ditto -c -k --keepParent SyncMaison.app "$GITHUB_WORKSPACE/sortie/SyncMaison-${{ matrix.nom }}.zip")
+          fi
+          ls -la sortie
+      - uses: actions/upload-artifact@v4
+        with:
+          name: applis-${{ matrix.nom }}
+          path: sortie/*
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zips Linux (Raspberry Pi, PC GNOME, mises à jour)
+        run: python3 outils/paquets.py sortie
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: sortie/*
+
+  publier:
+    needs: [applis, linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: tout
+          merge-multiple: true
+      - name: Empreintes
+        working-directory: tout
+        run: sha256sum * > SHA256SUMS-applis.txt && cat SHA256SUMS-applis.txt
+      - name: Ajouter à la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "SyncMaison ${GITHUB_REF_NAME#v}" --notes "Voir le README."
+          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --clobber tout/*

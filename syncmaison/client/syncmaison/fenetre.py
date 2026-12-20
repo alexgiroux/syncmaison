@@ -21,7 +21,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from . import __version__  # noqa: E402
-from .config import (ADRESSE_LOCALE_DEFAUT, DOSSIER_DONNEES, DOSSIERS_XDG, FICHIER_CONFIG,  # noqa: E402
+from .config import (ADRESSE_LOCALE_DEFAUT, nom_ordinateur, DOSSIER_DONNEES, DOSSIERS_XDG, FICHIER_CONFIG,  # noqa: E402
                      Config, resoudre_dossiers, sauver)
 
 ID_APP = "io.github.syncmaison.SyncMaison"
@@ -143,10 +143,12 @@ class Assistant(Adw.ApplicationWindow):
 
     def _code_change(self, *_):
         """Lien collé : on remplit l'adresse et on ne garde que le code."""
-        from .api import analyser_jumelage
+        from .api import analyser_lien
         texte = self.e_jeton.get_text()
-        code, serveur, locale = analyser_jumelage(texte)
+        lien = analyser_lien(texte)
+        code, serveur, locale = lien["code"], lien["serveur"], lien["locale"]
         if serveur and code:
+            self.empreinte_lien = lien["empreinte"]  # vérifiée au jumelage
             self.e_serveur.set_text(serveur)
             if locale:
                 self.e_locale.set_text(locale)
@@ -158,7 +160,7 @@ class Assistant(Adw.ApplicationWindow):
         config = Config(
             serveur=self.e_serveur.get_text().strip().rstrip("/"),
             jeton=saisie,
-            nom_appareil=os.uname().nodename,
+            nom_appareil=nom_ordinateur(),
             adresse_locale=self.e_locale.get_text().strip(),
             phrase_wifi=self.e_phrase.get_text(),
         )
@@ -172,13 +174,19 @@ class Assistant(Adw.ApplicationWindow):
         self.bouton.set_label(T("Connexion…"))
 
         def essai():
+            from .api import Api
+            from .config import enregistrer_ca
             from .principal import creer_api
             try:
                 api = creer_api(config, 15)
                 if est_code(saisie):  # code de jumelage : la clé arrive directement du Pi
+                    api = Api(config.serveur, "", 15, config.adresse_locale,
+                              empreinte_attendue=getattr(self, "empreinte_lien", ""))
                     d = api.appairer(saisie)
                     config.jeton = d["jeton"]
                     config.nom_appareil = d.get("appareil") or config.nom_appareil
+                    enregistrer_ca(config, api.ca_pem)
+                    api = creer_api(config, 15)
                 mode = api.choisir()
                 GLib.idle_add(self._reussi, config, mode)
             except Exception as e:
@@ -515,7 +523,7 @@ class FenetrePrincipale(Adw.ApplicationWindow):
 
         def essai():
             try:
-                d = Api(self.config.serveur, "", 15, self.config.adresse_locale).appairer(saisie)
+                d = Api(self.config.serveur, "", 15, self.config.adresse_locale, ca=self.config.ca).appairer(saisie)
                 GLib.idle_add(fini, d, None)
             except Exception as e:
                 GLib.idle_add(fini, None, diagnostiquer(self.config, e))
