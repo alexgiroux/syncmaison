@@ -371,13 +371,30 @@ def secours_chiffrement(api, texte: str):
     profil.ouvrir_avec_secours(api, texte, _utilisateur(api))
 
 
-def activer_chiffrement(config: Config, api) -> tuple[str | None, dict]:
-    """Rend (clé de secours à noter — None si elle existait déjà —, {dossier: recopie})."""
+def activer_chiffrement(config: Config, api) -> tuple[str | None, dict, str | None]:
+    """Rend (clé de secours à noter — None si elle existait déjà —, {dossier: recopie}, erreur ou None).
+    La clé de secours est rendue même si la suite échoue : elle doit toujours être montrée."""
     from . import profil
-    secours = profil.activer(api, _utilisateur(api))
-    k = profil.cle_locale()
-    rapport = {d: profil.migrer(api, k, d, True, DOSSIER_DONNEES / "coffres-tmp") for d in config.dossiers}
-    return secours, rapport
+    secours = profil.preparer_cle(api, _utilisateur(api))
+    rapport = {}
+    try:
+        api.regler_chiffrement(True)
+        k = profil.cle_locale()
+        for d in config.dossiers:
+            try:
+                rapport[d] = profil.migrer(api, k, d, True, DOSSIER_DONNEES / "coffres-tmp")
+            except Exception as e:  # ce dossier sera repris (bouton Activer de nouveau, ou par la synchro)
+                rapport[d] = {"copies": 0, "restants": 1, "erreur": str(e)}
+    except Exception as e:
+        if secours is None:
+            raise
+        return secours, rapport, str(e)
+    return secours, rapport, None
+
+
+def nouvelle_secours(api) -> str:
+    from . import profil
+    return profil.nouvelle_secours(api, _utilisateur(api))
 
 
 def desactiver_chiffrement(config: Config, api) -> dict:

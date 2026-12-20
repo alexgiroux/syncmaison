@@ -100,7 +100,7 @@ RE_COFFRE = re.compile(r"^coffre-[a-z0-9]{8,32}$")
 RE_PARTAGE = re.compile(r"^partage-[a-z0-9][a-z0-9-]{0,39}$")
 DOSSIER_PARTAGES = "Dossiers partagés"
 TAILLE_BLOC = 1024 * 1024
-VERSION = "1.19.0"  # version du serveur (lue aussi par la Console Pi)
+VERSION = "1.19.1"  # version du serveur (lue aussi par la Console Pi)
 
 
 # --------------------------------------------------------------------------
@@ -1858,6 +1858,17 @@ class Gestionnaire(BaseHTTPRequestHandler):
         except (ValueError, KeyError) as e:
             self._vider_corps()
             return self._json(HTTPStatus.BAD_REQUEST, {"erreur": str(e)})
+        except (BrokenPipeError, ConnectionResetError):
+            raise
+        except Exception as e:  # erreur inattendue : un message clair plutôt qu'une connexion coupée
+            import traceback
+            traceback.print_exc()
+            self.close_connection = True
+            try:
+                return self._json(HTTPStatus.INTERNAL_SERVER_ERROR,
+                                  {"erreur": f"erreur du serveur : {e.__class__.__name__}: {e}"})
+            except OSError:
+                pass
 
     def _api(self, methode, p, params, appareil):
         d = self.depot
@@ -2051,9 +2062,10 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if actif and d.lire_objet("profil", "cle") is None:
                 raise ValueError("crée d'abord la clé de secours (objet profil/cle)")
             d.regler("chiffrement", "oui" if actif else "non")
-            n = self.dav.convertir()  # contacts et calendriers : chiffrés (ou non) au repos sur le stockage
-            print(f"{appareil} : chiffrement complet {'activé' if actif else 'désactivé'} pour {self.utilisateur} "
-                  f"({n} fiche(s) de contacts/calendriers converties)", flush=True)
+            print(f"{appareil} : chiffrement complet {'activé' if actif else 'désactivé'} pour {self.utilisateur}",
+                  flush=True)
+            # Contacts et calendriers : chiffrés (ou non) au repos sur le stockage, sans faire attendre l'app.
+            self.dav.convertir_en_fond()
             return self._json(HTTPStatus.OK, {"actif": d.chiffre()})
         if p == ["purger"] and methode == "POST":
             q = self._lire_json(4096)
@@ -2573,7 +2585,7 @@ class DepotDav:
         """Chiffre (ou déchiffre) tout ce qui est rangé : fiches, réglages des carnets, anciennes versions,
         fiches supprimées. Rend le nombre de fichiers changés. Chaque fichier est remplacé d'un coup."""
         voulu = self._chiffre()
-        n = 0
+        n, erreurs = 0, 0
         with self.verrou:
             for base in (self.racine, self.config.stockage / "versions" / DAV_DOSSIER,
                          self.config.stockage / SUPPRIMES / DAV_DOSSIER):
@@ -2582,13 +2594,29 @@ class DepotDav:
                 for f in sorted(base.rglob("*")):
                     if not f.is_file() or f.name.endswith(".tmp"):
                         continue
-                    brut = f.read_bytes()
-                    if brut.startswith(MAGIQUE_REPOS) == voulu:
-                        continue
-                    clair = self._du_disque(brut)
-                    self._ecrire_fichier(f, clair)
-                    n += 1
+                    try:
+                        brut = f.read_bytes()
+                        if brut.startswith(MAGIQUE_REPOS) == voulu:
+                            continue
+                        clair = self._du_disque(brut)
+                        self._ecrire_fichier(f, clair)
+                        n += 1
+                    except Exception as e:  # un fichier en erreur (droits…) ne bloque pas les autres
+                        erreurs += 1
+                        if erreurs <= 5:
+                            print(f"Contacts/calendriers : {f} non converti ({e})", file=sys.stderr, flush=True)
+        if erreurs:
+            print(f"Contacts/calendriers : {erreurs} fichier(s) non converti(s)", file=sys.stderr, flush=True)
         return n
+
+    def convertir_en_fond(self):
+        def tache():
+            try:
+                n = self.convertir()
+                print(f"Contacts/calendriers : {n} fichier(s) convertis", flush=True)
+            except Exception as e:
+                print(f"Contacts/calendriers : conversion impossible ({e})", file=sys.stderr, flush=True)
+        threading.Thread(target=tache, daemon=True).start()
 
     # -- collections -------------------------------------------------------------------
     def collections(self) -> list[str]:

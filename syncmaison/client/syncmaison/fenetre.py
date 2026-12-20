@@ -482,6 +482,9 @@ class FenetrePrincipale(Adw.ApplicationWindow):
                                     "channel-secure-symbolic",
                                     [(T("Effacer l'ancien…"), self._dialogue_effacer_clair, None),
                                      (T("Désactiver…"), self._dialogue_desactiver_chiffrement, None)])
+                self._ligne_chiffre(T("Clé de secours"), T("Perdue ou jamais notée ? Crée-en une nouvelle."),
+                                    "dialog-password-symbolic",
+                                    [(T("Nouvelle clé de secours…"), self._nouvelle_secours, None)])
             for dm in e["demandes"]:
                 self._ligne_chiffre(T(f"« {dm['appareil']} » demande l'accès"),
                                     T(f"Code : {dm['code']}. Approuve seulement si le même code est affiché sur cet appareil."),
@@ -520,24 +523,35 @@ class FenetrePrincipale(Adw.ApplicationWindow):
 
     def _rapport(self, rapport):
         return "\n".join(f"{d} : {r['copies']} " + T("copié(s)") +
-                         (f", {r['restants']} " + T("à reprendre") if r["restants"] else "")
+                         (f", {r['restants']} " + T("à reprendre") if r["restants"] else "") +
+                         (f" ({r['erreur']})" if r.get("erreur") else "")
                          for d, r in rapport.items())
 
     def _chiffrement_active(self, r, erreur):
         if erreur:
             return self._alerte(T("Chiffrement non activé"), erreur)
-        secours, rapport = r
+        secours, rapport, probleme = r
         systemctl("restart", "syncmaison.service")
         self._charger_chiffrement()
+        detail = self._rapport(rapport) + ("\n" + T("Erreur : {}").replace("{}", probleme) if probleme else "")
         if not secours:
-            return self._alerte(T("Chiffrement activé"), self._rapport(rapport))
+            return self._alerte(T("Chiffrement activé"), detail)
+        self._montrer_cle(secours, detail)
+
+    def _nouvelle_secours(self):
+        from .espaces import nouvelle_secours
+        self._en_fond(lambda: nouvelle_secours(self._api()),
+                      lambda s, e: self._alerte(T("Erreur"), e) if e else self._montrer_cle(
+                          s, T("L'ancienne clé de secours ne marche plus.")))
+
+    def _montrer_cle(self, secours, detail):
         from .profil import afficher_secours
         texte = afficher_secours(secours)
         d = Adw.AlertDialog(
             heading=T("Note ta clé de secours"),
             body=T("Si tous tes appareils sont perdus, c'est le SEUL moyen de relire tes fichiers. "
                    "Écris-la sur papier et range-la en lieu sûr. Elle ne sera plus jamais affichée.") +
-            "\n\n" + self._rapport(rapport))
+            "\n\n" + detail)
         code = Gtk.Label(label=texte, selectable=True, wrap=True)
         code.add_css_class("title-4")
         code.add_css_class("monospace")

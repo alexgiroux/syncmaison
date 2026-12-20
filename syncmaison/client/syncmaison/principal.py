@@ -296,7 +296,9 @@ def commandes_espaces(args, config: Config):
         elif c == "chiffrement-activer":
             api.choisir()
             print(T("Activation et recopie chiffrée des fichiers du serveur (peut être long)…"))
-            secours, rapport = espaces.activer_chiffrement(config, api)
+            secours, rapport, erreur = espaces.activer_chiffrement(config, api)
+            if erreur:
+                print(T("Erreur : {}").replace("{}", erreur))
             for d, r in rapport.items():
                 print(f"  {d} : {r['copies']} " + T("copié(s)") + (f", {r['restants']} " + T("à reprendre") if r["restants"] else ""))
             if secours:
@@ -318,6 +320,12 @@ def commandes_espaces(args, config: Config):
             from . import profil
             profil.ouvrir_avec_secours(api, getpass.getpass(T("Clé de secours : ")), espaces._utilisateur(api))
             print(T("Clé retrouvée : cet appareil peut lire tes fichiers."))
+        elif c == "chiffrement-nouvelle-secours":
+            api.choisir()
+            from .profil import afficher_secours
+            print(T("\nCLÉ DE SECOURS (note-la sur papier, elle ne sera plus affichée) :\n\n    ") +
+                  afficher_secours(espaces.nouvelle_secours(api)) +
+                  T("\n\nSi tous tes appareils sont perdus, c'est le SEUL moyen de relire tes fichiers."))
         elif c == "approuver":
             api.choisir()
             from . import profil
@@ -403,6 +411,7 @@ def main(argv=None):
     sous.add_parser("chiffrement-desactiver", help="revenir aux fichiers non chiffrés")
     sous.add_parser("chiffrement-effacer-clair", help="effacer du serveur les copies de l'ancien mode")
     sous.add_parser("chiffrement-secours", help="retrouver la clé avec la clé de secours")
+    sous.add_parser("chiffrement-nouvelle-secours", help="créer une nouvelle clé de secours (l'ancienne ne marche plus)")
     sous.add_parser("approuver", help="approuver (ou refuser) un nouvel appareil qui demande l'accès")
     pa = sous.add_parser("partage", help="Internet mobile (Bluetooth + point d'accès)")
     pa.add_argument("action", nargs="?", default="allumer",
@@ -445,7 +454,7 @@ def main(argv=None):
     if args.commande in ("ouvrir", "ouvrir-sans-lancer", "liberer", "editer", "lien", "liens", "lien-retirer",
                          "a-la-demande", "partages", "coffres", "coffre-creer", "coffre-ouvrir", "coffre-verrouiller",
                          "chiffrement", "chiffrement-activer", "chiffrement-desactiver", "chiffrement-effacer-clair",
-                         "chiffrement-secours", "approuver"):
+                         "chiffrement-secours", "chiffrement-nouvelle-secours", "approuver"):
         return commandes_espaces(args, config)
     if args.commande == "etat":
         print(T(f"Serveur : {config.serveur} (à la maison : {config.adresse_locale})\nCe PC : {config.nom_appareil}"))

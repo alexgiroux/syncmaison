@@ -484,7 +484,8 @@ def fenetre_espaces(racine, apres_changement):
 
     def rapport(r):
         return "\n".join(f"{d} : {x['copies']} " + T("copié(s)") +
-                         (f", {x['restants']} " + T("à reprendre") if x["restants"] else "") for d, x in r.items())
+                         (f", {x['restants']} " + T("à reprendre") if x["restants"] else "") +
+                         (f" ({x['erreur']})" if x.get("erreur") else "") for d, x in r.items())
 
     def charger_chiffrement():
         def fini(e, erreur):
@@ -511,6 +512,7 @@ def fenetre_espaces(racine, apres_changement):
             else:
                 ligne("🔐 " + T("Activé : cet ordinateur a la clé"), (T("Effacer l'ancien…"), effacer_clair),
                       (T("Désactiver…"), desactiver_chiffre))
+                ligne(T("Clé de secours perdue ou jamais notée ?"), (T("Nouvelle clé de secours…"), nouvelle_secours))
             for dm in e["demandes"]:
                 ligne(T(f"« {dm['appareil']} » demande l'accès. Code : {dm['code']}"),
                       (T("Refuser"), lambda d=dm: repondre(d, False)), (T("Approuver"), lambda d=dm: repondre(d, True)))
@@ -536,21 +538,30 @@ def fenetre_espaces(racine, apres_changement):
                 return messagebox.showerror("SyncMaison", e, parent=f)
             apres_changement()
             charger_chiffrement()
-            secours, rap = r
+            secours, rap, probleme = r
+            detail = rapport(rap) + ("\n" + T("Erreur : {}").replace("{}", probleme) if probleme else "")
             if secours:
                 from .profil import afficher_secours
-                montrer_cle(afficher_secours(secours), rap)
+                montrer_cle(afficher_secours(secours), detail)
             else:
-                messagebox.showinfo("SyncMaison", rapport(rap), parent=f)
+                messagebox.showinfo("SyncMaison", detail, parent=f)
         en_fond(lambda: espaces.activer_chiffrement(config, api()), fini)
 
-    def montrer_cle(texte, rap):
+    def nouvelle_secours():
+        def fini(sec, e):
+            if e:
+                return messagebox.showerror("SyncMaison", e, parent=f)
+            from .profil import afficher_secours
+            montrer_cle(afficher_secours(sec), T("L'ancienne clé de secours ne marche plus."))
+        en_fond(lambda: espaces.nouvelle_secours(api()), fini)
+
+    def montrer_cle(texte, detail):
         d = tk.Toplevel(f)
         d.title(T("Clé de secours"))
         ttk.Label(d, wraplength=480, padding=12, text=T(
             "Si tous tes appareils sont perdus, c'est le SEUL moyen de relire tes fichiers. "
             "Écris-la sur papier et range-la en lieu sûr. Elle ne sera plus jamais affichée.") +
-            "\n\n" + rapport(rap)).pack()
+            "\n\n" + detail).pack()
         t = tk.Text(d, width=40, height=4, font=("Courier", 14), wrap="word")
         t.insert("1.0", texte)
         t.config(state="disabled")

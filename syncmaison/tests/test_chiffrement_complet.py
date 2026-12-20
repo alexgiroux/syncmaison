@@ -167,13 +167,28 @@ class TestChiffrementComplet(Banc):
                 profil.activer(self.api["portable"], "principal")
         with self.tr["bureau"]:
             self.assertIsNone(profil.activer(self.api["bureau"], "principal"))
+            # Nouvelle clé de secours : la nouvelle marche, l'ancienne plus.
+            k = profil.cle_locale()
+            s2 = profil.nouvelle_secours(self.api["bureau"], "principal")
+        with Trousseau():
+            self.assertEqual(profil.ouvrir_avec_secours(self.api["bureau"], s2, "principal"), k)
 
 
 if __name__ == "__main__":
     unittest.main()
 
 
+MAGIQUE = b"SMR1"
+
+
 class TestContactsChiffresAuRepos(Banc):
+    def attendre(self, condition, delai=10):
+        import time
+        fin = time.time() + delai
+        while not condition():
+            self.assertLess(time.time(), fin, "délai dépassé")
+            time.sleep(0.05)
+
     def test_contacts_et_calendriers(self):
         import base64
         import requests
@@ -188,7 +203,9 @@ class TestContactsChiffresAuRepos(Banc):
         racine = self.cfg.stockage / srv.DAV_DOSSIER
         self.assertIn(b"Secr", (racine / "contacts" / "1.vcf").read_bytes())
         with Trousseau():
-            profil.activer(api, "principal")  # convertit tout ce qui est déjà rangé
+            profil.activer(api, "principal")  # convertit tout ce qui est déjà rangé (en arrière-plan)
+        self.attendre(lambda: MAGIQUE in (racine / "contacts" / "1.vcf").read_bytes()[:4])
+        self.attendre(lambda: all(f.read_bytes()[:4] == MAGIQUE for f in racine.rglob("*") if f.is_file()))
         tout = b"".join(f.read_bytes() for f in racine.rglob("*") if f.is_file())
         self.assertNotIn(b"Secr", tout)
         self.assertNotIn(b"Contacts", tout)  # nom du carnet (.collection.json) aussi
@@ -206,5 +223,5 @@ class TestContactsChiffresAuRepos(Banc):
         self.assertTrue((self.cfg.appareils.parent / "cle-repos.key").exists())
         # Désactiver : tout redevient lisible tel quel.
         api.regler_chiffrement(False)
-        self.assertIn(b"9999", (racine / "contacts" / "1.vcf").read_bytes())
+        self.attendre(lambda: b"9999" in (racine / "contacts" / "1.vcf").read_bytes())
         self.assertEqual(requests.get(url + "contacts/1.vcf", headers=auth).content.decode(), v2)

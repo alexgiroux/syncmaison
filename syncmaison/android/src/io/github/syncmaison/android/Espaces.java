@@ -233,7 +233,7 @@ class Espaces {
         boolean actif = s.getBoolean("actif", false), aCle = Chiffrement.cle(a) != null;
         if (!actif) {
             Button b = a.bouton(T.t("Activer…"), true);
-            a.ligneBoutons(liste, "🔓 " + T.t("Désactivé"), T.t("Tes fichiers sont envoyés tels quels au serveur."), b);
+            a.ligneBoutonsDessous(liste, "🔓 " + T.t("Désactivé"), T.t("Tes fichiers sont envoyés tels quels au serveur."), b);
             b.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -243,7 +243,7 @@ class Espaces {
         } else if (!aCle) {
             Button b = a.bouton(T.t("Clé de secours…"), false);
             boolean refuse = s.getBoolean("refuse", false);
-            a.ligneBoutons(liste, refuse ? "⛔ " + T.t("Accès refusé à ce téléphone") : "⏳ " + T.t("Ce téléphone attend d'être approuvé"),
+            a.ligneBoutonsDessous(liste, refuse ? "⛔ " + T.t("Accès refusé à ce téléphone") : "⏳ " + T.t("Ce téléphone attend d'être approuvé"),
                     refuse ? T.t("Un de tes appareils a refusé. Utilise ta clé de secours si c'était bien toi.")
                             : T.t("Sur un de tes appareils déjà approuvés, vérifie ce code : ") + s.getString("code", "…")
                             + T.t(". Tes dossiers sont en pause d'ici là."), b);
@@ -255,7 +255,7 @@ class Espaces {
             });
         } else {
             Button eff = a.bouton(T.t("Effacer l'ancien…"), false), des = a.bouton(T.t("Désactiver…"), false);
-            a.ligneBoutons(liste, "🔐 " + T.t("Activé"), T.t("Ce téléphone a la clé. Les photos sont triées ici avant l'envoi."), eff, des);
+            a.ligneBoutonsDessous(liste, "🔐 " + T.t("Activé"), T.t("Ce téléphone a la clé. Les photos sont triées ici avant l'envoi."), eff, des);
             eff.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -268,10 +268,18 @@ class Espaces {
                     desactiverChiffrement(liste);
                 }
             });
+            Button ns = a.bouton(T.t("Nouvelle clé de secours…"), false);
+            a.ligneBoutonsDessous(liste, T.t("Clé de secours"), T.t("Perdue ou jamais notée ? Crée-en une nouvelle."), ns);
+            ns.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    nouvelleSecours();
+                }
+            });
         }
         if (demandes != null) for (final Profil.Demande d : demandes) {
             Button oui = a.bouton(T.t("Approuver"), true), non = a.bouton(T.t("Refuser"), false);
-            a.ligneBoutons(liste, "« " + d.appareil + T.t(" » demande l'accès"),
+            a.ligneBoutonsDessous(liste, "« " + d.appareil + T.t(" » demande l'accès"),
                     T.t("Code : ") + d.code + T.t(". Approuve seulement si le même code est affiché sur cet appareil."), non, oui);
             oui.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -330,11 +338,46 @@ class Espaces {
         return l;
     }
 
+    /** Recopie dossier par dossier ; un dossier en erreur est compté « à reprendre », les autres continuent. */
     private Map<String, int[]> migrerTout(Api api, byte[] k, boolean versChiffre) throws Exception {
         Map<String, int[]> r2 = new java.util.LinkedHashMap<>();
-        for (String d : dossiersReguliers())
-            r2.put(d, Profil.migrer(api, k, d, versChiffre, new File(a.getCacheDir(), "coffres")));
+        for (String d : dossiersReguliers()) {
+            int[] r = null;
+            for (int essai = 0; essai < 3 && r == null; essai++) {
+                try {
+                    r = Profil.migrer(api, k, d, versChiffre, new File(a.getCacheDir(), "coffres"));
+                } catch (java.io.IOException e) {
+                    Moteur.journal(a, T.t("Chiffrement : ") + d + " : " + e.getMessage());
+                    Thread.sleep(2000);
+                }
+            }
+            r2.put(d, r != null ? r : new int[]{0, 1});
+        }
         return r2;
+    }
+
+    private void nouvelleSecours() {
+        new AlertDialog.Builder(a).setTitle(T.t("Nouvelle clé de secours ?"))
+                .setMessage(T.t("L'ancienne clé de secours ne marchera plus. Tu devras noter la nouvelle sur papier."))
+                .setNegativeButton(T.t("Annuler"), null)
+                .setPositiveButton(T.t("Créer"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface di, int i) {
+                        tache(T.t("Création…"), new Travail() {
+                            @Override
+                            public Object faire() throws Exception {
+                                Api api = Moteur.api(a);
+                                return Profil.nouvelleSecours(api, Chiffrement.trousseau(a),
+                                        api.moi(15000).optString("utilisateur"));
+                            }
+
+                            @Override
+                            public void fini(Object o) {
+                                montrerCleProfil(Profil.afficherSecours((String) o), T.t("L'ancienne clé de secours ne marche plus."));
+                            }
+                        });
+                    }
+                }).show();
     }
 
     private void activerChiffrement(final LinearLayout liste) {
@@ -349,16 +392,27 @@ class Espaces {
                             public Object faire() throws Exception {
                                 Api api = Moteur.api(a);
                                 Profil.Trousseau t = Chiffrement.trousseau(a);
-                                String secours = Profil.activer(api, t, api.moi(15000).optString("utilisateur"));
-                                Chiffrement.etat(a).edit().putBoolean("actif", true).apply();
-                                return new Object[]{secours, migrerTout(api, t.lire(Profil.NOM_CLE), true)};
+                                // La clé de secours est créée d'abord : elle est montrée même si la suite échoue.
+                                String secours = Profil.preparerCle(api, t, api.moi(15000).optString("utilisateur"));
+                                Map<String, int[]> rap = new java.util.LinkedHashMap<>();
+                                String probleme = null;
+                                try {
+                                    api.reglerChiffrement(true);
+                                    Chiffrement.etat(a).edit().putBoolean("actif", true).apply();
+                                    rap = migrerTout(api, t.lire(Profil.NOM_CLE), true);
+                                } catch (Exception e) {
+                                    if (secours == null) throw e;
+                                    probleme = e.getMessage();
+                                }
+                                return new Object[]{secours, rap, probleme};
                             }
 
                             @Override
                             @SuppressWarnings("unchecked")
                             public void fini(Object o) {
                                 Object[] r2 = (Object[]) o;
-                                String rap = rapport((Map<String, int[]>) r2[1]);
+                                String rap = rapport((Map<String, int[]>) r2[1])
+                                        + (r2[2] != null ? T.t("Erreur : ") + r2[2] : "");
                                 if (r2[0] != null) montrerCleProfil(Profil.afficherSecours((String) r2[0]), rap);
                                 else message(T.t("Chiffrement activé"), rap);
                                 majChiffrement(liste);

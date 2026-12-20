@@ -39,7 +39,7 @@ import java.util.Locale;
 
 /** Écran unique de l'application : jumelage, puis état et réglages. */
 public class Principale extends Activity {
-    static final String VERSION = "1.21.0";
+    static final String VERSION = "1.21.1";
     static final int CODE = 28;
     static final String ACTION_MAJ = "io.github.syncmaison.android.MAJ";
 
@@ -526,6 +526,26 @@ public class Principale extends Activity {
             b.setMinimumWidth(0);
             l.addView(b);
         }
+        parent.addView(l);
+        return l;
+    }
+
+    /** Comme ligneBoutons, mais les boutons vont sous le texte (textes longs, écran étroit). */
+    LinearLayout ligneBoutonsDessous(LinearLayout parent, String titre, String detail, Button... boutons) {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(0, dp(8), 0, dp(8));
+        l.addView(texte(titre, 16, cTexte, false));
+        if (detail != null) l.addView(texte(detail, 13, cDiscret, false));
+        LinearLayout rangee = new LinearLayout(this);
+        rangee.setGravity(Gravity.END);
+        for (Button b : boutons) {
+            b.setPadding(dp(14), dp(6), dp(14), dp(6));
+            b.setMinWidth(0);
+            b.setMinimumWidth(0);
+            rangee.addView(b);
+        }
+        l.addView(rangee, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         parent.addView(l);
         return l;
     }

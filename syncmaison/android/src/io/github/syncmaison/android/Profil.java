@@ -345,8 +345,29 @@ final class Profil {
 
     /** Active le chiffrement complet. Rend la clé de secours (null si une clé existait déjà). */
     static String activer(Api api, Trousseau t, String utilisateur) throws IOException {
+        String secours = preparerCle(api, t, utilisateur);
+        api.reglerChiffrement(true);
+        return secours;
+    }
+
+    /** Remplace la clé de secours (l'ancienne ne marche plus). Il faut la clé de l'utilisateur ici. */
+    static String nouvelleSecours(Api api, Trousseau t, String utilisateur) throws IOException {
+        byte[] k = t.lire(NOM_CLE);
+        if (k == null) throw new Erreur(T.t("Ce téléphone attend d'être approuvé par un de tes appareils."));
+        String secours = nouvelleCleSecours();
+        Api.Objet o = objets(api).get("cle");
+        try {
+            api.ecrireObjet("profil", "cle", o != null ? o.version : 0, objetSecours(k, secours, utilisateur));
+        } catch (Api.Conflit e) {
+            throw new IOException(e.getMessage());
+        }
+        return secours;
+    }
+
+    /** Crée la clé de l'utilisateur et « profil/cle » si besoin. Rend la nouvelle clé de secours (ou null). */
+    static String preparerCle(Api api, Trousseau t, String utilisateur) throws IOException {
         JSONObject etat = api.chiffrement();
-        if (etat.optBoolean("actif")) throw new Erreur(T.t("Le chiffrement est déjà activé."));
+        if (etat.optBoolean("actif") && t.lire(NOM_CLE) != null) return null;
         byte[] k = etat.optBoolean("cle") ? t.lire(NOM_CLE) : null;
         if (etat.optBoolean("cle") && k == null)
             throw new Erreur(T.t("Cet appareil n'a pas ta clé : utilise d'abord ta clé de secours."));
@@ -362,7 +383,6 @@ final class Profil {
             }
             t.garder(NOM_CLE, k);
         }
-        api.reglerChiffrement(true);
         return secours;
     }
 

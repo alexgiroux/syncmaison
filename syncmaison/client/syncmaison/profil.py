@@ -207,9 +207,27 @@ def repondre(api, k: bytes, demande: dict, accepter: bool):
 
 def activer(api, utilisateur: str) -> str:
     """Active le chiffrement complet. Rend la clé de secours (à noter : elle n'est plus jamais affichée)."""
+    secours = preparer_cle(api, utilisateur)
+    api.regler_chiffrement(True)
+    return secours
+
+
+def nouvelle_secours(api, utilisateur: str) -> str:
+    """Remplace la clé de secours (l'ancienne ne marche plus). Il faut la clé de l'utilisateur sur cet appareil."""
+    k = cle_locale()
+    if k is None:
+        raise ProfilErreur(T("Cet appareil n'a pas la clé : approuve-le d'abord (ou utilise la clé de secours)."))
+    secours = nouvelle_cle_secours()
+    o = _objets(api).get("cle")
+    api.ecrire_objet("profil", "cle", o["version"] if o else 0, objet_secours(k, secours, utilisateur))
+    return secours
+
+
+def preparer_cle(api, utilisateur: str) -> str | None:
+    """Crée la clé de l'utilisateur et l'objet « profil/cle » si besoin. Rend la nouvelle clé de secours (ou None)."""
     etat = api.chiffrement()
-    if etat["actif"]:
-        raise ProfilErreur(T("Le chiffrement est déjà activé."))
+    if etat["actif"] and cle_locale() is not None:
+        return None
     k = cle_locale() if etat["cle"] else None
     if etat["cle"] and k is None:
         # Une clé existe déjà (chiffrement activé avant) : en créer une autre rendrait les autres appareils
@@ -222,7 +240,6 @@ def activer(api, utilisateur: str) -> str:
         o = _objets(api).get("cle")
         api.ecrire_objet("profil", "cle", o["version"] if o else 0, objet_secours(k, secours, utilisateur))
         coffre.garder_cle(NOM_CLE, k)
-    api.regler_chiffrement(True)
     return secours
 
 
