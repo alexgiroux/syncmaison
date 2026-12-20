@@ -140,6 +140,14 @@ Texts are in French in the code, and each translation is a simple file:
 
 Copy the `en` file, translate the values and open a pull request. `{}` (or `%s`) marks the parts that change and must stay.
 
+## Support the project
+
+SyncMaison is free and will stay free. If you'd like to help me keep going, you can make a donation:
+
+[☕ Ko-fi](https://ko-fi.com/alexgiroux) · [💙 PayPal](https://paypal.me/alexgiroux940)
+
+Thank you! 🙏
+
 ## License
 
 [GPL-3.0](LICENSE): you can use, study, change and share SyncMaison. A modified version you distribute must stay free, with its source code. Place data comes from [GeoNames](https://www.geonames.org) (CC BY 4.0).

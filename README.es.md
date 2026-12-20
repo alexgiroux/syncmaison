@@ -140,6 +140,14 @@ Los textos están en francés en el código, y cada traducción es un archivo se
 
 Copia el archivo `en`, traduce los valores y abre una *pull request*. Los `{}` (o `%s`) marcan las partes que cambian y deben quedarse.
 
+## Apoyar el proyecto
+
+SyncMaison es gratis y lo seguirá siendo. Si quieres ayudarme a continuar, puedes hacer una donación:
+
+[☕ Ko-fi](https://ko-fi.com/alexgiroux) · [💙 PayPal](https://paypal.me/alexgiroux940)
+
+¡Gracias! 🙏
+
 ## Licencia
 
 [GPL-3.0](LICENSE): puedes usar, estudiar, modificar y compartir SyncMaison. Una versión modificada que distribuyas debe seguir siendo libre, con su código. Los datos de lugares vienen de [GeoNames](https://www.geonames.org) (CC BY 4.0).

@@ -140,6 +140,14 @@ Les textes sont en français dans le code, et chaque traduction est un simple fi
 
 Copie le fichier `en`, traduis les valeurs et propose une *pull request*. Les `{}` (ou `%s`) marquent les parties qui changent et doivent rester.
 
+## Soutenir le projet
+
+SyncMaison est gratuit et le restera. Si tu veux m'aider à continuer, tu peux faire un don :
+
+[☕ Ko-fi](https://ko-fi.com/alexgiroux) · [💙 PayPal](https://paypal.me/alexgiroux940)
+
+Merci ! 🙏
+
 ## Licence
 
 [GPL-3.0](LICENSE) : tu peux utiliser, étudier, modifier et partager SyncMaison. Une version modifiée que tu distribues doit rester libre, avec son code. Les données de lieux viennent de [GeoNames](https://www.geonames.org) (CC BY 4.0).

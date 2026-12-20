@@ -54,7 +54,7 @@ blockquote {{ margin:16px 0; padding:8px 16px; border-left:4px solid var(--accen
 </style>
 </head>
 <body>
-<header><b><img src="icone.svg" alt="" width="28" height="28"> SyncMaison</b><nav>{boutons}</nav></header>
+<header><b><img src="icone.svg" alt="" width="28" height="28"> SyncMaison</b><nav>{boutons} <a class="don" href="https://ko-fi.com/alexgiroux">☕ Don</a></nav></header>
 <main>
 {chr(10).join(sections)}
 </main>
