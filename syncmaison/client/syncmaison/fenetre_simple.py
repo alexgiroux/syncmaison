@@ -396,7 +396,7 @@ def fenetre_espaces(racine, apres_changement):
 
     f = tk.Toplevel(racine)
     f.title(T("Partage et coffres"))
-    f.geometry("560x640")
+    f.geometry("600x800")
     cadre = ttk.Frame(f, padding=16)
     cadre.pack(fill="both", expand=True)
     config = Config.charger()
@@ -473,6 +473,120 @@ def fenetre_espaces(racine, apres_changement):
             en_fond(lambda: espaces.liberer(config, api(), Path(chemin)),
                     lambda n, e: messagebox.showinfo("SyncMaison", e or T(f"{n} fichier(s) libéré(s)."), parent=f))
     ttk.Button(cadre, text=T("Libérer de l'espace…"), command=liberer).pack(anchor="w", pady=4)
+
+    # Chiffrement complet
+    titre("Chiffrement complet")
+    ttk.Label(cadre, style="Gris.TLabel", wraplength=510, text=T(
+        "Tes fichiers sont chiffrés sur tes appareils avant d'être envoyés. Le serveur et le disque de stockage "
+        "ne voient que du charabia. Seuls tes appareils approuvés peuvent les lire.")).pack(anchor="w")
+    boite_chiffre = ttk.Frame(cadre)
+    boite_chiffre.pack(fill="x")
+
+    def rapport(r):
+        return "\n".join(f"{d} : {x['copies']} " + T("copié(s)") +
+                         (f", {x['restants']} " + T("à reprendre") if x["restants"] else "") for d, x in r.items())
+
+    def charger_chiffrement():
+        def fini(e, erreur):
+            for w in boite_chiffre.winfo_children():
+                w.destroy()
+
+            def ligne(texte, *boutons):
+                lg = ttk.Frame(boite_chiffre)
+                lg.pack(fill="x", pady=1)
+                ttk.Label(lg, text=texte, wraplength=330).pack(side="left")
+                for t, cmd in reversed(boutons):
+                    ttk.Button(lg, text=t, command=cmd).pack(side="right")
+            if erreur:
+                return ligne(erreur)
+            if e["ancien"]:
+                return ligne(T("Le serveur doit être mis à jour (version 1.19 ou plus)"))
+            if not e["actif"]:
+                ligne("🔓 " + T("Désactivé"), (T("Activer…"), activer_chiffre))
+            elif e["refuse"]:
+                ligne("⛔ " + T("Accès refusé à cet ordinateur"), (T("Clé de secours…"), secours_chiffre))
+            elif not e["a_cle"]:
+                ligne("⏳ " + T(f"En attente d'approbation. Code à vérifier : {e['code']}"),
+                      (T("Clé de secours…"), secours_chiffre))
+            else:
+                ligne("🔐 " + T("Activé : cet ordinateur a la clé"), (T("Effacer l'ancien…"), effacer_clair),
+                      (T("Désactiver…"), desactiver_chiffre))
+            for dm in e["demandes"]:
+                ligne(T(f"« {dm['appareil']} » demande l'accès. Code : {dm['code']}"),
+                      (T("Refuser"), lambda d=dm: repondre(d, False)), (T("Approuver"), lambda d=dm: repondre(d, True)))
+        en_fond(lambda: espaces.resume_chiffrement(config, api()), fini)
+
+    def repondre(dm, accepter):
+        if accepter and not messagebox.askyesno("SyncMaison", T(
+                f"Le code affiché sur « {dm['appareil']} » est-il bien {dm['code']} ?"), parent=f):
+            return
+        en_fond(lambda: espaces.repondre_demande(config, api(), dm, accepter),
+                lambda _r, e: messagebox.showerror("SyncMaison", e, parent=f) if e else charger_chiffrement())
+
+    def activer_chiffre():
+        if not messagebox.askyesno("SyncMaison", T(
+                "Chiffrer tous tes fichiers ? Ils sont recopiés chiffrés sur le serveur (ça peut être long). "
+                "Les copies non chiffrées restent jusqu'à « Effacer l'ancien ». Tu recevras une clé de secours "
+                "à noter sur papier.\n\nL'édition dans le navigateur et l'app iPhone ne pourront plus ouvrir ces "
+                "fichiers. Le tri des photos se fait sur le téléphone."), parent=f):
+            return
+
+        def fini(r, e):
+            if e:
+                return messagebox.showerror("SyncMaison", e, parent=f)
+            apres_changement()
+            charger_chiffrement()
+            secours, rap = r
+            if secours:
+                from .profil import afficher_secours
+                montrer_cle(afficher_secours(secours), rap)
+            else:
+                messagebox.showinfo("SyncMaison", rapport(rap), parent=f)
+        en_fond(lambda: espaces.activer_chiffrement(config, api()), fini)
+
+    def montrer_cle(texte, rap):
+        d = tk.Toplevel(f)
+        d.title(T("Clé de secours"))
+        ttk.Label(d, wraplength=480, padding=12, text=T(
+            "Si tous tes appareils sont perdus, c'est le SEUL moyen de relire tes fichiers. "
+            "Écris-la sur papier et range-la en lieu sûr. Elle ne sera plus jamais affichée.") +
+            "\n\n" + rapport(rap)).pack()
+        t = tk.Text(d, width=40, height=4, font=("Courier", 14), wrap="word")
+        t.insert("1.0", texte)
+        t.config(state="disabled")
+        t.pack(padx=12)
+        ttk.Button(d, text=T("Copier"), command=lambda: (d.clipboard_clear(), d.clipboard_append(texte))).pack(pady=6)
+        ttk.Button(d, text=T("Je l'ai noté"), command=d.destroy).pack(pady=(0, 12))
+        d.transient(f)
+        d.grab_set()
+
+    def desactiver_chiffre():
+        if not messagebox.askyesno("SyncMaison", T(
+                "Désactiver le chiffrement ? Tes fichiers sont recopiés non chiffrés sur le serveur."), parent=f):
+            return
+        en_fond(lambda: espaces.desactiver_chiffrement(config, api()),
+                lambda r, e: (messagebox.showinfo("SyncMaison", e or rapport(r), parent=f), apres_changement(),
+                              charger_chiffrement()))
+
+    def effacer_clair():
+        if not messagebox.askyesno("SyncMaison", T(
+                "Vérifie d'abord que tes fichiers s'ouvrent bien sur tes appareils. Les copies de l'ancien mode "
+                "seront effacées du serveur pour de bon. Rien n'est effacé si un seul fichier n'a pas encore sa "
+                "nouvelle copie. Continuer ?"), parent=f):
+            return
+        en_fond(lambda: espaces.effacer_ancien_mode(config, api()),
+                lambda r, e: messagebox.showinfo("SyncMaison", e or "\n".join(
+                    f"{k} : {n} " + T("fichier(s) effacés") for k, n in r.items()), parent=f))
+
+    def secours_chiffre():
+        texte = simpledialog.askstring(T("Clé de secours"), T("Ta clé de secours :"), show="•", parent=f)
+        if not texte:
+            return
+        en_fond(lambda: espaces.secours_chiffrement(api(), texte),
+                lambda _r, e: messagebox.showerror("SyncMaison", e, parent=f) if e else (
+                    apres_changement(), charger_chiffrement()))
+
+    charger_chiffrement()
 
     # Coffres
     titre("Coffres chiffrés")

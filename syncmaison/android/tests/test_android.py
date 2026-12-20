@@ -426,3 +426,112 @@ class TestAndroid118(BancAndroid):
         self.vieillir(p)
         self.android(ident, ident, "", fam)
         self.assertEqual((self.cfg.racine / srv.DOSSIER_PARTAGES / "Famille" / "liste.txt").read_text(), "pain")
+
+
+@unittest.skipUnless(CLASSES, "CLASSES_ANDROID non défini")
+class TestAndroid121(BancAndroid):
+    """Chiffrement complet (app 1.21) : approbation PC <-> téléphone, clé de secours, synchro chiffrée, tri."""
+
+    def java(self, *args):
+        env = {**os.environ, "JAVA_TOOL_OPTIONS": "", "_JAVA_OPTIONS": ""}
+        r = subprocess.run(["java", "-cp", f"{CLASSES}:{ANDROID_JAR}", *args], capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def profil(self, commande, *args, trousseau="tel.json", appareil="telephone"):
+        return self.java("io.github.syncmaison.android.OutilProfil", commande, self.url, self.jeton,
+                         str(Path(self.tmp.name) / trousseau), appareil, *args)
+
+    def test_chiffrement_complet(self):
+        from unittest import mock
+        from syncmaison import coffre, profil
+        sys.path.insert(0, str(ICI / "tests"))
+        from tests.test_chiffrement_complet import Trousseau
+        coffre.SCRYPT = {"n": 2 ** 12, "r": 8, "p": 1}
+        profil.SCRYPT_SECOURS = {"n": 2 ** 12, "r": 8, "p": 1}
+        api_b = self.pc["bureau"][0].api
+        api_p = self.pc["portable"][0].api
+        self.toucher(self.racine("bureau") / "Banque" / "relevé.txt", "solde secret 1234")
+        self.sync("bureau")
+        # Le PC active ; le téléphone demande l'accès, le PC voit le même code et approuve.
+        tb = Trousseau()
+        with tb:
+            secours = profil.activer(api_b, "principal")
+            k = profil.cle_locale()
+            self.assertEqual(profil.migrer(api_b, k, "documents", True, Path(self.tmp.name) / "t")["restants"], 0)
+        code = self.profil("demander")
+        self.assertEqual(self.profil("recuperer"), "aucune")
+        with tb:
+            dm = profil.demandes(api_b, "bureau")
+            self.assertEqual([(d["appareil"], d["code"]) for d in dm], [("telephone", code)])
+            profil.repondre(api_b, k, dm[0], True)
+        self.assertEqual(self.profil("recuperer"), coffre.b64(k))
+        self.assertEqual(self.profil("cle-dossier", "documents"), coffre.b64(profil.cle_dossier(k, "documents")))
+        # Synchro chiffrée du téléphone : il lit le fichier du PC, et ce qu'il envoie est chiffré.
+        doc = self.tel["Documents"]
+        cle = "--coffre=" + coffre.b64(profil.cle_dossier(k, "documents"))
+        self.android("c:documents", "documents", "", doc, cle)
+        self.assertEqual((doc / "Banque" / "relevé.txt").read_text(), "solde secret 1234")
+        p = doc / "du téléphone.txt"
+        p.write_text("numéro d'assurance")
+        self.vieillir(p)
+        self.android("c:documents", "documents", "", doc, cle)
+        api_b.purger("documents")
+        tout = b"".join(f.read_bytes() for f in self.cfg.stockage.rglob("*") if f.is_file() and ".db" not in f.name)
+        self.assertNotIn(b"assurance", tout)
+        self.assertNotIn(b"solde", tout)
+        # Le téléphone approuve le portable (sens inverse) ; le portable lit la clé.
+        tp = Trousseau()
+        with tp:
+            code_p = profil.demander_acces(api_p, "portable")
+        self.assertEqual(self.profil("approuver"), "portable|" + code_p)
+        with tp:
+            self.assertEqual(profil.recuperer_acces(api_p, "portable"), k)
+        # Clé de secours du PC ouverte par le téléphone (autre trousseau), mauvaise clé refusée.
+        self.assertEqual(self.profil("secours", "principal", profil.afficher_secours(secours).lower(),
+                                     trousseau="tel2.json"), coffre.b64(k))
+        env = {**os.environ, "JAVA_TOOL_OPTIONS": "", "_JAVA_OPTIONS": ""}
+        r = subprocess.run(["java", "-cp", f"{CLASSES}:{ANDROID_JAR}", "io.github.syncmaison.android.OutilProfil",
+                            "secours", self.url, self.jeton, str(Path(self.tmp.name) / "tel3.json"), "telephone",
+                            "principal", "A1" * 30], capture_output=True, text=True, env=env)
+        self.assertNotEqual(r.returncode, 0)
+        # Désactiver puis réactiver depuis le téléphone (il a la clé : pas de nouvelle clé de secours).
+        api_b.regler_chiffrement(False)
+        self.assertEqual(self.profil("activer", "principal"), "null")
+        self.assertTrue(api_b.chiffrement()["actif"])
+        del mock
+
+    def test_secours_cree_sur_le_telephone(self):
+        from syncmaison import coffre, profil
+        profil.SCRYPT_SECOURS = {"n": 2 ** 12, "r": 8, "p": 1}
+        secours = self.profil("activer", "principal")
+        self.assertEqual(len(secours), 64)
+        self.assertTrue(any(c.isdigit() for c in secours) and any(c.isalpha() for c in secours))
+        k = profil.ouvrir_secours(self.pc["bureau"][0].api.objets("profil")["cle"]["contenu"], secours, "principal")
+        import json
+        tel = json.loads((Path(self.tmp.name) / "tel.json").read_text())
+        self.assertEqual(coffre.b64(k), tel["profil"])
+
+    def test_tri_sur_le_telephone(self):
+        donnees = str(ICI / "serveur" / "donnees")
+        self.assertEqual(self.java("io.github.syncmaison.android.OutilProfil", "lieux", donnees, "46.81", "-71.21"),
+                         "Canada|Québec")
+        import tri
+        self.assertEqual(tri.Lieux().trouver(48.85, 2.35),
+                         tuple(self.java("io.github.syncmaison.android.OutilProfil", "lieux", donnees, "48.85",
+                                         "2.35").split("|")))
+        t = Path(self.tmp.name)
+        dcim, videos = t / "DCIM" / "Camera", t / "Movies"
+        dcim.mkdir(parents=True)
+        videos.mkdir()
+        for n in ("gps1.jpg", "sans.jpg", "film.mp4", "gps2.heic"):
+            (dcim / n).write_text(n)
+        (dcim / "Mes choses").mkdir()
+        (dcim / "Mes choses" / "gps3.jpg").write_text("x")
+        self.assertEqual(self.java("io.github.syncmaison.android.OutilProfil", "tri", donnees, "region", str(dcim),
+                                   str(videos), "46.81", "-71.21"), "3")
+        self.assertTrue((dcim / "Canada" / "Québec" / "gps1.jpg").exists())
+        self.assertTrue((dcim / "Canada" / "Québec" / "gps2.heic").exists())
+        self.assertTrue((dcim / "sans.jpg").exists())
+        self.assertTrue((dcim / "Mes choses" / "gps3.jpg").exists())
+        self.assertTrue((videos / "film.mp4").exists())

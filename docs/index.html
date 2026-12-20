@@ -82,6 +82,10 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 <td>En un clic dans la Console Pi, tout le dossier de SyncMaison sur le NAS est chiffré (gocryptfs, AES-256, noms compris). Si quelqu'un vole le NAS ou ses disques, il ne peut rien lire.</td>
 </tr>
 <tr>
+<td>🔐 <strong>Chiffrement complet (au choix, par utilisateur)</strong></td>
+<td>Un bouton chiffre <strong>tous</strong> tes fichiers sur tes appareils avant l'envoi, quel que soit le serveur (Pi, PC Linux, Windows, Mac) et l'emplacement de stockage. Seuls les appareils que tu approuves peuvent les lire : un nouvel appareil affiche un code à 6 chiffres, et tu le confirmes sur un appareil déjà approuvé (tu reçois une notification). Une <strong>clé de secours de 64 lettres et chiffres</strong> te permet de tout relire si tu perds tous tes appareils. Tes contacts et calendriers continuent de marcher partout : ils sont chiffrés sur le disque, mais le serveur peut les lire (sinon GNOME, l'iPhone et le Mac ne pourraient plus les afficher).</td>
+</tr>
+<tr>
 <td>🛡️ <strong>Administration protégée</strong></td>
 <td>La page « Serveur » ne s'ouvre que sur l'ordinateur du serveur lui-même. La Console Pi demande un mot de passe et un code à deux facteurs.</td>
 </tr>
@@ -381,6 +385,11 @@ L'icône **SyncMaison** apparaît sur l'écran d'accueil. Tes contacts et calend
 <li><strong>Avec une adresse Internet (Raspberry Pi)</strong> : crée une adresse gratuite sur <a href="https://www.duckdns.org">duckdns.org</a>, lance <code>sudo ./activer-https.sh</code> dans <code>syncmaison/serveur</code> pour obtenir un certificat Let's Encrypt, et <strong>seulement ensuite</strong> redirige le port TCP <strong>8770</strong> de ton routeur vers le serveur.</li>
 </ul>
 <p>⚠️ N'ouvre jamais le port 8770 tant que le HTTPS n'est pas actif.</p>
+<h2>Chiffrement complet de tes fichiers</h2>
+<p><strong>Activer :</strong> dans l'app (Linux, Windows, Mac ou Android) › <em>Chiffrement complet</em> › <strong>Activer</strong>. Tes fichiers du serveur sont recopiés chiffrés, puis l'app affiche ta <strong>clé de secours</strong> (64 lettres et chiffres) : écris-la sur papier. Chaque utilisateur choisit pour lui-même.</p>
+<p><strong>Tes autres appareils :</strong> ils affichent « en attente d'approbation » avec un code à 6 chiffres, et leurs dossiers se mettent en pause (rien n'est supprimé). Sur un appareil déjà approuvé, une notification arrive : vérifie que le code est le même, puis <strong>Approuver</strong>. Tu peux aussi utiliser ta clé de secours.</p>
+<p><strong>Quand tout est vérifié :</strong> <em>Chiffrement complet</em> › <strong>Effacer l'ancien</strong> retire du serveur les copies non chiffrées (fichiers, anciennes versions, fichiers supprimés). Rien n'est effacé tant qu'un seul fichier n'a pas sa copie chiffrée.</p>
+<p><strong>Ce qui change :</strong> le tri des photos se fait sur le téléphone avant l'envoi (il faut accepter la permission « position des photos »). L'édition dans le navigateur et l'app iPhone ne peuvent pas ouvrir les fichiers chiffrés (les dossiers partagés restent disponibles). Si un appareil est volé, retire-le dans la Console : il ne peut plus du tout parler au serveur. (La clé de chiffrement, elle, ne change pas.)</p>
 <h2>Coffres et chiffrement du NAS</h2>
 <p><strong>Coffre :</strong> dans l'app (Linux, Windows, Mac ou Android) › <em>Coffres chiffrés</em> › <strong>Créer un coffre</strong>. Choisis une phrase longue que tu n'utilises nulle part ailleurs, puis <strong>note le code de secours sur papier</strong> : sans la phrase NI ce code, personne (pas même toi) ne pourra rouvrir le coffre. Sur tes autres appareils : <em>Coffres chiffrés</em> › <strong>Ouvrir</strong>. Le dossier apparaît dans <code>Coffres/&lt;nom&gt;</code>.</p>
 <p><strong>NAS chiffré (Raspberry Pi) :</strong> Console Pi › SyncMaison › <em>Chiffrement du NAS</em> › <strong>Chiffrer le NAS</strong> (ou <code>sudo /opt/syncmaison/chiffrer-nas.sh</code>). Les fichiers sont copiés dans un dossier chiffré puis vérifiés un par un ; rien n'est effacé. À la fin :</p>
@@ -505,6 +514,10 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 <tr>
 <td>💽 <strong>Encrypted NAS</strong></td>
 <td>In one click in the Pi Console, the whole SyncMaison folder on the NAS is encrypted (gocryptfs, AES-256, names included). If someone steals the NAS or its disks, they can't read anything.</td>
+</tr>
+<tr>
+<td>🔐 <strong>Full encryption (optional, per user)</strong></td>
+<td>One button encrypts <strong>all</strong> your files on your devices before they are sent, whatever the server (Pi, Linux PC, Windows, Mac) and the storage location. Only the devices you approve can read them: a new device shows a 6-digit code, and you confirm it on an already approved device (you get a notification). A <strong>64-character recovery key (letters and digits)</strong> lets you read everything again if you lose all your devices. Your contacts and calendars keep working everywhere: they are encrypted on the disk, but the server can read them (otherwise GNOME, iPhone and Mac couldn't show them).</td>
 </tr>
 <tr>
 <td>🛡️ <strong>Protected administration</strong></td>
@@ -806,6 +819,11 @@ The **SyncMaison** icon appears on your Home Screen. Your contacts and calendars
 <li><strong>With an Internet address (Raspberry Pi)</strong>: create a free address at <a href="https://www.duckdns.org">duckdns.org</a>, run <code>sudo ./activer-https.sh</code> in <code>syncmaison/serveur</code> to get a Let's Encrypt certificate, and <strong>only then</strong> forward TCP port <strong>8770</strong> on your router to the server.</li>
 </ul>
 <p>⚠️ Never open port 8770 before HTTPS is active.</p>
+<h2>Full encryption of your files</h2>
+<p><strong>Turn on:</strong> in the app (Linux, Windows, Mac or Android) › <em>Full encryption</em> › <strong>Turn on</strong>. Your files on the server are copied again, encrypted, then the app shows your <strong>recovery key</strong> (64 letters and digits): write it on paper. Each user chooses for themselves.</p>
+<p><strong>Your other devices:</strong> they show "waiting for approval" with a 6-digit code, and their folders pause (nothing is deleted). On an already approved device, a notification arrives: check that the code is the same, then <strong>Approve</strong>. You can also use your recovery key.</p>
+<p><strong>When everything is checked:</strong> <em>Full encryption</em> › <strong>Erase the old</strong> removes the unencrypted copies from the server (files, old versions, deleted files). Nothing is erased while even one file is missing its encrypted copy.</p>
+<p><strong>What changes:</strong> photo sorting is done on the phone before sending (accept the "photo location" permission). Browser editing and the iPhone app can't open encrypted files (shared folders stay available). If a device is stolen, remove it in the Console: it can no longer talk to the server at all. (The encryption key itself does not change.)</p>
 <h2>Vaults and NAS encryption</h2>
 <p><strong>Vault:</strong> in the app (Linux, Windows, Mac or Android) › <em>Encrypted vaults</em> › <strong>Create a vault</strong>. Choose a long passphrase you don't use anywhere else, then <strong>write the recovery code on paper</strong>: without the passphrase OR that code, nobody (not even you) can reopen the vault. On your other devices: <em>Encrypted vaults</em> › <strong>Open</strong>. The folder appears in <code>Coffres/&lt;name&gt;</code>.</p>
 <p><strong>Encrypted NAS (Raspberry Pi):</strong> Pi Console › SyncMaison › <em>NAS encryption</em> › <strong>Encrypt the NAS</strong> (or <code>sudo /opt/syncmaison/chiffrer-nas.sh</code>). Files are copied into an encrypted folder, then checked one by one; nothing is erased. At the end:</p>
@@ -930,6 +948,10 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 <tr>
 <td>💽 <strong>NAS cifrado</strong></td>
 <td>Con un clic en la Consola Pi, toda la carpeta de SyncMaison en el NAS se cifra (gocryptfs, AES-256, nombres incluidos). Si alguien roba el NAS o sus discos, no puede leer nada.</td>
+</tr>
+<tr>
+<td>🔐 <strong>Cifrado completo (opcional, por usuario)</strong></td>
+<td>Un botón cifra <strong>todos</strong> tus archivos en tus dispositivos antes de enviarlos, sea cual sea el servidor (Pi, PC Linux, Windows, Mac) y el lugar de almacenamiento. Solo los dispositivos que apruebes pueden leerlos: un dispositivo nuevo muestra un código de 6 cifras y lo confirmas en un dispositivo ya aprobado (recibes una notificación). Una <strong>clave de recuperación de 64 letras y números</strong> te permite volver a leerlo todo si pierdes todos tus dispositivos. Tus contactos y calendarios siguen funcionando en todas partes: se cifran en el disco, pero el servidor puede leerlos (si no, GNOME, el iPhone y el Mac no podrían mostrarlos).</td>
 </tr>
 <tr>
 <td>🛡️ <strong>Administración protegida</strong></td>
@@ -1231,6 +1253,11 @@ El icono **SyncMaison** aparece en la pantalla de inicio. Tus contactos y calend
 <li><strong>Con una dirección de Internet (Raspberry Pi)</strong>: crea una dirección gratuita en <a href="https://www.duckdns.org">duckdns.org</a>, ejecuta <code>sudo ./activer-https.sh</code> en <code>syncmaison/serveur</code> para obtener un certificado Let's Encrypt y <strong>solo después</strong> redirige el puerto TCP <strong>8770</strong> de tu router al servidor.</li>
 </ul>
 <p>⚠️ No abras nunca el puerto 8770 mientras HTTPS no esté activo.</p>
+<h2>Cifrado completo de tus archivos</h2>
+<p><strong>Activar:</strong> en la app (Linux, Windows, Mac o Android) › <em>Cifrado completo</em> › <strong>Activar</strong>. Tus archivos del servidor se copian de nuevo cifrados y la app muestra tu <strong>clave de recuperación</strong> (64 letras y números): escríbela en papel. Cada usuario elige por sí mismo.</p>
+<p><strong>Tus otros dispositivos:</strong> muestran «esperando aprobación» con un código de 6 cifras y sus carpetas se ponen en pausa (no se borra nada). En un dispositivo ya aprobado llega una notificación: comprueba que el código es el mismo y pulsa <strong>Aprobar</strong>. También puedes usar tu clave de recuperación.</p>
+<p><strong>Cuando todo esté comprobado:</strong> <em>Cifrado completo</em> › <strong>Borrar lo antiguo</strong> quita del servidor las copias sin cifrar (archivos, versiones antiguas, archivos eliminados). No se borra nada mientras un solo archivo no tenga su copia cifrada.</p>
+<p><strong>Qué cambia:</strong> la clasificación de fotos se hace en el teléfono antes de enviarlas (acepta el permiso «ubicación de las fotos»). La edición en el navegador y la app de iPhone no pueden abrir archivos cifrados (las carpetas compartidas siguen disponibles). Si te roban un dispositivo, quítalo en la Consola: ya no podrá comunicarse con el servidor. (La clave de cifrado en sí no cambia.)</p>
 <h2>Cajas fuertes y cifrado del NAS</h2>
 <p><strong>Caja fuerte:</strong> en la app (Linux, Windows, Mac o Android) › <em>Cajas fuertes cifradas</em> › <strong>Crear una caja fuerte</strong>. Elige una frase larga que no uses en ningún otro lugar y <strong>anota el código de recuperación en papel</strong>: sin la frase NI ese código, nadie (ni siquiera tú) podrá reabrirla. En tus otros dispositivos: <em>Cajas fuertes cifradas</em> › <strong>Abrir</strong>. La carpeta aparece en <code>Coffres/&lt;nombre&gt;</code>.</p>
 <p><strong>NAS cifrado (Raspberry Pi):</strong> Consola Pi › SyncMaison › <em>Cifrado del NAS</em> › <strong>Cifrar el NAS</strong> (o <code>sudo /opt/syncmaison/chiffrer-nas.sh</code>). Los archivos se copian en una carpeta cifrada y se verifican uno por uno; no se borra nada. Al final:</p>

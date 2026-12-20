@@ -285,6 +285,57 @@ def commandes_espaces(args, config: Config):
             else:
                 nom = espaces.ouvrir_coffre(config, api, args.id, phrase=getpass.getpass(T("Phrase du coffre : ")))
             print(T(f"Coffre « {nom} » ouvert : {config.coffres[args.id]}"))
+        elif c == "chiffrement":
+            api.choisir()
+            from . import profil
+            e = api.chiffrement()
+            print(T("Chiffrement complet : ") + (T("activé") if e["actif"] else T("désactivé")))
+            if e["actif"]:
+                print(T("Cet appareil a la clé.") if profil.cle_locale() else
+                      T("Cet appareil attend son approbation. Code : ") + profil.demander_acces(api, config.nom_appareil))
+        elif c == "chiffrement-activer":
+            api.choisir()
+            print(T("Activation et recopie chiffrée des fichiers du serveur (peut être long)…"))
+            secours, rapport = espaces.activer_chiffrement(config, api)
+            for d, r in rapport.items():
+                print(f"  {d} : {r['copies']} " + T("copié(s)") + (f", {r['restants']} " + T("à reprendre") if r["restants"] else ""))
+            if secours:
+                from .profil import afficher_secours
+                print(T("\nCLÉ DE SECOURS (note-la sur papier, elle ne sera plus affichée) :\n\n    ") +
+                      afficher_secours(secours) +
+                      T("\n\nSi tous tes appareils sont perdus, c'est le SEUL moyen de relire tes fichiers."))
+            print(T("\nQuand tout est vérifié : syncmaison chiffrement-effacer-clair"))
+        elif c == "chiffrement-desactiver":
+            api.choisir()
+            for d, r in espaces.desactiver_chiffrement(config, api).items():
+                print(f"  {d} : {r['copies']} " + T("copié(s)") + (f", {r['restants']} " + T("à reprendre") if r["restants"] else ""))
+        elif c == "chiffrement-effacer-clair":
+            api.choisir()
+            for d, n in espaces.effacer_ancien_mode(config, api).items():
+                print(f"  {d} : {n} " + T("fichier(s) de l'ancien mode effacés"))
+        elif c == "chiffrement-secours":
+            api.choisir()
+            from . import profil
+            profil.ouvrir_avec_secours(api, getpass.getpass(T("Clé de secours : ")), espaces._utilisateur(api))
+            print(T("Clé retrouvée : cet appareil peut lire tes fichiers."))
+        elif c == "approuver":
+            api.choisir()
+            from . import profil
+            k = profil.cle_locale()
+            if k is None:
+                raise SystemExit(T("Cet appareil n'a pas la clé : il ne peut pas en approuver d'autres."))
+            liste = profil.demandes(api, config.nom_appareil)
+            if not liste:
+                print(T("Aucune demande en attente."))
+            for dm in liste:
+                print(T(f"« {dm['appareil']} » demande l'accès à tes fichiers. Code affiché sur cet appareil : {dm['code']}"))
+                r = input(T("Le code est-il le même ? [o = approuver / n = refuser / Entrée = plus tard] ")).strip().lower()
+                if r in ("o", "y", "s"):
+                    profil.repondre(api, k, dm, True)
+                    print(T("Approuvé."))
+                elif r == "n":
+                    profil.repondre(api, k, dm, False)
+                    print(T("Refusé."))
         elif c == "coffre-verrouiller":
             espaces.verrouiller_coffre(config, args.id)
             print(T("Coffre verrouillé sur cet appareil."))
@@ -347,6 +398,12 @@ def main(argv=None):
     co.add_argument("--secours", action="store_true", help="utiliser le code de secours")
     cv = sous.add_parser("coffre-verrouiller", help="oublier la clé du coffre sur cet appareil")
     cv.add_argument("id")
+    sous.add_parser("chiffrement", help="état du chiffrement complet de tes fichiers")
+    sous.add_parser("chiffrement-activer", help="chiffrer tous tes fichiers sur tes appareils (clé de secours)")
+    sous.add_parser("chiffrement-desactiver", help="revenir aux fichiers non chiffrés")
+    sous.add_parser("chiffrement-effacer-clair", help="effacer du serveur les copies de l'ancien mode")
+    sous.add_parser("chiffrement-secours", help="retrouver la clé avec la clé de secours")
+    sous.add_parser("approuver", help="approuver (ou refuser) un nouvel appareil qui demande l'accès")
     pa = sous.add_parser("partage", help="Internet mobile (Bluetooth + point d'accès)")
     pa.add_argument("action", nargs="?", default="allumer",
                     choices=["allumer", "eteindre", "basculer", "info", "connecter-auto"])
@@ -386,7 +443,9 @@ def main(argv=None):
             action = "eteindre" if _etat().get("actif") else "allumer"
         raise SystemExit(partage(action.upper(), config.phrase_wifi))
     if args.commande in ("ouvrir", "ouvrir-sans-lancer", "liberer", "editer", "lien", "liens", "lien-retirer",
-                         "a-la-demande", "partages", "coffres", "coffre-creer", "coffre-ouvrir", "coffre-verrouiller"):
+                         "a-la-demande", "partages", "coffres", "coffre-creer", "coffre-ouvrir", "coffre-verrouiller",
+                         "chiffrement", "chiffrement-activer", "chiffrement-desactiver", "chiffrement-effacer-clair",
+                         "chiffrement-secours", "approuver"):
         return commandes_espaces(args, config)
     if args.commande == "etat":
         print(T(f"Serveur : {config.serveur} (à la maison : {config.adresse_locale})\nCe PC : {config.nom_appareil}"))

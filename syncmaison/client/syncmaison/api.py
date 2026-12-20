@@ -155,6 +155,7 @@ class Api:
         self.mode = "distance"
         self.session = requests.Session()
         self.session.headers["Authorization"] = f"Bearer {jeton}"
+        self.session.headers["X-Chiffrement"] = "1"  # cette app sait chiffrer (chiffrement complet)
         self.delai = delai
         self.locale = ""
         if adresse_locale:
@@ -384,6 +385,22 @@ class Api:
 
     def retirer_lien(self, ident: str) -> bool:
         return self._verifier(self.session.delete(self._url(f"liens/{ident}"), timeout=self.delai)).json()["retire"]
+
+    def chiffrement(self) -> dict:
+        """{"actif": bool, "cle": bool} : chiffrement complet de cet utilisateur."""
+        r = self.session.get(self._url("chiffrement"), timeout=self.delai)
+        if r.status_code == 404:
+            return {"actif": False, "cle": False, "ancien": True}  # serveur d'avant la 1.19
+        return self._verifier(r).json()
+
+    def regler_chiffrement(self, actif: bool) -> dict:
+        return self._verifier(self.session.put(self._url("chiffrement"), json={"actif": actif},
+                                               timeout=self.delai)).json()
+
+    def purger(self, dossier: str) -> int:
+        """Efface pour de bon les fichiers de l'ancien mode (après une recopie complète)."""
+        return self._verifier(self.session.post(self._url("chiffrement/purger"), json={"dossier": dossier},
+                                                timeout=self.delai * 10)).json()["effaces"]
 
     def session_web(self) -> str:
         """Adresse de l'app web (12 h) pour ouvrir l'éditeur dans le navigateur de cet ordinateur."""

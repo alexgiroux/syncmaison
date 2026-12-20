@@ -29,6 +29,7 @@ SyncMaison is built so that **nobody but you** can see your data, even on your o
 | 🕵️ **End-to-end encryption** | The clipboard, Wi-Fi passwords and Bluetooth are encrypted **on your devices** with your passphrase (AES-128 + HMAC-SHA256). The server never knows it. |
 | 🗄️ **End-to-end encrypted vaults** | For your most sensitive papers: everything is encrypted **on your devices** before sending (AES-256-GCM, key derived from your passphrase with scrypt). The server and the NAS see neither the names, nor the content, nor the exact size of files. A **recovery code** reopens the vault if you forget the passphrase. |
 | 💽 **Encrypted NAS** | In one click in the Pi Console, the whole SyncMaison folder on the NAS is encrypted (gocryptfs, AES-256, names included). If someone steals the NAS or its disks, they can't read anything. |
+| 🔐 **Full encryption (optional, per user)** | One button encrypts **all** your files on your devices before they are sent, whatever the server (Pi, Linux PC, Windows, Mac) and the storage location. Only the devices you approve can read them: a new device shows a 6-digit code, and you confirm it on an already approved device (you get a notification). A **64-character recovery key (letters and digits)** lets you read everything again if you lose all your devices. Your contacts and calendars keep working everywhere: they are encrypted on the disk, but the server can read them (otherwise GNOME, iPhone and Mac couldn't show them). |
 | 🛡️ **Protected administration** | The "Server" page only opens on the server computer itself. The Pi Console asks for a password and a two-factor code. |
 | 🍪 **No cookies, no trackers** | Pages use no advertising cookies or outside scripts, and send strict security headers. |
 
@@ -189,6 +190,16 @@ At home, everything works without opening anything. To sync outside, two choices
 - **With an Internet address (Raspberry Pi)**: create a free address at [duckdns.org](https://www.duckdns.org), run `sudo ./activer-https.sh` in `syncmaison/serveur` to get a Let's Encrypt certificate, and **only then** forward TCP port **8770** on your router to the server.
 
 ⚠️ Never open port 8770 before HTTPS is active.
+
+## Full encryption of your files
+
+**Turn on:** in the app (Linux, Windows, Mac or Android) › *Full encryption* › **Turn on**. Your files on the server are copied again, encrypted, then the app shows your **recovery key** (64 letters and digits): write it on paper. Each user chooses for themselves.
+
+**Your other devices:** they show "waiting for approval" with a 6-digit code, and their folders pause (nothing is deleted). On an already approved device, a notification arrives: check that the code is the same, then **Approve**. You can also use your recovery key.
+
+**When everything is checked:** *Full encryption* › **Erase the old** removes the unencrypted copies from the server (files, old versions, deleted files). Nothing is erased while even one file is missing its encrypted copy.
+
+**What changes:** photo sorting is done on the phone before sending (accept the "photo location" permission). Browser editing and the iPhone app can't open encrypted files (shared folders stay available). If a device is stolen, remove it in the Console: it can no longer talk to the server at all. (The encryption key itself does not change.)
 
 ## Vaults and NAS encryption
 

@@ -83,14 +83,24 @@ NOMS_DOSSIERS = {"bureau": "Bureau", "documents": "Documents", "musique": "Musiq
                  "videos": "Vidéos", "telechargements": "Téléchargements", "paquets": "Paquets"}
 DOSSIERS = ("bureau", "documents", "musique", "images", "videos", "telechargements",
             "paquets")  # « paquets » : fichiers .deb partagés entre les PC
-ESPACES_OBJETS = ("parametres", "wifi", "apps-inventaire", "apps-sources", "presse-papier", "coffres")
+ESPACES_OBJETS = ("parametres", "wifi", "apps-inventaire", "apps-sources", "presse-papier", "coffres", "profil")
+# Chiffrement complet d'un utilisateur (1.19) : objets « profil » = clé de secours (cle), demandes d'accès
+# des nouveaux appareils (demande-<id>) et clé donnée par un appareil déjà approuvé (acces-<id>).
+RE_OBJET_PROFIL = re.compile(r"^(cle|demande-[a-z2-7]{26}|acces-[a-z2-7]{26})$")
+# Nom d'un fichier chiffré sur le serveur : « ab/abcdef… » (HMAC du vrai chemin en base32).
+RE_NOM_CHIFFRE = re.compile(r"^[a-z2-7]{2}/[a-z2-7]{32}$")
+
+
+def ident_appareil(nom: str) -> str:
+    """Identifiant d'un appareil dans les objets « profil » (26 caractères base32)."""
+    return base64.b32encode(hashlib.sha256(nom.encode()).digest()).decode().lower()[:26]
 # Coffre chiffré de bout en bout : « coffre-<identifiant au hasard> ». Le serveur ne voit ni les noms
 # ni le contenu ; la clé du coffre (objet « coffres/<id> ») est elle-même chiffrée par la phrase du coffre.
 RE_COFFRE = re.compile(r"^coffre-[a-z0-9]{8,32}$")
 RE_PARTAGE = re.compile(r"^partage-[a-z0-9][a-z0-9-]{0,39}$")
 DOSSIER_PARTAGES = "Dossiers partagés"
 TAILLE_BLOC = 1024 * 1024
-VERSION = "1.18.0"  # version du serveur (lue aussi par la Console Pi)
+VERSION = "1.19.0"  # version du serveur (lue aussi par la Console Pi)
 
 
 # --------------------------------------------------------------------------
@@ -510,7 +520,7 @@ class Espaces:
                 if nom != self.config.utilisateur_principal and not c.stockage.exists():
                     raise FileNotFoundError(f"dossier de l'utilisateur {nom} absent : {c.stockage}")
                 depot = Depot(c)
-                self.espaces[nom] = (depot, DepotDav(c))
+                self.espaces[nom] = (depot, DepotDav(c, depot.chiffre, nom))
                 if self.boucles:
                     demarrer_boucles(depot)
             return self.espaces[nom]
@@ -732,6 +742,49 @@ class Depot:
 
     def chemin_reel(self, dossier: str, chemin: str) -> Path:
         return self.racine_dossier(dossier) / sur_disque(chemin)
+
+    def chiffre(self) -> bool:
+        """Chiffrement complet de cet utilisateur activé : le serveur n'accepte plus de fichier en clair."""
+        return self.reglage("chiffrement", "non") == "oui"
+
+    def purger_mode(self, dossier: str, garder_chiffres: bool) -> int:
+        """Efface POUR DE BON les fichiers de l'autre mode (en clair après l'activation du chiffrement,
+        chiffrés après sa désactivation), avec leurs anciennes versions et leurs fichiers supprimés.
+        Appelé par l'app seulement quand tout a été recopié dans le nouveau mode."""
+        if dossier not in self.DOSSIERS_FIXES:
+            raise ValueError("dossier inconnu")
+        def est_chiffre(rel: str) -> bool:
+            return bool(re.match(r"^[a-z2-7]{2}/[a-z2-7]{32}(\.|$| \()", rel))
+        n = 0
+        with self.verrou:
+            lignes = self.db.execute("SELECT chemin, meta FROM fichiers WHERE dossier=?", (dossier,)).fetchall()
+            for r in lignes:
+                chiffre = bool(r["meta"])
+                if chiffre == garder_chiffres:
+                    continue
+                reel = self.chemin_reel(dossier, r["chemin"])
+                if reel.is_file():
+                    reel.unlink()
+                self.db.execute("DELETE FROM fichiers WHERE dossier=? AND chemin=?", (dossier, r["chemin"]))
+                self._nettoyer_dossiers_vides(dossier, r["chemin"])
+                n += 1
+            for racine in (self.d_versions / dossier, self.d_supprimes / NOMS_DOSSIERS.get(dossier, dossier)):
+                if not racine.is_dir():
+                    continue
+                for dirpath, _dirs, noms in os.walk(racine):
+                    for nom in noms:
+                        p = Path(dirpath) / nom
+                        rel = p.relative_to(racine).as_posix()
+                        if est_chiffre(rel) != garder_chiffres:
+                            p.unlink()
+                for dirpath, dirs, noms in os.walk(racine, topdown=False):
+                    if dirpath != str(racine) and not os.listdir(dirpath):
+                        os.rmdir(dirpath)
+            prefixe = NOMS_DOSSIERS.get(dossier, dossier) + "/"
+            for r in self.db.execute("SELECT chemin FROM supprimes").fetchall():
+                if r["chemin"].startswith(prefixe) and est_chiffre(r["chemin"][len(prefixe):]) != garder_chiffres:
+                    self.db.execute("DELETE FROM supprimes WHERE chemin=?", (r["chemin"],))
+        return n
 
     def reglage(self, cle: str, defaut: str | None = None) -> str | None:
         r = self.db.execute("SELECT valeur FROM reglages WHERE cle=?", (cle,)).fetchone()
@@ -1820,8 +1873,11 @@ class Gestionnaire(BaseHTTPRequestHandler):
             return self._json(HTTPStatus.OK, {"url": f"/profil/{ident}.mobileconfig"})
         if p == ["moi"] and methode == "GET":
             return self._json(HTTPStatus.OK, {"appareil": appareil, "utilisateur": self.utilisateur,
-                                           "dossiers": DOSSIERS, "version": VERSION,
-                                           "fonctions": ["partages", "coffres", "liens", "delta", "edition"]})
+                                           "dossiers": DOSSIERS, "version": VERSION, "chiffrement": d.chiffre(),
+                                           "fonctions": ["partages", "coffres", "liens", "delta", "edition",
+                                                         "chiffrement"]})
+        if p and p[0] == "chiffrement":
+            return self._api_chiffrement(methode, p[1:], appareil)
         if p == ["partages"] and methode == "GET":
             return self._json(HTTPStatus.OK, {"partages": [
                 {"id": i, "nom": v["nom"], "membres": v.get("membres", [])}
@@ -1859,6 +1915,15 @@ class Gestionnaire(BaseHTTPRequestHandler):
         # /api/dossiers/<dossier>/...
         if len(p) >= 3 and p[0] == "dossiers":
             d, dossier = self._depot_dossier(p[1])
+            if dossier in DOSSIERS and d is self.depot and d.chiffre():
+                # Chiffrement complet : seulement les apps qui chiffrent (jamais l'app web, jamais en clair).
+                if self.headers.get("X-Chiffrement") != "1":
+                    self._vider_corps()
+                    return self._json(HTTPStatus.UPGRADE_REQUIRED, {
+                        "erreur": "chiffrement actif : ces fichiers s'ouvrent seulement dans l'app SyncMaison à jour"})
+                if methode == "PUT" and not self.headers.get("X-Meta"):
+                    self._vider_corps()
+                    return self._json(HTTPStatus.FORBIDDEN, {"erreur": "chiffrement actif : fichier en clair refusé"})
             if p[2] == "changements" and methode == "GET":
                 return self._json(HTTPStatus.OK, d.changements(dossier, int(params.get("depuis", 0))))
             if p[2] == "entree" and methode == "GET":
@@ -1925,6 +1990,12 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     raise ValueError("objet trop gros")
                 if p[1] == "coffres" and (not RE_COFFRE.match(p[2]) or longueur > 65536):
                     raise ValueError("coffre invalide")
+                if p[1] == "profil":
+                    if not RE_OBJET_PROFIL.match(p[2]) or longueur > 16384:
+                        raise ValueError("objet de profil invalide")
+                    # Un appareil ne peut demander l'accès que pour lui-même.
+                    if p[2].startswith("demande-") and p[2] != "demande-" + ident_appareil(appareil):
+                        raise ValueError("demande pour un autre appareil")
                 contenu = self.rfile.read(longueur)
                 statut, rep = d.ecrire_objet(p[1], p[2], int(params.get("base", 0)), contenu, appareil)
                 return self._json(statut, rep)
@@ -1968,6 +2039,33 @@ class Gestionnaire(BaseHTTPRequestHandler):
             raise ValueError("JSON invalide")
         return donnees
 
+    def _api_chiffrement(self, methode, p, appareil):
+        """Chiffrement complet de cet utilisateur : état, activation, purge de l'ancien mode."""
+        d = self.depot
+        if p == [] and methode == "GET":
+            return self._json(HTTPStatus.OK, {"actif": d.chiffre(),
+                                           "cle": d.lire_objet("profil", "cle") is not None})
+        if p == [] and methode == "PUT":
+            q = self._lire_json(4096)
+            actif = bool(q.get("actif"))
+            if actif and d.lire_objet("profil", "cle") is None:
+                raise ValueError("crée d'abord la clé de secours (objet profil/cle)")
+            d.regler("chiffrement", "oui" if actif else "non")
+            n = self.dav.convertir()  # contacts et calendriers : chiffrés (ou non) au repos sur le stockage
+            print(f"{appareil} : chiffrement complet {'activé' if actif else 'désactivé'} pour {self.utilisateur} "
+                  f"({n} fiche(s) de contacts/calendriers converties)", flush=True)
+            return self._json(HTTPStatus.OK, {"actif": d.chiffre()})
+        if p == ["purger"] and methode == "POST":
+            q = self._lire_json(4096)
+            dossier = str(q.get("dossier", ""))
+            if dossier not in DOSSIERS:
+                raise ValueError("dossier inconnu")
+            n = d.purger_mode(dossier, garder_chiffres=d.chiffre())
+            print(f"{appareil} : {n} fichier(s) de l'ancien mode effacés dans {dossier}", flush=True)
+            return self._json(HTTPStatus.OK, {"effaces": n})
+        self._vider_corps()
+        return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
+
     def _api_liens(self, methode, p, appareil):
         if p == [] and methode == "GET":
             return self._json(HTTPStatus.OK, {"liens": self.liens.de(self.utilisateur)})
@@ -1976,7 +2074,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
             depot, dossier = self._depot_dossier(str(q.get("dossier", "")))
             entier = bool(q.get("dossier_entier"))
             chemin = str(q.get("chemin") or "").strip("/")
-            chiffre = bool(RE_COFFRE.match(str(q.get("dossier", ""))))
+            chiffre = bool(RE_COFFRE.match(str(q.get("dossier", "")))) or (dossier in DOSSIERS and depot is self.depot
+                                                                            and depot.chiffre())
             if entier:
                 if chiffre:
                     raise ValueError("un dossier de coffre ne se partage pas par lien (seulement un fichier)")
@@ -2072,8 +2171,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
         if p == ["ouvrir"] and methode == "POST":
             q = self._lire_json(4096)
             ident = str(q.get("dossier", ""))
-            if RE_COFFRE.match(ident):
-                raise ValueError("un fichier de coffre est chiffré : le serveur ne peut pas l'ouvrir")
+            if RE_COFFRE.match(ident) or (ident in DOSSIERS and self.depot.chiffre()):
+                raise ValueError("un fichier chiffré : le serveur ne peut pas l'ouvrir")
             depot, dossier = self._depot_dossier(ident)
             chemin = nettoyer_chemin(str(q.get("chemin", "")))
             espace = ("p:" + ident) if RE_PARTAGE.match(ident) else ("u:" + self.utilisateur)
@@ -2402,12 +2501,94 @@ def _q(p: str, nom: str) -> str:
     return "{%s}%s" % (NS[p], nom)
 
 
+MAGIQUE_REPOS = b"SMR1"  # fichier de contacts/calendrier chiffré au repos (clé gardée par le serveur)
+
+
+def cle_repos(config: Config, utilisateur: str) -> bytes:
+    """Clé du serveur pour chiffrer au repos (contacts, calendriers) : gardée dans le dossier système du
+    serveur (/etc/syncmaison, AppData, Application Support), JAMAIS dans l'emplacement de stockage."""
+    f = config.appareils.parent / "cle-repos.key"
+    if not f.exists():
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(".cle-repos.tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as sortie:
+            sortie.write(secrets.token_bytes(32))
+        try:
+            os.link(tmp, f)  # ne remplace jamais une clé existante (elle chiffre déjà des fichiers)
+            if config.appareils.exists():
+                _meme_proprietaire(f, config.appareils)  # lancé avec sudo : le service doit pouvoir la lire
+        except FileExistsError:
+            pass
+        finally:
+            tmp.unlink(missing_ok=True)
+    maitre = f.read_bytes()
+    if len(maitre) != 32:
+        raise RuntimeError(f"clé de chiffrement au repos invalide : {f}")
+    return hmac_sha256(maitre, b"repos:" + utilisateur.encode())
+
+
+def hmac_sha256(cle: bytes, donnees: bytes) -> bytes:
+    import hmac
+    return hmac.new(cle, donnees, hashlib.sha256).digest()
+
+
 class DepotDav:
-    def __init__(self, config: Config):
+    def __init__(self, config: Config, chiffre=None, utilisateur: str = ""):
         self.config = config
         self.racine = config.stockage / DAV_DOSSIER
         self.racine.mkdir(parents=True, exist_ok=True)
         self.verrou = threading.Lock()
+        self._chiffre = chiffre or (lambda: False)
+        self.utilisateur = utilisateur or getattr(config, "utilisateur", "") or ""
+        self._cle = None
+
+    # -- chiffrement au repos (quand le chiffrement complet de l'utilisateur est activé) ------------
+    # Les contacts et calendriers doivent rester lisibles par le serveur (CardDAV/CalDAV pour GNOME, iPhone,
+    # Mac, Android) : ils ne sont pas chiffrés de bout en bout, mais le disque de stockage ne les voit
+    # que chiffrés (AES-256-GCM, clé gardée hors du stockage).
+    def _aes(self):
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        if self._cle is None:
+            self._cle = cle_repos(self.config, self.utilisateur)
+        return AESGCM(self._cle)
+
+    def _vers_disque(self, contenu: bytes) -> bytes:
+        if not self._chiffre():
+            return contenu
+        n = secrets.token_bytes(12)
+        return MAGIQUE_REPOS + n + self._aes().encrypt(n, contenu, MAGIQUE_REPOS)
+
+    def _du_disque(self, brut: bytes) -> bytes:
+        if not brut.startswith(MAGIQUE_REPOS):
+            return brut
+        return self._aes().decrypt(brut[4:16], brut[16:], MAGIQUE_REPOS)
+
+    def _ecrire_fichier(self, f: Path, contenu: bytes):
+        tmp = f.with_name(f".{f.name}.tmp")
+        tmp.write_bytes(self._vers_disque(contenu))
+        os.replace(tmp, f)
+
+    def convertir(self) -> int:
+        """Chiffre (ou déchiffre) tout ce qui est rangé : fiches, réglages des carnets, anciennes versions,
+        fiches supprimées. Rend le nombre de fichiers changés. Chaque fichier est remplacé d'un coup."""
+        voulu = self._chiffre()
+        n = 0
+        with self.verrou:
+            for base in (self.racine, self.config.stockage / "versions" / DAV_DOSSIER,
+                         self.config.stockage / SUPPRIMES / DAV_DOSSIER):
+                if not base.exists():
+                    continue
+                for f in sorted(base.rglob("*")):
+                    if not f.is_file() or f.name.endswith(".tmp"):
+                        continue
+                    brut = f.read_bytes()
+                    if brut.startswith(MAGIQUE_REPOS) == voulu:
+                        continue
+                    clair = self._du_disque(brut)
+                    self._ecrire_fichier(f, clair)
+                    n += 1
+        return n
 
     # -- collections -------------------------------------------------------------------
     def collections(self) -> list[str]:
@@ -2424,16 +2605,14 @@ class DepotDav:
     def infos(self, col: str) -> dict | None:
         f = self.racine / col / ".collection.json"
         try:
-            return json.loads(f.read_text())
+            return json.loads(self._du_disque(f.read_bytes()))
         except (OSError, ValueError):
             return None
 
     def enregistrer_infos(self, col: str, infos: dict):
         d = self.racine / col
         d.mkdir(parents=True, exist_ok=True)
-        tmp = d / ".collection.tmp"
-        tmp.write_text(json.dumps(infos, ensure_ascii=False, indent=1))
-        os.replace(tmp, d / ".collection.json")
+        self._ecrire_fichier(d / ".collection.json", json.dumps(infos, ensure_ascii=False, indent=1).encode())
 
     def creer(self, col: str, genre: str, nom: str = "", couleur: str = "", composants=None) -> bool:
         if not self._sur(col) or (self.racine / col).exists():
@@ -2458,7 +2637,7 @@ class DepotDav:
         if not self._sur(col) or not self._sur(nom):
             return None
         try:
-            return (self.racine / col / nom).read_bytes()
+            return self._du_disque((self.racine / col / nom).read_bytes())
         except OSError:
             return None
 
@@ -2473,7 +2652,8 @@ class DepotDav:
             return 409, ""
         with self.verrou:
             f = self.racine / col / nom
-            actuel = f.read_bytes() if f.exists() else None
+            brut = f.read_bytes() if f.exists() else None
+            actuel = self._du_disque(brut) if brut is not None else None
             if si_aucun and actuel is not None:
                 return 412, ""
             if si_etag and (actuel is None or si_etag not in ("*", self.etag(actuel))):
@@ -2481,10 +2661,8 @@ class DepotDav:
             if actuel is not None:  # l'ancienne version est gardée (purgée avec les autres versions)
                 v = self.config.stockage / "versions" / DAV_DOSSIER / col / f"{nom}.{time.strftime('%Y%m%d-%H%M%S')}"
                 v.parent.mkdir(parents=True, exist_ok=True)
-                v.write_bytes(actuel)
-            tmp = self.racine / col / f".{nom}.tmp"
-            tmp.write_bytes(contenu)
-            os.replace(tmp, f)
+                v.write_bytes(brut)
+            self._ecrire_fichier(f, contenu)
             self._toucher(col)
             return (204 if actuel is not None else 201), self.etag(contenu)
 
@@ -2495,7 +2673,7 @@ class DepotDav:
             src = self.racine / col if nom is None else self.racine / col / nom
             if not src.exists():
                 return 404
-            if nom is not None and si_etag and si_etag != "*" and si_etag != self.etag(src.read_bytes()):
+            if nom is not None and si_etag and si_etag != "*" and si_etag != self.etag(self._du_disque(src.read_bytes())):
                 return 412
             dest = self.config.stockage / SUPPRIMES / DAV_DOSSIER / col
             if nom is not None:
@@ -2671,7 +2849,7 @@ class DepotDav:
                 dest = self.racine / col / f.name
                 if dest.exists():
                     continue  # déjà importée (on peut relancer l'import sans doublons)
-                shutil.copy2(f, dest)
+                self._ecrire_fichier(dest, f.read_bytes())
                 n += 1
             self._toucher(col)
             bilan.append(f"{'Carnet' if genre == 'carnet' else 'Agenda'} « {p.get('D:displayname') or src.name} » : "
@@ -3457,8 +3635,13 @@ def main(argv=None):
     if args.commande == "empreinte":
         preparer_tls(config)
         return print(empreinte_serveur(config) or _t("Pas de certificat maison (tls n'est pas « auto »)."))
+    nom_utilisateur = config.utilisateur_principal
     if getattr(args, "utilisateur", None) and args.commande != "ajouter-appareil":
-        config = config_utilisateur(config, verifier_utilisateur(config, args.utilisateur))
+        nom_utilisateur = verifier_utilisateur(config, args.utilisateur)
+        config = config_utilisateur(config, nom_utilisateur)
+
+    def dav_cli():
+        return DepotDav(config, lambda: Depot(config).chiffre(), nom_utilisateur)
     if args.commande == "ajouter-utilisateur":
         dossier = ajouter_utilisateur(config, args.nom)
         print(f"Utilisateur « {args.nom} » créé. Son dossier : {dossier}\n\n"
@@ -3508,7 +3691,7 @@ def main(argv=None):
         jeton = ajouter_appareil(config, args.nom, args.utilisateur)
         print(f"Appareil « {args.nom} » ajouté.\nJeton (à copier sur le PC, il ne sera plus affiché) :\n{jeton}")
     elif args.commande == "fusionner-contacts":
-        r = DepotDav(config).fusionner_contacts(args.appliquer)
+        r = dav_cli().fusionner_contacts(args.appliquer)
         _proprietaire_dav(config)
         for ligne in r:
             print(ligne)
@@ -3519,7 +3702,7 @@ def main(argv=None):
         else:
             print(f"\n{len(r)} contacts en double. Rien n'a été changé : relance avec --appliquer pour fusionner.")
     elif args.commande == "importer-radicale":
-        dav = DepotDav(config)
+        dav = dav_cli()
         for ligne in dav.importer_radicale(Path(args.dossier)) or ["Rien trouvé dans " + args.dossier]:
             print(ligne)
         _proprietaire_dav(config)

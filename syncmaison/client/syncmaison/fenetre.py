@@ -233,6 +233,7 @@ class FenetrePrincipale(Adw.ApplicationWindow):
         self._groupe_bluetooth()
         self._groupe_dossiers()
         self._groupe_partages()
+        self._groupe_chiffrement()
         self._groupe_coffres()
         self._groupe_a_la_demande()
         self._groupe_liens()
@@ -425,6 +426,193 @@ class FenetrePrincipale(Adw.ApplicationWindow):
         (ids.add if row.get_active() else ids.discard)(ident)
         self.config.a_la_demande = sorted(ids)
         self._enregistrer(T("Les nouveaux fichiers resteront sur le serveur") if row.get_active() else None)
+
+    # -- chiffrement complet (1.18) -----------------------------------------------
+    def _groupe_chiffrement(self):
+        self.g_chiffre = Adw.PreferencesGroup(
+            title=T("Chiffrement complet"),
+            description=T("Tes fichiers sont chiffrés sur tes appareils avant d'être envoyés. Le serveur et le "
+                          "disque de stockage ne voient que du charabia. Seuls tes appareils approuvés peuvent les lire."))
+        self.lignes_chiffre: list = []
+        self.page.add(self.g_chiffre)
+        self._charger_chiffrement()
+
+    def _ligne_chiffre(self, titre, sous_titre="", icone=None, boutons=()):
+        r = Adw.ActionRow(title=GLib.markup_escape_text(titre), subtitle=GLib.markup_escape_text(sous_titre))
+        if icone:
+            r.add_prefix(Gtk.Image(icon_name=icone))
+        for texte, action, style in boutons:
+            b = Gtk.Button(label=texte, valign=Gtk.Align.CENTER)
+            if style:
+                b.add_css_class(style)
+            b.connect("clicked", lambda _b, a=action: a())
+            r.add_suffix(b)
+        self.g_chiffre.add(r)
+        self.lignes_chiffre.append(r)
+
+    def _charger_chiffrement(self):
+        from .espaces import resume_chiffrement
+
+        def fini(e, erreur):
+            for r in self.lignes_chiffre:
+                self.g_chiffre.remove(r)
+            self.lignes_chiffre = []
+            if erreur:
+                return self._ligne_chiffre(T("État du chiffrement indisponible"), erreur, "dialog-warning-symbolic")
+            if e["ancien"]:
+                return self._ligne_chiffre(T("Le serveur doit être mis à jour (version 1.19 ou plus)"),
+                                           icone="dialog-information-symbolic")
+            if not e["actif"]:
+                self._ligne_chiffre(T("Désactivé"), T("Tes fichiers sont envoyés tels quels au serveur."),
+                                    "changes-allow-symbolic",
+                                    [(T("Activer…"), self._dialogue_activer_chiffrement, "suggested-action")])
+            elif e["refuse"]:
+                self._ligne_chiffre(T("Accès refusé à ce PC"),
+                                    T("Un de tes appareils a refusé. Utilise ta clé de secours si c'était bien toi."),
+                                    "dialog-error-symbolic",
+                                    [(T("Clé de secours…"), self._dialogue_secours_chiffrement, None)])
+            elif not e["a_cle"]:
+                self._ligne_chiffre(T("Ce PC attend d'être approuvé"),
+                                    T(f"Sur un de tes appareils déjà approuvés, vérifie ce code : {e['code']}. "
+                                      "Tes dossiers sont en pause d'ici là."),
+                                    "dialog-password-symbolic",
+                                    [(T("Clé de secours…"), self._dialogue_secours_chiffrement, None)])
+            else:
+                self._ligne_chiffre(T("Activé"), T("Ce PC a la clé. Tes fichiers sont chiffrés avant l'envoi."),
+                                    "channel-secure-symbolic",
+                                    [(T("Effacer l'ancien…"), self._dialogue_effacer_clair, None),
+                                     (T("Désactiver…"), self._dialogue_desactiver_chiffrement, None)])
+            for dm in e["demandes"]:
+                self._ligne_chiffre(T(f"« {dm['appareil']} » demande l'accès"),
+                                    T(f"Code : {dm['code']}. Approuve seulement si le même code est affiché sur cet appareil."),
+                                    "dialog-question-symbolic",
+                                    [(T("Refuser"), lambda d=dm: self._repondre_demande(d, False), "destructive-action"),
+                                     (T("Approuver"), lambda d=dm: self._repondre_demande(d, True), "suggested-action")])
+        self._en_fond(lambda: resume_chiffrement(self.config, self._api()), fini)
+
+    def _repondre_demande(self, demande, accepter):
+        from .espaces import repondre_demande
+        self._en_fond(lambda: repondre_demande(self.config, self._api(), demande, accepter),
+                      lambda _r, e: self._alerte(T("Erreur"), e) if e else (
+                          self.toasts.add_toast(Adw.Toast(title=T("Appareil approuvé") if accepter
+                                                          else T("Appareil refusé"))),
+                          self._charger_chiffrement()))
+
+    def _dialogue_activer_chiffrement(self):
+        d = Adw.AlertDialog(
+            heading=T("Chiffrer tous tes fichiers ?"),
+            body=T("Tes fichiers sur le serveur sont recopiés chiffrés (ça peut être long). Les copies non chiffrées "
+                   "restent jusqu'à ce que tu choisisses « Effacer l'ancien ». Tu recevras une clé de secours de "
+                   "64 lettres et chiffres à noter sur papier.\n\nÀ savoir : l'édition dans le navigateur et "
+                   "l'app iPhone ne pourront plus ouvrir ces fichiers. Le tri des photos se fait sur le téléphone."))
+        d.add_response("non", T("Annuler"))
+        d.add_response("oui", T("Activer"))
+        d.set_response_appearance("oui", Adw.ResponseAppearance.SUGGESTED)
+
+        def reponse(_d, r):
+            if r != "oui":
+                return
+            from .espaces import activer_chiffrement
+            self.toasts.add_toast(Adw.Toast(title=T("Chiffrement en cours… ne ferme pas la fenêtre"), timeout=5))
+            self._en_fond(lambda: activer_chiffrement(self.config, self._api()), self._chiffrement_active)
+        d.connect("response", reponse)
+        d.present(self)
+
+    def _rapport(self, rapport):
+        return "\n".join(f"{d} : {r['copies']} " + T("copié(s)") +
+                         (f", {r['restants']} " + T("à reprendre") if r["restants"] else "")
+                         for d, r in rapport.items())
+
+    def _chiffrement_active(self, r, erreur):
+        if erreur:
+            return self._alerte(T("Chiffrement non activé"), erreur)
+        secours, rapport = r
+        systemctl("restart", "syncmaison.service")
+        self._charger_chiffrement()
+        if not secours:
+            return self._alerte(T("Chiffrement activé"), self._rapport(rapport))
+        from .profil import afficher_secours
+        texte = afficher_secours(secours)
+        d = Adw.AlertDialog(
+            heading=T("Note ta clé de secours"),
+            body=T("Si tous tes appareils sont perdus, c'est le SEUL moyen de relire tes fichiers. "
+                   "Écris-la sur papier et range-la en lieu sûr. Elle ne sera plus jamais affichée.") +
+            "\n\n" + self._rapport(rapport))
+        code = Gtk.Label(label=texte, selectable=True, wrap=True)
+        code.add_css_class("title-4")
+        code.add_css_class("monospace")
+        d.set_extra_child(code)
+        d.add_response("copier", T("Copier"))
+        d.add_response("ok", T("Je l'ai noté"))
+        d.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
+        d.set_close_response("ok")
+        d.connect("response", lambda _d, rep: rep == "copier" and self.get_clipboard().set(texte))
+        d.present(self)
+
+    def _dialogue_desactiver_chiffrement(self):
+        d = Adw.AlertDialog(heading=T("Désactiver le chiffrement ?"),
+                            body=T("Tes fichiers sont recopiés non chiffrés sur le serveur. Ta clé reste sur tes "
+                                   "appareils (pour réactiver plus tard)."))
+        d.add_response("non", T("Annuler"))
+        d.add_response("oui", T("Désactiver"))
+        d.set_response_appearance("oui", Adw.ResponseAppearance.DESTRUCTIVE)
+
+        def reponse(_d, r):
+            if r != "oui":
+                return
+            from .espaces import desactiver_chiffrement
+            self.toasts.add_toast(Adw.Toast(title=T("Recopie en cours…"), timeout=5))
+            self._en_fond(lambda: desactiver_chiffrement(self.config, self._api()),
+                          lambda rap, e: (self._alerte(T("Chiffrement"), e or self._rapport(rap)),
+                                          systemctl("restart", "syncmaison.service"),
+                                          self._charger_chiffrement()))
+        d.connect("response", reponse)
+        d.present(self)
+
+    def _dialogue_effacer_clair(self):
+        d = Adw.AlertDialog(
+            heading=T("Effacer les copies de l'ancien mode ?"),
+            body=T("Vérifie d'abord que tes fichiers s'ouvrent bien sur tes appareils. Les copies non chiffrées "
+                   "(fichiers, anciennes versions, fichiers supprimés) seront effacées du serveur pour de bon. "
+                   "Rien n'est effacé si un seul fichier n'a pas encore sa copie chiffrée."))
+        d.add_response("non", T("Annuler"))
+        d.add_response("oui", T("Effacer"))
+        d.set_response_appearance("oui", Adw.ResponseAppearance.DESTRUCTIVE)
+
+        def reponse(_d, r):
+            if r != "oui":
+                return
+            from .espaces import effacer_ancien_mode
+            self._en_fond(lambda: effacer_ancien_mode(self.config, self._api()),
+                          lambda rap, e: self._alerte(T("Effacement"), e or "\n".join(
+                              f"{k} : {n} " + T("fichier(s) effacés") for k, n in rap.items())))
+        d.connect("response", reponse)
+        d.present(self)
+
+    def _dialogue_secours_chiffrement(self):
+        d = Adw.AlertDialog(heading=T("Clé de secours"),
+                            body=T("Entre ta clé de secours (les tirets et espaces ne comptent pas)."))
+        boite = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        boite.add_css_class("boxed-list")
+        champ = Adw.PasswordEntryRow(title=T("Clé de secours"))
+        boite.append(champ)
+        d.set_extra_child(boite)
+        d.add_response("non", T("Annuler"))
+        d.add_response("oui", T("Valider"))
+        d.set_response_appearance("oui", Adw.ResponseAppearance.SUGGESTED)
+
+        def reponse(_d, r):
+            if r != "oui":
+                return
+            from .espaces import secours_chiffrement
+            texte = champ.get_text()
+            self._en_fond(lambda: secours_chiffrement(self._api(), texte),
+                          lambda _r, e: self._alerte(T("Clé refusée"), e) if e else (
+                              systemctl("restart", "syncmaison.service"),
+                              self.toasts.add_toast(Adw.Toast(title=T("Clé retrouvée : ce PC peut lire tes fichiers"))),
+                              self._charger_chiffrement()))
+        d.connect("response", reponse)
+        d.present(self)
 
     def _groupe_coffres(self):
         self.g_coffres = Adw.PreferencesGroup(

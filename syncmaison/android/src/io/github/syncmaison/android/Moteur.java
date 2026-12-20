@@ -156,6 +156,12 @@ public class Moteur {
         Distant d = distant(ctx, r, api, c);
         if (d == null && c.id.startsWith("coffre-"))
             throw new java.io.IOException(T.t("Coffre verrouillé sur ce téléphone."));
+        if (Chiffrement.regulier(c) && Chiffrement.actif(ctx)) {  // chiffrement complet
+            byte[] k = Chiffrement.cle(ctx);
+            if (k == null) throw new java.io.IOException(T.t("Ce téléphone attend d'être approuvé par un de tes appareils."));
+            d = Chiffrement.distant(ctx, api, k, c);
+            c = Chiffrement.chiffree(c);
+        }
         return new SyncDossier(d, memoire, c, r.appareil(), new SyncDossier.Rappels() {
             @Override
             public void journal(String message) {
@@ -175,6 +181,53 @@ public class Moteur {
         Api api = new Api(r.serveur(), r.jeton(), r.adresseLocale());
         api.choisir();
         return api;
+    }
+
+    /** Tri des photos du DCIM sur le téléphone (le Pi ne les voit plus quand tout est chiffré). */
+    static void trierPhotos(final Context ctx, Reglages r, Api api, List<String> changes) {
+        if (!r.actif(Reglages.CAMERA)) return;
+        String mode = statut(ctx).getString("tri", "pays");
+        try {
+            mode = api.reglages().optString("tri", mode);
+            statut(ctx).edit().putString("tri", mode).apply();
+        } catch (Exception e) {
+            // hors ligne : dernier réglage connu
+        }
+        List<File> dcim = new ArrayList<>();
+        for (Correspondance c : r.correspondances())
+            if (c.id.startsWith("images@") && c.racine.isDirectory()) dcim.add(c.racine);
+        File videos = r.actif("videos") ? Reglages.racine(android.os.Environment.DIRECTORY_MOVIES) : null;
+        try {
+            List<String> l = TriLocal.trier(dcim, videos, mode, new TriLocal.Position() {
+                @Override
+                public double[] lire(File photo) {
+                    try {
+                        android.media.ExifInterface x = new android.media.ExifInterface(photo.getAbsolutePath());
+                        float[] ll = new float[2];
+                        return x.getLatLong(ll) ? new double[]{ll[0], ll[1]} : null;
+                    } catch (Exception e) {
+                        return null;
+                    }
+                }
+            }, new TriLocal.FournisseurLieux() {
+                @Override
+                public Lieux lieux() throws Exception {
+                    return new Lieux(ctx.getAssets().open("lieux.csv.gz"), lireAsset(ctx, "pays_fr.json"),
+                            lireAsset(ctx, "regions_fr.json"));
+                }
+            }, System.currentTimeMillis());
+            if (!l.isEmpty()) {
+                journal(ctx, T.t("Tri : ") + l.size() / 2 + T.t(" fichier(s) rangé(s) sur le téléphone."));
+                changes.addAll(l);
+            }
+        } catch (Exception e) {
+            journal(ctx, T.t("Tri : ") + e.getMessage());
+        }
+    }
+
+    static String lireAsset(Context ctx, String nom) throws java.io.IOException {
+        java.io.InputStream in = ctx.getAssets().open(nom);
+        return Api.lireTout(in);
     }
 
     /** Synchronise tout. Retourne false si une synchro tournait déjà. */
@@ -212,22 +265,40 @@ public class Moteur {
                 }
             };
             rafraichirPartages(r, api);
+            // Chiffrement complet : clé de ce téléphone (ou demande d'accès), tri des photos fait ici.
+            byte[] k = Chiffrement.preparer(ctx, r, api);
+            boolean chiffre = Chiffrement.actif(ctx);
+            if (chiffre && k != null) trierPhotos(ctx, r, api, changes);
             MemoireSqlite memoire = new MemoireSqlite(ctx);
             try {
                 List<Correspondance> toutes = r.correspondances();
+                boolean pause = false;
                 for (Correspondance c : toutes) {
                     if (SyncDossier.arreter) break;
                     if (c.id.startsWith("images@") && !c.racine.isDirectory()) continue;  // pas d'appareil photo
                     try {
                         Distant d = distant(ctx, r, api, c);
                         if (d == null) continue;  // coffre verrouillé ici
+                        if (Chiffrement.regulier(c)) {
+                            if (chiffre && k == null) {  // en attente d'approbation : rien n'est envoyé ni supprimé
+                                pause = true;
+                                continue;
+                            }
+                            Chiffrement.changerMode(ctx, memoire, c, chiffre);
+                            if (chiffre) {
+                                d = Chiffrement.distant(ctx, api, k, c);
+                                if (d == null) continue;
+                                c = Chiffrement.chiffree(c);
+                            }
+                        }
                         preparer(c, memoire);
                         new SyncDossier(d, memoire, c, r.appareil(), rappels).avec(toutes)
-                                .aLaDemande(r.aLaDemande(c.id)).synchroniser();
+                                .aLaDemande(r.aLaDemande(c.id.startsWith("c:") ? c.id.substring(2) : c.id)).synchroniser();
                     } catch (Exception e) {
                         journal(ctx, T.t("Erreur sur ") + c.dossier + " : " + e.getMessage());
                     }
                 }
+                if (pause) journal(ctx, T.t("Chiffrement : dossiers en pause, ce téléphone attend d'être approuvé."));
             } finally {
                 memoire.close();
             }

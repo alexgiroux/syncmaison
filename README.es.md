@@ -29,6 +29,7 @@ SyncMaison está pensado para que **nadie más que tú** pueda ver tus datos, in
 | 🕵️ **Cifrado de extremo a extremo** | El portapapeles, las contraseñas Wi-Fi y el Bluetooth se cifran **en tus dispositivos** con tu frase secreta (AES-128 + HMAC-SHA256). El servidor nunca la conoce. |
 | 🗄️ **Cajas fuertes cifradas de extremo a extremo** | Para tus papeles más sensibles: todo se cifra **en tus dispositivos** antes del envío (AES-256-GCM, clave derivada de tu frase con scrypt). El servidor y el NAS no ven ni los nombres, ni el contenido, ni el tamaño exacto de los archivos. Un **código de recuperación** permite reabrir la caja si olvidas la frase. |
 | 💽 **NAS cifrado** | Con un clic en la Consola Pi, toda la carpeta de SyncMaison en el NAS se cifra (gocryptfs, AES-256, nombres incluidos). Si alguien roba el NAS o sus discos, no puede leer nada. |
+| 🔐 **Cifrado completo (opcional, por usuario)** | Un botón cifra **todos** tus archivos en tus dispositivos antes de enviarlos, sea cual sea el servidor (Pi, PC Linux, Windows, Mac) y el lugar de almacenamiento. Solo los dispositivos que apruebes pueden leerlos: un dispositivo nuevo muestra un código de 6 cifras y lo confirmas en un dispositivo ya aprobado (recibes una notificación). Una **clave de recuperación de 64 letras y números** te permite volver a leerlo todo si pierdes todos tus dispositivos. Tus contactos y calendarios siguen funcionando en todas partes: se cifran en el disco, pero el servidor puede leerlos (si no, GNOME, el iPhone y el Mac no podrían mostrarlos). |
 | 🛡️ **Administración protegida** | La página «Servidor» solo se abre en el propio ordenador del servidor. La Consola Pi pide contraseña y código de doble factor. |
 | 🍪 **Sin cookies, sin rastreadores** | Las páginas no usan cookies publicitarias ni scripts externos, y envían cabeceras de seguridad estrictas. |
 
@@ -189,6 +190,16 @@ En casa todo funciona sin abrir nada. Para sincronizar fuera, dos opciones:
 - **Con una dirección de Internet (Raspberry Pi)**: crea una dirección gratuita en [duckdns.org](https://www.duckdns.org), ejecuta `sudo ./activer-https.sh` en `syncmaison/serveur` para obtener un certificado Let's Encrypt y **solo después** redirige el puerto TCP **8770** de tu router al servidor.
 
 ⚠️ No abras nunca el puerto 8770 mientras HTTPS no esté activo.
+
+## Cifrado completo de tus archivos
+
+**Activar:** en la app (Linux, Windows, Mac o Android) › *Cifrado completo* › **Activar**. Tus archivos del servidor se copian de nuevo cifrados y la app muestra tu **clave de recuperación** (64 letras y números): escríbela en papel. Cada usuario elige por sí mismo.
+
+**Tus otros dispositivos:** muestran «esperando aprobación» con un código de 6 cifras y sus carpetas se ponen en pausa (no se borra nada). En un dispositivo ya aprobado llega una notificación: comprueba que el código es el mismo y pulsa **Aprobar**. También puedes usar tu clave de recuperación.
+
+**Cuando todo esté comprobado:** *Cifrado completo* › **Borrar lo antiguo** quita del servidor las copias sin cifrar (archivos, versiones antiguas, archivos eliminados). No se borra nada mientras un solo archivo no tenga su copia cifrada.
+
+**Qué cambia:** la clasificación de fotos se hace en el teléfono antes de enviarlas (acepta el permiso «ubicación de las fotos»). La edición en el navegador y la app de iPhone no pueden abrir archivos cifrados (las carpetas compartidas siguen disponibles). Si te roban un dispositivo, quítalo en la Consola: ya no podrá comunicarse con el servidor. (La clave de cifrado en sí no cambia.)
 
 ## Cajas fuertes y cifrado del NAS
 

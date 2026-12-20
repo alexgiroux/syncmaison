@@ -376,9 +376,14 @@ def _dpapi(donnees: bytes, chiffrer: bool) -> bytes:
 # voit les vrais noms et les vraies empreintes ; le serveur ne voit que du chiffré.
 # --------------------------------------------------------------------------
 class ApiCoffre:
-    def __init__(self, api, cle: CleCoffre, tmp: Path):
-        self.api, self.cle, self.tmp = api, cle, tmp
+    def __init__(self, api, cle: CleCoffre, tmp: Path, serveur: str | None = None):
+        """serveur : vrai nom du dossier sur le serveur, si la synchro locale en utilise un autre
+        (chiffrement complet : « c:documents » ici, « documents » sur le serveur)."""
+        self.api, self.cle, self.tmp, self.serveur = api, cle, tmp, serveur
         tmp.mkdir(parents=True, exist_ok=True)
+
+    def _d(self, dossier: str) -> str:
+        return self.serveur or dossier
 
     def _clair(self, e: dict | None) -> dict | None:
         if e is None or not e.get("meta"):
@@ -392,7 +397,7 @@ class ApiCoffre:
 
     def changements(self, dossier: str, depuis: int) -> dict:
         import logging
-        r = self.api.changements(dossier, depuis)
+        r = self.api.changements(self._d(dossier), depuis)
         entrees = []
         for e in r["entrees"]:
             try:
@@ -405,7 +410,7 @@ class ApiCoffre:
         return {"seq": r["seq"], "entrees": entrees}
 
     def entree(self, dossier: str, chemin: str) -> dict | None:
-        return self._clair(self.api.entree(dossier, self.cle.ident(chemin)))
+        return self._clair(self.api.entree(self._d(dossier), self.cle.ident(chemin)))
 
     def _conflit(self, c):
         from .api import Conflit
@@ -428,7 +433,7 @@ class ApiCoffre:
             meta = self.cle.chiffrer_meta(ident, {"c": normaliser(chemin), "h": hash_, "m": mtime,
                                                   "t": fichier.stat().st_size})
             try:
-                rep = self.api.envoyer(dossier, ident, tmp, base, _hash(tmp), None, meta=meta, delta=False)
+                rep = self.api.envoyer(self._d(dossier), ident, tmp, base, _hash(tmp), None, meta=meta, delta=False)
             except Conflit as c:
                 self._conflit(c)
             return self._clair(rep)
@@ -439,7 +444,7 @@ class ApiCoffre:
         ident = self.cle.ident(chemin)
         tmp = self.tmp / ("recu-" + secrets.token_hex(6))
         try:
-            self.api.telecharger(dossier, ident, tmp)
+            self.api.telecharger(self._d(dossier), ident, tmp)
             self.cle.dechiffrer(tmp, destination, ident)
             return _hash(destination)
         finally:
@@ -448,7 +453,7 @@ class ApiCoffre:
     def supprimer(self, dossier: str, chemin: str, base: int) -> dict:
         from .api import Conflit
         try:
-            return self._clair(self.api.supprimer(dossier, self.cle.ident(chemin), base)) or {}
+            return self._clair(self.api.supprimer(self._d(dossier), self.cle.ident(chemin), base)) or {}
         except Conflit as c:
             self._conflit(c)
 
@@ -457,11 +462,11 @@ class ApiCoffre:
         ident = self.cle.ident(chemin)
         tmp = self.tmp / ("lien-" + secrets.token_hex(6))
         try:
-            self.api.telecharger(dossier, ident, tmp)
+            self.api.telecharger(self._d(dossier), ident, tmp)
             fk = self.cle.cle_fichier(tmp, ident)
         finally:
             tmp.unlink(missing_ok=True)
-        d = self.api.creer_lien(dossier, ident, **options)
+        d = self.api.creer_lien(self._d(dossier), ident, **options)
         nom = normaliser(chemin).rsplit("/", 1)[-1]
         d["url"] += "#k=" + b64(fk) + "&n=" + b64(nom.encode())
         return d

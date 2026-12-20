@@ -160,6 +160,7 @@ class Espaces {
 
     // -- construction des cartes -------------------------------------------------------
     void construire(LinearLayout p) {
+        construireChiffrement(p);
         construirePartages(p);
         construireCoffres(p);
         construireDemande(p);
@@ -184,6 +185,300 @@ class Espaces {
     }
 
     // -- coffres ----------------------------------------------------------------------
+    // -- chiffrement complet (1.21) ------------------------------------------------------
+    private void construireChiffrement(LinearLayout p) {
+        final LinearLayout c = a.carte(p, T.t("Chiffrement complet"));
+        c.addView(a.texte(T.t("Tes fichiers sont chiffrés sur tes appareils avant d'être envoyés. Le serveur et le disque de stockage ne voient que du charabia. Seuls tes appareils approuvés peuvent les lire."),
+                13, a.cDiscret, false));
+        final LinearLayout liste = new LinearLayout(a);
+        liste.setOrientation(LinearLayout.VERTICAL);
+        c.addView(liste);
+        majChiffrement(liste);
+    }
+
+    private void majChiffrement(final LinearLayout liste) {
+        liste.removeAllViews();
+        liste.addView(a.texte(T.t("Lecture…"), 13, a.cDiscret, false));
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Object[] res = new Object[3];
+                try {
+                    Api api = Moteur.api(a);
+                    Chiffrement.preparer(a, r, api);
+                    res[1] = Chiffrement.cle(a) != null ? Profil.demandes(api, r.appareil()) : null;
+                } catch (Exception e) {
+                    res[2] = e.getMessage();
+                }
+                a.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        @SuppressWarnings("unchecked")
+                        List<Profil.Demande> d = (List<Profil.Demande>) res[1];
+                        afficherChiffrement(liste, d, (String) res[2]);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void afficherChiffrement(final LinearLayout liste, List<Profil.Demande> demandes, String erreur) {
+        liste.removeAllViews();
+        android.content.SharedPreferences s = Chiffrement.etat(a);
+        if (erreur != null) liste.addView(a.texte(T.t("Pi injoignable : ") + erreur, 13, a.cDiscret, false));
+        if (s.getBoolean("ancien", false)) {
+            liste.addView(a.texte(T.t("Le serveur doit être mis à jour (version 1.19 ou plus)"), 14, a.cTexte, false));
+            return;
+        }
+        boolean actif = s.getBoolean("actif", false), aCle = Chiffrement.cle(a) != null;
+        if (!actif) {
+            Button b = a.bouton(T.t("Activer…"), true);
+            a.ligneBoutons(liste, "🔓 " + T.t("Désactivé"), T.t("Tes fichiers sont envoyés tels quels au serveur."), b);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    activerChiffrement(liste);
+                }
+            });
+        } else if (!aCle) {
+            Button b = a.bouton(T.t("Clé de secours…"), false);
+            boolean refuse = s.getBoolean("refuse", false);
+            a.ligneBoutons(liste, refuse ? "⛔ " + T.t("Accès refusé à ce téléphone") : "⏳ " + T.t("Ce téléphone attend d'être approuvé"),
+                    refuse ? T.t("Un de tes appareils a refusé. Utilise ta clé de secours si c'était bien toi.")
+                            : T.t("Sur un de tes appareils déjà approuvés, vérifie ce code : ") + s.getString("code", "…")
+                            + T.t(". Tes dossiers sont en pause d'ici là."), b);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    dialogueSecoursProfil(liste);
+                }
+            });
+        } else {
+            Button eff = a.bouton(T.t("Effacer l'ancien…"), false), des = a.bouton(T.t("Désactiver…"), false);
+            a.ligneBoutons(liste, "🔐 " + T.t("Activé"), T.t("Ce téléphone a la clé. Les photos sont triées ici avant l'envoi."), eff, des);
+            eff.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    effacerAncien(liste);
+                }
+            });
+            des.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    desactiverChiffrement(liste);
+                }
+            });
+        }
+        if (demandes != null) for (final Profil.Demande d : demandes) {
+            Button oui = a.bouton(T.t("Approuver"), true), non = a.bouton(T.t("Refuser"), false);
+            a.ligneBoutons(liste, "« " + d.appareil + T.t(" » demande l'accès"),
+                    T.t("Code : ") + d.code + T.t(". Approuve seulement si le même code est affiché sur cet appareil."), non, oui);
+            oui.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    new AlertDialog.Builder(a).setTitle(T.t("Approuver « ") + d.appareil + " » ?")
+                            .setMessage(T.t("Le code affiché sur cet appareil est-il bien ") + d.code + " ?")
+                            .setNegativeButton(T.t("Non"), null)
+                            .setPositiveButton(T.t("Oui, approuver"), new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface di, int i) {
+                                    repondre(d, true, liste);
+                                }
+                            }).show();
+                }
+            });
+            non.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    repondre(d, false, liste);
+                }
+            });
+        }
+    }
+
+    private void repondre(final Profil.Demande d, final boolean accepter, final LinearLayout liste) {
+        tache(null, new Travail() {
+            @Override
+            public Object faire() throws Exception {
+                Profil.repondre(Moteur.api(a), Chiffrement.cle(a), d, accepter);
+                return null;
+            }
+
+            @Override
+            public void fini(Object o) {
+                Toast.makeText(a, accepter ? T.t("Appareil approuvé") : T.t("Appareil refusé"), Toast.LENGTH_SHORT).show();
+                majChiffrement(liste);
+            }
+        });
+    }
+
+    private static String rapport(Map<String, int[]> r) {
+        StringBuilder s = new StringBuilder();
+        for (Map.Entry<String, int[]> e : r.entrySet()) {
+            s.append(e.getKey()).append(" : ").append(e.getValue()[0]).append(' ').append(T.t("copié(s)"));
+            if (e.getValue()[1] > 0) s.append(", ").append(e.getValue()[1]).append(' ').append(T.t("à reprendre"));
+            s.append('\n');
+        }
+        return s.toString();
+    }
+
+    /** Dossiers du serveur synchronisés par ce téléphone (pour la recopie). */
+    private List<String> dossiersReguliers() {
+        List<String> l = new ArrayList<>();
+        for (Correspondance c : r.correspondances())
+            if (Chiffrement.regulier(c) && !l.contains(c.dossier)) l.add(c.dossier);
+        return l;
+    }
+
+    private Map<String, int[]> migrerTout(Api api, byte[] k, boolean versChiffre) throws Exception {
+        Map<String, int[]> r2 = new java.util.LinkedHashMap<>();
+        for (String d : dossiersReguliers())
+            r2.put(d, Profil.migrer(api, k, d, versChiffre, new File(a.getCacheDir(), "coffres")));
+        return r2;
+    }
+
+    private void activerChiffrement(final LinearLayout liste) {
+        new AlertDialog.Builder(a).setTitle(T.t("Chiffrer tous tes fichiers ?"))
+                .setMessage(T.t("Tes fichiers sur le serveur sont recopiés chiffrés (ça peut être long, reste sur le Wi-Fi). Les copies non chiffrées restent jusqu'à ce que tu choisisses « Effacer l'ancien ». Tu recevras une clé de secours de 64 lettres et chiffres à noter sur papier.\n\nÀ savoir : l'édition dans le navigateur et l'app iPhone ne pourront plus ouvrir ces fichiers. Le tri des photos se fera sur le téléphone."))
+                .setNegativeButton(T.t("Annuler"), null)
+                .setPositiveButton(T.t("Activer"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface di, int i) {
+                        tache(T.t("Chiffrement en cours… garde l'app ouverte"), new Travail() {
+                            @Override
+                            public Object faire() throws Exception {
+                                Api api = Moteur.api(a);
+                                Profil.Trousseau t = Chiffrement.trousseau(a);
+                                String secours = Profil.activer(api, t, api.moi(15000).optString("utilisateur"));
+                                Chiffrement.etat(a).edit().putBoolean("actif", true).apply();
+                                return new Object[]{secours, migrerTout(api, t.lire(Profil.NOM_CLE), true)};
+                            }
+
+                            @Override
+                            @SuppressWarnings("unchecked")
+                            public void fini(Object o) {
+                                Object[] r2 = (Object[]) o;
+                                String rap = rapport((Map<String, int[]>) r2[1]);
+                                if (r2[0] != null) montrerCleProfil(Profil.afficherSecours((String) r2[0]), rap);
+                                else message(T.t("Chiffrement activé"), rap);
+                                majChiffrement(liste);
+                            }
+                        });
+                    }
+                }).show();
+    }
+
+    private void montrerCleProfil(final String cle, String rap) {
+        LinearLayout l = boite();
+        l.addView(a.texte(T.t("Si tous tes appareils sont perdus, c'est le SEUL moyen de relire tes fichiers. Écris-la sur papier et range-la en lieu sûr. Elle ne sera plus jamais affichée."),
+                14, a.cTexte, false));
+        TextView code = a.texte(cle, 17, a.cAccent, true);
+        code.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+        code.setTextIsSelectable(true);
+        code.setPadding(0, a.dp(12), 0, a.dp(4));
+        l.addView(code);
+        l.addView(a.texte(rap, 12, a.cDiscret, false));
+        new AlertDialog.Builder(a).setTitle(T.t("Note ta clé de secours")).setView(l).setCancelable(false)
+                .setNeutralButton(T.t("Copier"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface di, int i) {
+                        copier(cle, true);
+                        Toast.makeText(a, T.t("Copié"), Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setPositiveButton(T.t("Je l'ai noté"), null).show();
+    }
+
+    private void desactiverChiffrement(final LinearLayout liste) {
+        new AlertDialog.Builder(a).setTitle(T.t("Désactiver le chiffrement ?"))
+                .setMessage(T.t("Tes fichiers sont recopiés non chiffrés sur le serveur. Ta clé reste sur tes appareils (pour réactiver plus tard)."))
+                .setNegativeButton(T.t("Annuler"), null)
+                .setPositiveButton(T.t("Désactiver"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface di, int i) {
+                        tache(T.t("Recopie en cours… garde l'app ouverte"), new Travail() {
+                            @Override
+                            public Object faire() throws Exception {
+                                Api api = Moteur.api(a);
+                                api.reglerChiffrement(false);
+                                Chiffrement.etat(a).edit().putBoolean("actif", false).apply();
+                                return migrerTout(api, Chiffrement.cle(a), false);
+                            }
+
+                            @Override
+                            @SuppressWarnings("unchecked")
+                            public void fini(Object o) {
+                                message(T.t("Chiffrement désactivé"), rapport((Map<String, int[]>) o));
+                                majChiffrement(liste);
+                            }
+                        });
+                    }
+                }).show();
+    }
+
+    private void effacerAncien(final LinearLayout liste) {
+        new AlertDialog.Builder(a).setTitle(T.t("Effacer les copies de l'ancien mode ?"))
+                .setMessage(T.t("Vérifie d'abord que tes fichiers s'ouvrent bien sur tes appareils. Les copies non chiffrées (fichiers, anciennes versions, fichiers supprimés) seront effacées du serveur pour de bon. Rien n'est effacé si un seul fichier n'a pas encore sa copie chiffrée."))
+                .setNegativeButton(T.t("Annuler"), null)
+                .setPositiveButton(T.t("Effacer"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface di, int i) {
+                        tache(T.t("Vérification puis effacement…"), new Travail() {
+                            @Override
+                            public Object faire() throws Exception {
+                                Api api = Moteur.api(a);
+                                boolean actif = api.chiffrement().optBoolean("actif");
+                                Map<String, int[]> m = migrerTout(api, Chiffrement.cle(a), actif);
+                                for (Map.Entry<String, int[]> e : m.entrySet())
+                                    if (e.getValue()[1] > 0)
+                                        throw new Exception(e.getKey() + " : " + e.getValue()[1]
+                                                + T.t(" fichier(s) pas encore recopiés. Rien n'a été effacé."));
+                                StringBuilder sb = new StringBuilder();
+                                for (String d : m.keySet())
+                                    sb.append(d).append(" : ").append(api.purger(d)).append(' ').append(T.t("fichier(s) effacés")).append('\n');
+                                return sb.toString();
+                            }
+
+                            @Override
+                            public void fini(Object o) {
+                                message(T.t("Effacement"), (String) o);
+                            }
+                        });
+                    }
+                }).show();
+    }
+
+    private void dialogueSecoursProfil(final LinearLayout liste) {
+        LinearLayout l = boite();
+        l.addView(a.texte(T.t("Entre ta clé de secours (les tirets et espaces ne comptent pas)."), 13, a.cDiscret, false));
+        final EditText champ = saisie(l, T.t("Clé de secours"), true);
+        new AlertDialog.Builder(a).setTitle(T.t("Clé de secours")).setView(l)
+                .setNegativeButton(T.t("Annuler"), null)
+                .setPositiveButton(T.t("Valider"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface di, int i) {
+                        final String texte = champ.getText().toString();
+                        tache(T.t("Vérification…"), new Travail() {
+                            @Override
+                            public Object faire() throws Exception {
+                                Api api = Moteur.api(a);
+                                Profil.ouvrirAvecSecours(api, Chiffrement.trousseau(a), texte,
+                                        api.moi(15000).optString("utilisateur"));
+                                Chiffrement.etat(a).edit().remove("refuse").remove("code").apply();
+                                return null;
+                            }
+
+                            @Override
+                            public void fini(Object o) {
+                                Toast.makeText(a, T.t("Clé retrouvée : ce téléphone peut lire tes fichiers"), Toast.LENGTH_LONG).show();
+                                majChiffrement(liste);
+                                a.lancerSynchro();
+                            }
+                        });
+                    }
+                }).show();
+    }
+
     private void construireCoffres(LinearLayout p) {
         final LinearLayout c = a.carte(p, T.t("Coffres chiffrés"));
         c.addView(a.texte(T.t("Chiffrés sur tes appareils avant l'envoi : ni le serveur ni le NAS ne peuvent lire les noms ou le contenu. Sans la phrase NI le code de secours, personne ne peut les ouvrir."),

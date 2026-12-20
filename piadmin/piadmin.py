@@ -47,7 +47,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "1.12.0"
+VERSION = "1.12.1"
 CONFIG_DEFAUT = "/etc/piadmin/config.toml"
 ICI = Path(__file__).resolve().parent
 
@@ -964,8 +964,12 @@ def contacts_syncmaison(config: Config) -> dict:
             dossiers = []
         for d in dossiers:
             try:
-                infos = json.loads((d / ".collection.json").read_text())
-            except (OSError, ValueError):
+                brut = (d / ".collection.json").read_bytes()
+                if brut.startswith(b"SMR1") and hasattr(sm, "cle_repos"):  # chiffré au repos (serveur 1.19)
+                    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+                    brut = AESGCM(sm.cle_repos(cu, u)).decrypt(brut[4:16], brut[16:], b"SMR1")
+                infos = json.loads(brut)
+            except Exception:
                 continue
             agenda = infos.get("type") == "agenda"
             try:

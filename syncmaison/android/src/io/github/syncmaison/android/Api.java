@@ -146,6 +146,7 @@ public class Api implements Distant {
         c.setReadTimeout(delai);
         c.setUseCaches(false);
         if (authentifier) c.setRequestProperty("Authorization", "Bearer " + jeton);
+        c.setRequestProperty("X-Chiffrement", "1");  // cette app sait chiffrer (chiffrement complet)
         return c;
     }
 
@@ -219,6 +220,37 @@ public class Api implements Distant {
         out.write(corps);
         out.close();
         return sansConflit(c);
+    }
+
+    // -- chiffrement complet (serveur 1.19) -------------------------------------
+    /** {"actif", "cle"} ; un serveur plus ancien répond {"actif": false, "ancien": true}. */
+    public JSONObject chiffrement() throws IOException {
+        try {
+            return sansConflit(ouvrir("GET", "chiffrement", null, 15000));
+        } catch (ErreurServeur e) {
+            if (e.code != 404) throw e;
+            try {
+                return new JSONObject().put("actif", false).put("cle", false).put("ancien", true);
+            } catch (org.json.JSONException x) {
+                throw new IOException(x);
+            }
+        }
+    }
+
+    public JSONObject reglerChiffrement(boolean actif) throws IOException {
+        try {
+            return envoyerJson("PUT", "chiffrement", new JSONObject().put("actif", actif));
+        } catch (org.json.JSONException x) {
+            throw new IOException(x);
+        }
+    }
+
+    public long purger(String dossier) throws IOException {
+        try {
+            return envoyerJson("POST", "chiffrement/purger", new JSONObject().put("dossier", dossier), 600000).optLong("effaces");
+        } catch (org.json.JSONException x) {
+            throw new IOException(x);
+        }
     }
 
     public JSONObject moi(int delai) throws IOException {
@@ -490,7 +522,11 @@ public class Api implements Distant {
     }
 
     private JSONObject envoyerJson(String methode, String chemin, JSONObject corps) throws IOException {
-        HttpURLConnection c = ouvrir(methode, chemin, null, 30000);
+        return envoyerJson(methode, chemin, corps, 30000);
+    }
+
+    private JSONObject envoyerJson(String methode, String chemin, JSONObject corps, int delai) throws IOException {
+        HttpURLConnection c = ouvrir(methode, chemin, null, delai);
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "application/json");
         byte[] b = (corps == null ? "{}" : corps.toString()).getBytes(StandardCharsets.UTF_8);
@@ -545,10 +581,16 @@ public class Api implements Distant {
     public static final class Objet {
         public final long version;
         public final byte[] contenu;
+        public final String appareil;  // appareil qui l'a écrit (dit par le serveur)
 
         Objet(long version, byte[] contenu) {
+            this(version, contenu, "");
+        }
+
+        Objet(long version, byte[] contenu, String appareil) {
             this.version = version;
             this.contenu = contenu;
+            this.appareil = appareil;
         }
     }
 
@@ -559,7 +601,7 @@ public class Api implements Distant {
         for (int i = 0; l != null && i < l.length(); i++) {
             JSONObject o = l.optJSONObject(i);
             m.put(o.optString("cle"), new Objet(o.optLong("version"),
-                    java.util.Base64.getDecoder().decode(o.optString("contenu"))));
+                    java.util.Base64.getDecoder().decode(o.optString("contenu")), o.optString("appareil")));
         }
         return m;
     }

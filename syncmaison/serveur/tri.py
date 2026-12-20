@@ -139,6 +139,8 @@ class Trieur:
 
     def mode(self) -> str:
         lire = getattr(self.depot, "reglage", None)
+        if lire and lire("chiffrement", "non") == "oui":
+            return "non"  # chiffrement complet : le serveur ne voit ni les photos ni leurs noms
         m = lire("tri", "pays") if lire else "pays"
         return m if m in ("pays", "region", "non") else "pays"
 

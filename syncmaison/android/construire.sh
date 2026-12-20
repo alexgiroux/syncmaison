@@ -12,8 +12,11 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 SHIZUKU="${SHIZUKU:-$ICI/libs/shizuku-13.1.5.jar}"
 
 aapt2 compile --dir "$ICI/res" -o "$T/res.zip"
+# Données du tri des photos (GeoNames, CC BY 4.0), les mêmes que sur le serveur.
+mkdir -p "$T/assets"
+cp "$ICI/../serveur/donnees/lieux.csv.gz" "$ICI/../serveur/donnees/pays_fr.json" "$ICI/../serveur/donnees/regions_fr.json" "$T/assets/"
 aapt2 link -I "$ANDROID_JAR" --manifest "$ICI/AndroidManifest.xml" -o "$T/base.apk" --java "$T/gen" \
-  --min-sdk-version 26 --target-sdk-version 34 "$T/res.zip"
+  --min-sdk-version 26 --target-sdk-version 34 -A "$T/assets" "$T/res.zip"
 # Traductions : android/langues/*.json -> Langues.java
 python3 "$ICI/langues/vers_java.py" "$T/gen"
 mkdir -p "$T/classes"

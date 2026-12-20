@@ -29,6 +29,7 @@ SyncMaison est conçu pour qu'**aucune autre personne** que toi ne puisse voir t
 | 🕵️ **Chiffrement de bout en bout** | Le presse-papier, les mots de passe Wi-Fi et le Bluetooth sont chiffrés **sur tes appareils** avec ta phrase secrète (AES-128 + HMAC-SHA256). Le serveur ne la connaît jamais. |
 | 🗄️ **Coffres chiffrés de bout en bout** | Pour tes papiers les plus sensibles : tout est chiffré **sur tes appareils** avant l'envoi (AES-256-GCM, clé tirée de ta phrase par scrypt). Le serveur et le NAS ne voient ni les noms, ni le contenu, ni la taille exacte des fichiers. Un **code de secours** permet de rouvrir le coffre si tu oublies la phrase. |
 | 💽 **NAS chiffré** | En un clic dans la Console Pi, tout le dossier de SyncMaison sur le NAS est chiffré (gocryptfs, AES-256, noms compris). Si quelqu'un vole le NAS ou ses disques, il ne peut rien lire. |
+| 🔐 **Chiffrement complet (au choix, par utilisateur)** | Un bouton chiffre **tous** tes fichiers sur tes appareils avant l'envoi, quel que soit le serveur (Pi, PC Linux, Windows, Mac) et l'emplacement de stockage. Seuls les appareils que tu approuves peuvent les lire : un nouvel appareil affiche un code à 6 chiffres, et tu le confirmes sur un appareil déjà approuvé (tu reçois une notification). Une **clé de secours de 64 lettres et chiffres** te permet de tout relire si tu perds tous tes appareils. Tes contacts et calendriers continuent de marcher partout : ils sont chiffrés sur le disque, mais le serveur peut les lire (sinon GNOME, l'iPhone et le Mac ne pourraient plus les afficher). |
 | 🛡️ **Administration protégée** | La page « Serveur » ne s'ouvre que sur l'ordinateur du serveur lui-même. La Console Pi demande un mot de passe et un code à deux facteurs. |
 | 🍪 **Aucun témoin, aucun traceur** | Les pages n'utilisent ni cookies publicitaires ni scripts externes, et envoient des en-têtes de sécurité stricts. |
 
@@ -189,6 +190,16 @@ L'icône **SyncMaison** apparaît sur l'écran d'accueil. Tes contacts et calend
 - **Avec une adresse Internet (Raspberry Pi)** : crée une adresse gratuite sur [duckdns.org](https://www.duckdns.org), lance `sudo ./activer-https.sh` dans `syncmaison/serveur` pour obtenir un certificat Let's Encrypt, et **seulement ensuite** redirige le port TCP **8770** de ton routeur vers le serveur.
 
 ⚠️ N'ouvre jamais le port 8770 tant que le HTTPS n'est pas actif.
+
+## Chiffrement complet de tes fichiers
+
+**Activer :** dans l'app (Linux, Windows, Mac ou Android) › *Chiffrement complet* › **Activer**. Tes fichiers du serveur sont recopiés chiffrés, puis l'app affiche ta **clé de secours** (64 lettres et chiffres) : écris-la sur papier. Chaque utilisateur choisit pour lui-même.
+
+**Tes autres appareils :** ils affichent « en attente d'approbation » avec un code à 6 chiffres, et leurs dossiers se mettent en pause (rien n'est supprimé). Sur un appareil déjà approuvé, une notification arrive : vérifie que le code est le même, puis **Approuver**. Tu peux aussi utiliser ta clé de secours.
+
+**Quand tout est vérifié :** *Chiffrement complet* › **Effacer l'ancien** retire du serveur les copies non chiffrées (fichiers, anciennes versions, fichiers supprimés). Rien n'est effacé tant qu'un seul fichier n'a pas sa copie chiffrée.
+
+**Ce qui change :** le tri des photos se fait sur le téléphone avant l'envoi (il faut accepter la permission « position des photos »). L'édition dans le navigateur et l'app iPhone ne peuvent pas ouvrir les fichiers chiffrés (les dossiers partagés restent disponibles). Si un appareil est volé, retire-le dans la Console : il ne peut plus du tout parler au serveur. (La clé de chiffrement, elle, ne change pas.)
 
 ## Coffres et chiffrement du NAS
 

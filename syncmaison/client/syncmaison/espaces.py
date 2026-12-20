@@ -49,6 +49,7 @@ def dossiers_complets(config: Config, api, rafraichir=True) -> tuple[dict[str, P
     if config.sync_partages:
         for p in partages(api, rafraichir):
             dossiers[p["id"]] = config.dossier_partages / nom_sur(p["nom"])
+    chiffrement_complet(config, api, dossiers, apis, rafraichir)
     for ident, chemin in config.coffres.items():
         k = coffre.lire_cle(ident)
         if k is None:
@@ -66,6 +67,93 @@ def dossiers_complets(config: Config, api, rafraichir=True) -> tuple[dict[str, P
             if etat.curseur(ident) == 0 and not etat.fichiers(ident):
                 dossiers[ident].mkdir(parents=True, exist_ok=True)
     return dossiers, apis
+
+
+FICHIER_CHIFFREMENT = DOSSIER_DONNEES / "chiffrement.json"
+
+
+def etat_chiffrement(api, rafraichir=True) -> dict:
+    """{"actif": bool, ...} du serveur, gardé pour les moments où il ne répond pas."""
+    if rafraichir:
+        try:
+            e = api.chiffrement()
+            FICHIER_CHIFFREMENT.parent.mkdir(parents=True, exist_ok=True)
+            ancien = json.loads(FICHIER_CHIFFREMENT.read_text()) if FICHIER_CHIFFREMENT.exists() else {}
+            FICHIER_CHIFFREMENT.write_text(json.dumps({**ancien, "actif": e["actif"], "cle": e.get("cle", False)}))
+            return {**ancien, **e}
+        except Exception as e:
+            log.debug("État du chiffrement : %s", e)
+    try:
+        return json.loads(FICHIER_CHIFFREMENT.read_text())
+    except (OSError, ValueError):
+        return {"actif": False}
+
+
+def _noter_chiffrement(**valeurs):
+    e = json.loads(FICHIER_CHIFFREMENT.read_text()) if FICHIER_CHIFFREMENT.exists() else {}
+    e.update(valeurs)
+    FICHIER_CHIFFREMENT.parent.mkdir(parents=True, exist_ok=True)
+    FICHIER_CHIFFREMENT.write_text(json.dumps(e))
+
+
+def chiffrement_complet(config: Config, api, dossiers: dict, apis: dict, rafraichir=True):
+    """Chiffrement complet : les dossiers de l'utilisateur passent par une Api qui chiffre (« c:<dossier> »).
+    Sans la clé (appareil pas encore approuvé), ils sont mis en pause : rien n'est envoyé ni supprimé."""
+    from . import coffre, fichiers, profil
+    from .plateforme import notifier
+    e = etat_chiffrement(api, rafraichir)
+    actif = bool(e.get("actif"))
+    k = profil.cle_locale() if actif else None
+    if actif and k is None and rafraichir:
+        try:
+            k = profil.recuperer_acces(api, config.nom_appareil)
+            if k is None:
+                code = profil.demander_acces(api, config.nom_appareil)
+                if e.get("code") != code:
+                    _noter_chiffrement(code=code)
+                    notifier(T("SyncMaison : approbation nécessaire"),
+                             T("Confirme ce PC sur un de tes appareils déjà approuvés. Code : ") + code)
+        except Exception as err:
+            log.warning("Chiffrement : %s", err)
+    if actif and k is not None and rafraichir:
+        try:  # un nouvel appareil demande l'accès : notification (une fois par demande)
+            vues = set(e.get("notifies", []))
+            for dm in profil.demandes(api, config.nom_appareil):
+                if dm["cle"] + dm["code"] in vues:
+                    continue
+                notifier(T("SyncMaison : nouvel appareil"),
+                         T(f"« {dm['appareil']} » demande l'accès à tes fichiers (code {dm['code']}). "
+                           "Ouvre SyncMaison › Chiffrement pour approuver ou refuser."))
+                vues.add(dm["cle"] + dm["code"])
+                _noter_chiffrement(notifies=sorted(vues)[-50:])
+        except Exception as err:
+            log.debug("Demandes d'accès : %s", err)
+    modes = e.get("modes", {})
+    change = False
+    etat = None
+    for d in [d for d in list(dossiers) if d in fichiers_reguliers(config)]:
+        if actif and k is None:
+            log.info("Chiffrement complet : %s en pause (cet appareil attend son approbation).", d)
+            del dossiers[d]
+            continue
+        mode = "c" if actif else "p"
+        cle_etat = ("c:" + d) if actif else d
+        if modes.get(d, "p") != mode:  # on vient de changer de mode : repartir à neuf, par empreintes
+            etat = etat or fichiers.Etat(config.donnees / "fichiers.db")
+            etat.reinitialiser(cle_etat)
+            modes[d] = mode
+            change = True
+        if actif:
+            chemin = dossiers.pop(d)
+            dossiers[cle_etat] = chemin
+            apis[cle_etat] = coffre.ApiCoffre(api, coffre.CleCoffre(profil.cle_dossier(k, d)),
+                                              DOSSIER_DONNEES / "coffres-tmp", serveur=d)
+    if change:
+        _noter_chiffrement(modes=modes)
+
+
+def fichiers_reguliers(config: Config) -> set:
+    return set(config.dossiers)
 
 
 def trouver(config: Config, api, chemin: Path):
@@ -240,3 +328,78 @@ def associer_en_ligne(commande: list[str]):
         f.write_text("#!/bin/sh\n# Créé par SyncMaison\nIFS='\n'\nfor f in $NAUTILUS_SCRIPT_SELECTED_FILE_PATHS; do\n"
                      f"  {' '.join(commande)} {action} --notifier \"$f\"\ndone\n")
         f.chmod(0o755)
+
+
+# --------------------------------------------------------------------------
+# Chiffrement complet (activer, désactiver, approuver un appareil, effacer l'ancien mode)
+# --------------------------------------------------------------------------
+def _utilisateur(api) -> str:
+    return api.moi().get("utilisateur") or ""
+
+
+def resume_chiffrement(config: Config, api) -> dict:
+    """Pour les fenêtres : {actif, cle_serveur, a_cle, code (si cet appareil attend), demandes}."""
+    from . import profil
+    api.choisir()
+    e = api.chiffrement()
+    a_cle = profil.cle_locale() is not None
+    r = {"actif": e["actif"], "cle_serveur": e.get("cle", False), "ancien": e.get("ancien", False),
+         "a_cle": a_cle, "code": None, "demandes": [], "refuse": False}
+    if e["actif"] and not a_cle:
+        try:
+            if profil.recuperer_acces(api, config.nom_appareil) is not None:
+                r["a_cle"] = True
+            else:
+                r["code"] = profil.demander_acces(api, config.nom_appareil)
+        except profil.ProfilErreur:
+            r["refuse"] = True
+    if r["a_cle"]:
+        r["demandes"] = profil.demandes(api, config.nom_appareil)
+    return r
+
+
+def repondre_demande(config: Config, api, demande: dict, accepter: bool):
+    from . import profil
+    k = profil.cle_locale()
+    if k is None:
+        raise SystemExit(T("Cet appareil n'a pas la clé : il ne peut pas en approuver d'autres."))
+    profil.repondre(api, k, demande, accepter)
+
+
+def secours_chiffrement(api, texte: str):
+    from . import profil
+    profil.ouvrir_avec_secours(api, texte, _utilisateur(api))
+
+
+def activer_chiffrement(config: Config, api) -> tuple[str | None, dict]:
+    """Rend (clé de secours à noter — None si elle existait déjà —, {dossier: recopie})."""
+    from . import profil
+    secours = profil.activer(api, _utilisateur(api))
+    k = profil.cle_locale()
+    rapport = {d: profil.migrer(api, k, d, True, DOSSIER_DONNEES / "coffres-tmp") for d in config.dossiers}
+    return secours, rapport
+
+
+def desactiver_chiffrement(config: Config, api) -> dict:
+    from . import profil
+    k = profil.cle_locale()
+    if k is None:
+        raise SystemExit(T("Cet appareil n'a pas la clé : approuve-le d'abord (ou utilise la clé de secours)."))
+    api.regler_chiffrement(False)
+    return {d: profil.migrer(api, k, d, False, DOSSIER_DONNEES / "coffres-tmp") for d in config.dossiers}
+
+
+def effacer_ancien_mode(config: Config, api) -> dict:
+    """Après vérification : efface du serveur les copies de l'ancien mode (en clair après l'activation)."""
+    from . import profil
+    actif = api.chiffrement()["actif"]
+    k = profil.cle_locale()
+    if k is None:
+        raise SystemExit(T("Cet appareil n'a pas la clé : approuve-le d'abord (ou utilise la clé de secours)."))
+    sortie = {}
+    for d in config.dossiers:
+        r = profil.migrer(api, k, d, actif, DOSSIER_DONNEES / "coffres-tmp")  # rattrape ce qui manque
+        if r["restants"]:
+            raise SystemExit(T(f"{d} : {r['restants']} fichier(s) pas encore recopiés. Rien n'a été effacé."))
+        sortie[d] = api.purger(d)
+    return sortie

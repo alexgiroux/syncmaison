@@ -39,7 +39,7 @@ import java.util.Locale;
 
 /** Écran unique de l'application : jumelage, puis état et réglages. */
 public class Principale extends Activity {
-    static final String VERSION = "1.20.0";
+    static final String VERSION = "1.21.0";
     static final int CODE = 28;
     static final String ACTION_MAJ = "io.github.syncmaison.android.MAJ";
 
@@ -262,6 +262,14 @@ public class Principale extends Activity {
         if (reglages.relie()) {
             Moteur.planifier(this);
             if (Moteur.accesFichiers(this)) maintenant();
+            // 1.21 : position des photos (sinon Android l'efface des copies : tri et sauvegarde incomplets)
+            // et notifications (nouvel appareil à approuver). Demandé une seule fois.
+            if (Build.VERSION.SDK_INT >= 29 && Moteur.accesFichiers(this) && !reglages.p.getBoolean("permissions_121", false)) {
+                reglages.p.edit().putBoolean("permissions_121", true).apply();
+                requestPermissions(Build.VERSION.SDK_INT >= 33
+                        ? new String[]{"android.permission.ACCESS_MEDIA_LOCATION", "android.permission.POST_NOTIFICATIONS"}
+                        : new String[]{"android.permission.ACCESS_MEDIA_LOCATION"}, 8);
+            }
             verifierMaj(false);
             // L'écoute du presse-papier doit démarrer pendant que l'app est à l'écran (règle d'Android 13+).
             ServicePressePapier.demarrerSiVoulu(this, true);

@@ -88,6 +88,13 @@ class Etat:
         self.db.execute("DELETE FROM fichiers WHERE dossier=? AND chemin=?", (dossier, chemin))
         self.db.commit()
 
+    def reinitialiser(self, dossier):
+        """Oublie tout d'un dossier (changement de mode de chiffrement) : la prochaine synchro
+        compare les fichiers par leur empreinte, sans rien supprimer."""
+        self.db.execute("DELETE FROM fichiers WHERE dossier=?", (dossier,))
+        self.db.execute("DELETE FROM curseurs WHERE dossier=?", (dossier,))
+        self.db.commit()
+
     def curseur(self, dossier) -> int:
         r = self.db.execute("SELECT seq FROM curseurs WHERE dossier=?", (dossier,)).fetchone()
         return r[0] if r else 0
@@ -397,6 +404,6 @@ def synchroniser_tous(api: Api, etat: Etat, dossiers: dict[str, Path], appareil:
     for ident, racine in dossiers.items():
         try:
             SyncDossier((apis or {}).get(ident, api), etat, ident, racine, appareil, dossiers,
-                        ident in (a_la_demande or set())).synchroniser()
+                        ident.removeprefix("c:") in (a_la_demande or set())).synchroniser()
         except Exception as e:  # un dossier en erreur ne bloque pas les autres
             log.error("Erreur sur %s : %s", ident, e)
