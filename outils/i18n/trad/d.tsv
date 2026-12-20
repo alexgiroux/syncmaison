@@ -1,0 +1,182 @@
+660	Server {} · storage: {} · address: {}	Servidor {} · almacenamiento: {} · dirección: {}
+661	Linked devices (access keys)	Dispositivos vinculados (claves de acceso)
+662	Link a new device	Vincular un dispositivo nuevo
+663		
+664	Android phone or tablet	Teléfono o tableta Android
+665	Create	Crear
+666	Server settings	Ajustes del servidor
+667	Automatic sorting	Clasificación automática
+668	For everyone. Each person chooses in the phone app: by country, by country and region, or nothing	Para todos. Cada persona elige en la app del teléfono: por país, por país y región, o nada
+669	Keep old versions	Guardar versiones anteriores
+670	The “backup”: number of days before an old version is deleted	La «copia de seguridad»: número de días antes de borrar una versión antigua
+671	Saving restarts the SyncMaison server (a few seconds).	Guardar reinicia el servidor SyncMaison (unos segundos).
+672	On the NAS	En el NAS
+673	Folder	Carpeta
+674	Files	Archivos
+675	New key for {}	Clave nueva para {}
+676	{} is ready	{} está listo
+677	On the PC, install SyncMaison: in the folder	En el PC, instala SyncMaison: en la carpeta
+678	, run	, ejecuta
+679	Use the same passphrase as on this person's other devices (each user has their own).	Usa la misma frase secreta que en los otros dispositivos de esta persona (cada usuario tiene la suya).
+680	{}Copy this information now:	{}Copia esta información ahora:
+681	the key will never be shown again	la clave no se volverá a mostrar
+682	Key (token) of this PC	Clave (token) de este PC
+683	Open the app	Abre la app
+684	› “Connection” section.	› sección «Conexión».
+685	Paste the public address, the Pi address and the key, then click ✓.	Pega la dirección pública, la dirección de la Pi y la clave, y haz clic en ✓.
+686	Link {}	Vincular {}
+687	SyncMaison app › Connection › “New key”	app SyncMaison › Conexión › «Clave nueva»
+688	open the SyncMaison app	abre la app SyncMaison
+689	The old key stops working as soon as the code is used.	La clave anterior deja de funcionar en cuanto se usa el código.
+690	Valid for {} minutes, one time only. The key goes straight into the app: nobody has to see or copy it.	Válido {} minutos, un solo uso. La clave va directamente a la app: nadie tiene que verla ni copiarla.
+691	Phone or tablet	Teléfono o tableta
+692	: scan the QR code with the camera, tap “Open in the SyncMaison app”, then “{}”.	: escanea el código QR con la cámara, toca «Abrir en la app SyncMaison» y luego «{}».
+693	: {}, enter the code above (or paste this link):	: {}, introduce el código de arriba (o pega este enlace):
+694	Code for {}	Código para {}
+695	In the SyncMaison app on the phone or tablet, enter this code then tap “Link”.	En la app SyncMaison del teléfono o la tableta, introduce este código y toca «Vincular».
+696	Valid for {} minutes, one time only. If you don't have the app yet: install	Válido {} minutos, un solo uso. Si aún no tienes la app: instala
+697	(it's in your synced Downloads).	(está en tus Descargas sincronizadas).
+698	Confirm	Confirmar
+699	Copied	Copiado
+700	Stop {}?	¿Detener {}?
+701	Starting	Arranque
+702	Stopping	Parada
+703	Restarting	Reinicio
+704	Done	Hecho
+705	Log of {}	Registro de {}
+706	(empty)	(vacío)
+707	Plex is looking for new content	Plex busca novedades
+708	Password for {}	Contraseña de {}
+709	New password (8 characters min.)	Contraseña nueva (8 caracteres mín.)
+710	Change	Cambiar
+711	Remember to change it in DAVx⁵ and on your other devices too.	Recuerda cambiarla también en DAVx⁵ y en tus otros dispositivos.
+712	Delete the account “{}”? Its contacts and calendars stay on the disk, but nobody will be able to connect to it.	¿Eliminar la cuenta «{}»? Sus contactos y calendarios se quedan en el disco, pero nadie podrá conectarse.
+713	Account deleted	Cuenta eliminada
+714	Compacting started	Compactación iniciada
+715	Remove “{}”? Its key will stop working and it will stop syncing. Its files stay on the device and on the NAS.	¿Quitar «{}»? Su clave dejará de funcionar y dejará de sincronizarse. Sus archivos se quedan en el dispositivo y en el NAS.
+716	{} removed	{} quitado
+717	Rename {}	Renombrar {}
+718	The key doesn't change: the device keeps syncing without doing anything. The app keeps its own name (so nothing moves, like the “Appareil photo” folder).	La clave no cambia: el dispositivo sigue sincronizándose sin hacer nada. La app mantiene su propio nombre (para no mover nada, como la carpeta «Appareil photo»).
+719	Move your SyncMaison folder into the users folder?\n\nIt's a simple rename on the NAS: nothing is copied or deleted. Sync stops for a few seconds, and the console will then look for updates in the new folder.	¿Mover tu carpeta SyncMaison a la carpeta de usuarios?\n\nEs un simple cambio de nombre en el NAS: no se copia ni se borra nada. La sincronización se detiene unos segundos y luego la consola buscará las actualizaciones en la carpeta nueva.
+720	Moving…	Moviendo…
+721	Folder moved: {}	Carpeta movida: {}
+722	Give a new key to “{}”? A code will appear: enter it (or scan it) on that device.	¿Dar una clave nueva a «{}»? Aparecerá un código: introdúcelo (o escanéalo) en ese dispositivo.
+723	Calculating…	Calculando…
+724	Too long: some sizes are missing	Demasiado largo: faltan algunos tamaños
+725	Permanently delete {} item(s)?\n\n{}{}\n\nThere is no trash on the Pi.	¿Borrar definitivamente {} elemento(s)?\n\n{}{}\n\nNo hay papelera en la Pi.
+726	{} deleted, {} freed	{} borrado(s), {} liberados
+727	· {} error(s)	· {} error(es)
+728	Checking (up to 1 min)…	Comprobando (hasta 1 min)…
+729	Install {} update(s) on the Pi?\n\nThis can take several minutes. Your services keep running meanwhile (some restart by themselves).	¿Instalar {} actualización(es) en la Pi?\n\nPuede tardar varios minutos. Tus servicios siguen funcionando mientras tanto (algunos se reinician solos).
+730	Update started, you can follow the log here	Actualización iniciada, puedes seguir el registro aquí
+731	Restart the Raspberry Pi now?\n\nPlex, sync, your contacts and this page will be down for about 1 minute.	¿Reiniciar la Raspberry Pi ahora?\n\nPlex, la sincronización, tus contactos y esta página estarán cortados durante 1 minuto aprox.
+732	The Pi is restarting. The page will reload in 90 seconds.	La Pi se está reiniciando. La página se recargará en 90 segundos.
+733	Cleaning up…	Limpiando…
+734	{} freed on the card	{} liberados en la tarjeta
+735	Cleanup done	Limpieza terminada
+736	freed on the Pi's card.	liberados en la tarjeta de la Pi.
+737	Update {} to {}?\n\nThe service restarts by itself afterwards (a few seconds of downtime). You can follow the log in “Updates”.	¿Actualizar {} a {}?\n\nEl servicio se reinicia solo después (corte de unos segundos). Puedes seguir el registro en «Actualizaciones».
+738	Update started: log in “Updates”	Actualización iniciada: registro en «Actualizaciones»
+739	Update “{}”?\n\nThe console downloads the new version, then restarts the container(s) (a few seconds of downtime). Your settings and data are kept.	¿Actualizar «{}»?\n\nLa consola descarga la nueva versión y reinicia el o los contenedores (corte de unos segundos). Tus ajustes y datos se conservan.
+740	Update started: the log is shown here	Actualización iniciada: el registro se muestra aquí
+741	the Pi Console	la Consola Pi
+742	the SyncMaison server	el servidor SyncMaison
+743	Update {} to version {}?\n\nFile: {}\n\nOnly install zips you dropped there yourself.	¿Actualizar {} a la versión {}?\n\nArchivo: {}\n\nInstala solo los zips que tú mismo hayas dejado.
+744	Console updated: it is restarting, the page will reload…	Consola actualizada: se reinicia, la página se recargará…
+745	SyncMaison {} installed and restarted	SyncMaison {} instalado y reiniciado
+746	Code cancelled	Código cancelado
+747	Settings saved, SyncMaison restarted	Ajustes guardados, SyncMaison reiniciado
+748	Saved, but the restart failed:	Guardado, pero el reinicio falló:
+749	Account {} created	Cuenta {} creada
+750	Password changed	Contraseña cambiada
+751	Renamed to {}	Renombrado a {}
+752	User {} created: {}	Usuario {} creado: {}
+753	6-digit code	Código de 6 dígitos
+754	Language	Idioma
+755	Close	Cerrar
+756	Your Raspberry Pi at home	Tu Raspberry Pi en casa
+757	🏠 Home	🏠 Inicio
+758		
+759		
+760		
+761	📇 Contacts and calendars	📇 Contactos y calendarios
+762	📝 Obsidian notes	📝 Notas de Obsidian
+763	📦 Docker containers	📦 Contenedores Docker
+764	⚙️ Pi services	⚙️ Servicios de la Pi
+765	🧠 Memory	🧠 Memoria
+766	📁 Pi files	📁 Archivos de la Pi
+767	⬆️ Updates	⬆️ Actualizaciones
+768	Sign out	Cerrar sesión
+769	system folder	carpeta del sistema
+770	Downloading {}:{}…	Descargando {}:{}…
+771	Stopping the old container (kept aside just in case)…	Deteniendo el contenedor anterior (se guarda por si acaso)…
+772	unknown container	contenedor desconocido
+773	update not found (the file may have changed)	actualización no encontrada (puede que el archivo haya cambiado)
+774	unknown service	servicio desconocido
+775	unknown action	acción desconocida
+776	downloading the new image failed (nothing was changed)	la descarga de la nueva imagen falló (no se cambió nada)
+777	Creating the new container with the same settings…	Creando el nuevo contenedor con los mismos ajustes…
+778	an update is already running	ya hay una actualización en curso
+779	unable to start the update: {}	no se puede iniciar la actualización: {}
+780	unknown group	grupo desconocido
+781	this container was not created with docker compose (or its file moved): the console can't recreate it	este contenedor no se creó con docker compose (o su archivo se movió): la consola no sabe recrearlo
+782	an update of this group is already running	ya hay una actualización de este grupo en curso
+783	unknown library	biblioteca desconocida
+784	Radicale doesn't use a password file (auth = {})	Radicale no usa un archivo de contraseñas (auth = {})
+785	invalid name (letters, digits, . _ - only)	nombre no válido (solo letras, números, . _ -)
+786	password too short (8 characters minimum)	contraseña demasiado corta (8 caracteres mínimo)
+787	unknown user	usuario desconocido
+788	unknown database	base de datos desconocida
+789	text too long for the QR code	texto demasiado largo para el código QR
+790	invalid name (letters, digits, spaces, . _ - only)	nombre no válido (solo letras, números, espacios, . _ -)
+791	update the SyncMaison server first (1.13 or later)	primero actualiza el servidor SyncMaison (1.13 o posterior)
+792	unknown device	dispositivo desconocido
+793	the name “{}” is already taken	el nombre «{}» ya está en uso
+794	wait for the update to finish before restarting	espera a que termine la actualización antes de reiniciar
+795	Package cache emptied	Caché de paquetes vaciada
+796	Package cache: failed	Caché de paquetes: error
+797	Logs older than 30 days deleted	Registros de más de 30 días borrados
+798	Logs: failed	Registros: error
+799	Session of user {}	Sesión del usuario {}
+800	invalid path	ruta no válida
+801	managed by SyncMaison or Radicale (delete it from a PC or the app)	gestionado por SyncMaison o Radicale (bórralo desde un PC o la app)
+802	folder not found	carpeta no encontrada
+803	nothing to delete	nada que borrar
+804	files copied, but restart impossible: {}	archivos copiados, pero no se puede reiniciar: {}
+805	the zip doesn't contain the server	el zip no contiene el servidor
+806	command not found: {}	comando no encontrado: {}
+807	too long, given up	demasiado largo, abandonado
+808	systemctl {} failed	falló systemctl {}
+809	Docker is not responding ({})	Docker no responde ({})
+810	pinned version	versión fijada
+811	⚠ {}: putting the old one back.	⚠ {}: restauro el anterior.
+812	Plex answers {}	Plex responde {}
+813	Plex is not responding ({})	Plex no responde ({})
+814	htpasswd failed	htpasswd falló
+815	CouchDB is not responding ({})	CouchDB no responde ({})
+816	SyncMaison is not installed on this Pi	SyncMaison no está instalado en esta Pi
+817	unable to create the folder: {}	no se puede crear la carpeta: {}
+818	unknown package	paquete desconocido
+819	Unused Docker images: {} MB freed	Imágenes Docker sin uso: {} MB liberados
+820	it's a mounted disk	es un disco montado
+821	an account's home folder	carpeta personal de una cuenta
+822	access denied	acceso denegado
+823	“{}” can't be deleted: {}	«{}» no se puede borrar: {}
+824	“{}” no longer exists	«{}» ya no existe
+825	piadmin.py damaged in the zip ({})	piadmin.py dañado en el zip ({})
+826	the new version doesn't start, the old one was put back.\n	la nueva versión no arranca, se restauró la anterior.\n
+827	too big	demasiado grande
+828	invalid request	solicitud no válida
+829	unknown type	tipo desconocido
+830	checking	comprobando
+831	the new container doesn't stay running	el nuevo contenedor no se mantiene en marcha
+832	the zip doesn't contain {}	el zip no contiene {}
+833	access limited to the home network	acceso reservado a la red de casa
+834	too many attempts, wait 15 minutes	demasiados intentos, espera 15 minutos
+835	{} damaged in the zip ({})	{} dañado en el zip ({})
+836	wrong password or code	contraseña o código incorrecto
+837	wrong password	contraseña incorrecta
+838	 (Pi only)	 (solo Pi)
+839	registry unreachable	registro inaccesible
+840	image built on the Pi	imagen creada en la Pi
+841	request refused (CSRF)	solicitud rechazada (CSRF)

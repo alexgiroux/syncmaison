@@ -1,0 +1,220 @@
+220	Error on 	Error en 
+221	connection lost	conexión cortada
+222	line too long	línea demasiado larga
+223	invalid request	solicitud no válida
+224	unknown command	comando desconocido
+225	 parameters	 parámetros
+226	sharing error 	error de uso compartido 
+227	Text empty or too long.	Texto vacío o demasiado largo.
+228	New key?	¿Clave nueva?
+229	Replace the key of “	¿Reemplazar la clave de «
+230	” with this code?\n\n	» con este código?\n\n
+231	Cancel	Cancelar
+232	Replace	Reemplazar
+233	Failed	Error
+234	The old key no longer works.	La clave anterior ya no funciona.
+235	Link this phone or tablet to your Raspberry Pi	Vincula este teléfono o tableta a tu Raspberry Pi
+236	Code received from the Pi	Código recibido de la Pi
+237	1. In the Pi Console › SyncMaison	1. En la Consola Pi › SyncMaison
+238	Check the server address below, then tap “Link”.	Comprueba la dirección del servidor abajo y toca «Vincular».
+239	“Link a new device”, choose “Android phone or tablet”, then scan 	«Vincular un dispositivo nuevo», elige «Teléfono o tableta Android» y escanea 
+240	the QR code with the camera. The code is valid for 15 minutes, one time only.	el código QR con la cámara. El código es válido 15 minutos, un solo uso.
+241	2. Or enter the code here	2. O introduce el código aquí
+242	Pairing code	Código de vinculación
+243	Link	Vincular
+244	Enter the code shown by the Pi	Introduce el código mostrado por la Pi
+245	The Pi server must be updated first (version 1.5).	Primero hay que actualizar el servidor de la Pi (versión 1.5).
+246	Server unreachable.\n\n	Servidor inaccesible.\n\n
+247	Pairing failed	No se pudo vincular
+248	Permission needed	Permiso necesario
+249	SyncMaison must be able to read and write your Documents, Music, Pictures, 	SyncMaison debe poder leer y escribir tus carpetas Documentos, Música, Imágenes, 
+250	Videos and Downloads folders.	Vídeos y Descargas.
+251	Allow access to files	Permitir el acceso a los archivos
+252	Camera (all of DCIM)	Cámara (todo DCIM)
+253	\nDCIM/Autre → Images/Appareil photo 	\nDCIM/Autre → Images/Appareil photo 
+254	Options	Opciones
+255	Wi-Fi only	Solo con Wi-Fi
+256	Don't use your mobile data in the background	No usar tus datos móviles en segundo plano
+257	 installed	 instalada
+258	Unlink this device	Desvincular este dispositivo
+259	Unlink this device?	¿Desvincular este dispositivo?
+260	Syncing stops. Your files stay on this phone and on the NAS.	La sincronización se detiene. Tus archivos se quedan en este teléfono y en el NAS.
+261	Unlink	Desvincular
+262	Wi-Fi and Bluetooth from your PCs	Wi-Fi y Bluetooth de tus PC
+263	Enter your passphrase, the same as on your PCs. It decrypts your 	Introduce tu frase secreta, la misma que en tus PC. Sirve para descifrar tus redes 
+264	Wi-Fi networks and your list of Bluetooth devices.	Wi-Fi y tu lista de dispositivos Bluetooth.
+265	Save	Guardar
+266	This passphrase doesn't match the one on your PCs.	Esta frase no coincide con la de tus PC.
+267	Share this device's ones and pair the PCs' ones	Compartir los de este dispositivo y vincular los de los PC
+268	Add here the networks saved on your PCs	Añadir aquí las redes guardadas en tus PC
+269	Allow Bluetooth	Permitir Bluetooth
+270	Clipboard	Portapapeles
+271	First enter your passphrase (“Wi-Fi and Bluetooth from your PCs” card).	Primero introduce tu frase secreta (tarjeta «Wi-Fi y Bluetooth de tus PC»).
+272	Automatic clipboard	Portapapeles automático
+273	What you copy on your PCs arrives here by itself (encrypted).	Lo que copias en tus PC llega aquí solo (cifrado).
+274	✓ What you copy here is also sent to your PCs by itself. 	✓ Lo que copias aquí también se envía solo a tus PC. 
+275	After a restart, log access is accepted automatically. 	Tras un reinicio, el acceso al registro se acepta automáticamente. 
+276	After a restart, tap “Allow one-time access” when unlocking 	Tras un reinicio, toca «Permitir acceso único» al desbloquear 
+277	(or run “syncmaison android-presse-papier” again to make it automatic). 	(o vuelve a ejecutar «syncmaison android-presse-papier» para que sea automático). 
+278	Copied passwords are never sent.	Las contraseñas copiadas nunca se envían.
+279	Last sent: 	Último envío: 
+280	For what you copy here to be sent to your PCs by itself, Android requires a 	Para que lo que copias aquí se envíe solo a tus PC, Android exige un 
+281	special permission, given only once from your PC. Connect this device to the PC by USB 	permiso especial, concedido una sola vez desde tu PC. Conecta este dispositivo al PC por USB 
+282	(USB debugging on), then in a terminal:\n\nsyncmaison android-presse-papier	(depuración USB activada) y luego, en un terminal:\n\nsyncmaison android-presse-papier
+283	\n\nMeanwhile: “Clipboard” tile or Share > My devices' clipboard.	\n\nMientras tanto: mosaico «Portapapeles» o Compartir > Portapapeles de mis dispositivos.
+284	 Log reading   	 Lectura del registro   
+285	 Display over other apps	 Mostrar sobre otras apps
+286	Your contacts and calendars, kept by SyncMaison on your NAS (no need for 	Tus contactos y calendarios, guardados por SyncMaison en tu NAS (sin necesidad de 
+287	Radicale or DAVx5 anymore). They show up in your Contacts and Calendar apps.	Radicale ni DAVx5). Aparecen en tus apps de Contactos y Calendario.
+288	Enable	Activar
+289	Allow access to contacts and calendar, then tap “Enable” again.	Permite el acceso a contactos y calendario y vuelve a tocar «Activar».
+290	The Pi server must first be upgraded to version 1.11.	Primero hay que actualizar el servidor de la Pi a la versión 1.11.
+291	Allow	Permitir
+292	Access to contacts and calendar.	Acceso a contactos y calendario.
+293	not synced yet	aún no sincronizados
+294	Sync	Sincronizar
+295	Remove	Quitar
+296	SyncMaison server	Servidor SyncMaison
+297	Contacts and calendars on your NAS	Contactos y calendarios en tu NAS
+298	Contacts and calendars sync started	Sincronización de contactos y calendarios iniciada
+299	Copy	Copiar
+300	Contacts and calendars already on this device	Contactos y calendarios que ya están en este dispositivo
+301	Copy them into SyncMaison (Samsung, Google, phone, SIM). The originals stay.	Cópialos en SyncMaison (Samsung, Google, teléfono, SIM). Los originales se quedan.
+302	Remove contacts and calendars?	¿Quitar contactos y calendarios?
+303	The copies on this device disappear. Nothing is deleted on the NAS.	Las copias en este dispositivo desaparecen. No se borra nada en el NAS.
+304	Automatic photo sorting	Clasificación automática de fotos
+305	The Pi sorts your photos that have a GPS location, and moves videos to Videos. 	La Pi ordena tus fotos que tienen ubicación GPS y pone los vídeos en Vídeos. 
+306	Your own folders never move.	Tus propias carpetas nunca se mueven.
+307	By country (Images/Canada)	Por país (Images/Canada)
+308	By country and region (Images/Canada/Québec)	Por país y región (Images/Canada/Québec)
+309	Don't sort	No ordenar nada
+310	Reading the setting…	Leyendo el ajuste…
+311	Saving…	Guardando…
+312	Saved: nothing will be sorted.	Guardado: no se ordenará nada.
+313	Saved. Photos already sorted will follow this choice (within 5 minutes).	Guardado. Las fotos ya ordenadas seguirán esta elección (en 5 minutos).
+314	The Pi server must first be upgraded to version 1.15.	Primero hay que actualizar el servidor de la Pi a la versión 1.15.
+315	Pi unreachable: 	Pi inaccesible: 
+316	Pi unreachable for now.	Pi inaccesible por ahora.
+317	Sorting is turned off for everyone in the Pi Console.	La clasificación está desactivada para todos en la Consola Pi.
+318	Copy failed	No se pudo copiar
+319	\n\nNo SyncMaison calendar yet: tap “Sync”, wait a bit, then try again for the events.	\n\nAún no hay calendario SyncMaison: toca «Sincronizar», espera un poco y vuelve a intentarlo para los eventos.
+320	 single-date change(s) in repeating events will not be copied.	 cambio(s) de una sola fecha en eventos repetidos no se copiarán.
+321	Copied	Copiado
+322	 event(s) copied. They go to the NAS with the sync.	 evento(s) copiados. Se envían al NAS con la sincronización.
+323	Nothing to copy	Nada que copiar
+324	Everything is already in SyncMaison.	Todo ya está en SyncMaison.
+325	Copy into SyncMaison?	¿Copiar en SyncMaison?
+326	 event(s)	 evento(s)
+327	 (in the calendar “	 (en el calendario «
+328	 will be copied into SyncMaison and sent to the NAS.\n\n	 se copiarán en SyncMaison y se enviarán al NAS.\n\n
+329	The originals are not touched. Android links the copy to the original: 	Los originales no se tocan. Android vincula la copia con el original: 
+330	no duplicate contacts on screen.	no hay contactos duplicados en pantalla.
+331	Bluetooth needed	Bluetooth necesario
+332	To talk to your phone, tablet and PCs.	Para comunicarse con tu teléfono, tu tableta y tus PC.
+333	Share this device's connection	Compartir la conexión de este dispositivo
+334	Your tablet and PCs will be able to turn it on over Bluetooth, without touching the phone.	Tu tableta y tus PC podrán activarla por Bluetooth, sin tocar el teléfono.
+335	A Samsung routine turns on the hotspot	Una rutina de Samsung activa el punto de acceso
+336	Modes and Routines: notification “Internet requested” from SyncMaison -> Mobile Hotspot On; 	Modos y rutinas: notificación «Internet solicitado» de SyncMaison -> Zona Wi-Fi móvil activada; 
+337	notification “Internet finished” -> Off. No need for Shizuku.	notificación «Internet terminado» -> desactivada. No hace falta Shizuku.
+338	Shizuku missing	Falta Shizuku
+339	Shizuku lets the hotspot turn on by itself. 	Shizuku permite activar el punto de acceso automáticamente. 
+340	Without it, the phone will ask you to tap a notification.	Sin él, el teléfono te pedirá tocar una notificación.
+341	Open	Abrir
+342	Shizuku is stopped	Shizuku está detenido
+343	Open Shizuku and tap “Start” (to redo after 	Abre Shizuku y toca «Iniciar» (hay que repetirlo tras 
+344	each phone restart).	cada reinicio del teléfono).
+345	Shizuku permission	Permiso de Shizuku
+346	Only once.	Solo una vez.
+347	✓ Shizuku is ready: sharing turns on by itself.	✓ Shizuku está listo: el uso compartido se activa solo.
+348	Edit	Modificar
+349	Hotspot	Punto de acceso
+350	Read automatically with Shizuku, or enter it by hand.	Se lee automáticamente con Shizuku, o introdúcelo a mano.
+351	Phone that shares	Teléfono que comparte
+352	None chosen	Ninguno elegido
+353	Only send the signal	Solo enviar la señal
+354	The tile just sends the signal to the phone (its routine turns the hotspot on or off). 	El mosaico solo envía la señal al teléfono (su rutina activa o desactiva el punto de acceso). 
+355	This device doesn't connect to it by itself.	Este dispositivo no se conecta solo.
+356	Mobile internet through the phone	Internet móvil a través del teléfono
+357	Also add the “Mobile internet” tile to your quick settings panel.	Añade también el mosaico «Internet móvil» a tu panel de ajustes rápidos.
+358	First pair your phone with this device over Bluetooth.	Primero vincula tu teléfono con este dispositivo por Bluetooth.
+359	Which phone shares its connection?	¿Qué teléfono comparte su conexión?
+360	Hotspot name	Nombre del punto de acceso
+361	Password	Contraseña
+362	This phone's hotspot	Punto de acceso de este teléfono
+363	You'll find it in Settings > Mobile Hotspot. With Shizuku, it's read automatically.	Lo encuentras en Ajustes > Zona Wi-Fi. Con Shizuku se lee automáticamente.
+364	To pair (put the device in pairing mode)	Para vincular (pon el dispositivo en modo de vinculación)
+365	Paired on 	Vinculado en 
+366	Wi-Fi networks to add	Redes Wi-Fi para añadir
+367	Add all	Añadir todas
+368	Add	Añadir
+369	Open network	Red abierta
+370	Accept Android's notification to allow these networks.	Acepta la notificación de Android para permitir estas redes.
+371	 available (you have 	 disponible (tienes la 
+372	 installed · up to date	 instalada · al día
+373	The Pi server must be updated first (version 1.8).	Primero hay que actualizar el servidor de la Pi (versión 1.8).
+374	A permission to give	Un permiso que dar
+375	Turn on “Allow from this source” for SyncMaison, then come back and tap 	Activa «Permitir de esta fuente» para SyncMaison, vuelve y toca 
+376	“Install” again.	«Instalar» de nuevo.
+377	Open settings	Abrir ajustes
+378	Downloading…	Descargando…
+379	Confirm the installation…	Confirma la instalación…
+380	Update cancelled	Actualización cancelada
+381	The installation was not done.	La instalación no se realizó.
+382	Last sync at 	Última sincronización a las 
+383	Your files will be sent as soon as the connection is back.\n	Tus archivos se enviarán en cuanto vuelva la conexión.\n
+384	Allow access to files below.	Permite el acceso a los archivos abajo.
+385	Paused	En pausa
+386	Sync will resume by itself soon.	La sincronización se reanudará sola pronto.
+387	Ready	Listo
+388	First sync soon	Primera sincronización pronto
+389	Stopping sharing…	Deteniendo el uso compartido…
+390	Connection sharing	Conexión compartida
+391	Sharing: action needed	Uso compartido: acción necesaria
+392	Connection sharing ready	Conexión compartida lista
+393	Your tablet and PCs can ask you for Internet.	Tu tableta y tus PC pueden pedirte Internet.
+394	The phone doesn't know its hotspot name: 	El teléfono no conoce el nombre de su punto de acceso: 
+395	enter it in SyncMaison on the phone.	introdúcelo en SyncMaison en el teléfono.
+396	Internet finished	Internet terminado
+397	SyncMaison: turn off the mobile hotspot	SyncMaison: desactivar el punto de acceso móvil
+398	The phone's routine turns off the hotspot.	La rutina del teléfono desactiva el punto de acceso.
+399	Internet requested	Internet solicitado
+400	SyncMaison: turn on the mobile hotspot	SyncMaison: activar el punto de acceso móvil
+401	The phone's routine is turning on the hotspot…	La rutina del teléfono está activando el punto de acceso…
+402	The phone couldn't stop sharing: 	El teléfono no pudo detener el uso compartido: 
+403	Tap the notification on the phone to turn on sharing.	Toca la notificación en el teléfono para activar el uso compartido.
+404	The phone couldn't turn on sharing by itself (	El teléfono no pudo activar el uso compartido solo (
+405	). Tap the notification on the phone.	). Toca la notificación en el teléfono.
+406	Turn on connection sharing?	¿Activar la conexión compartida?
+407	Your tablet or PC is asking for Internet. Tap here.	Tu tableta o tu PC pide Internet. Toca aquí.
+408	Your tablet or PC is asking for Internet. Tap here, then turn on “Wi-Fi hotspot”.\n	Tu tableta o tu PC pide Internet. Toca aquí y activa «Zona Wi-Fi».\n
+409	Shared clipboard	Portapapeles compartido
+410	Copy here, paste on your PCs (and the other way around).	Copia aquí, pega en tus PC (y al revés).
+411	Receives what you copy on your PCs.	Recibe lo que copias en tus PC.
+412	Shizuku is not installed on this phone.	Shizuku no está instalado en este teléfono.
+413	Shizuku is not started on the phone (open Shizuku and tap “Start”).	Shizuku no está iniciado en el teléfono (abre Shizuku y toca «Iniciar»).
+414	SyncMaison doesn't have Shizuku's permission yet (open SyncMaison on the phone).	SyncMaison aún no tiene el permiso de Shizuku (abre SyncMaison en el teléfono).
+415	Shizuku didn't start the SyncMaison helper.	Shizuku no inició el asistente de SyncMaison.
+416	 moved to 	 colocado en 
+417	unable to create 	no se puede crear 
+418	Not enough space for 	Espacio insuficiente para 
+419	Downloading 	Descargando 
+420	 damaged, will retry.	 dañado, se reintentará.
+421	unable to write 	no se puede escribir 
+422	 (deleted elsewhere)	 (borrado en otro lugar)
+423	unable to rename 	no se puede renombrar 
+424	Conflict on 	Conflicto en 
+425	: your version is kept as “	: tu versión se guarda como «
+426	 not found, skipped.	 no encontrado, ignorado.
+427	 (sent to the server)	 (enviado al servidor)
+428	 to retry next round.	 para reintentar en la próxima vuelta.
+429	SyncMaison doesn't have the Bluetooth permission on this device.	SyncMaison no tiene el permiso de Bluetooth en este dispositivo.
+430	Enter your passphrase in SyncMaison on this device.	Introduce tu frase secreta en SyncMaison en este dispositivo.
+431	Choose your phone: “Mobile internet” card > Phone that shares > Choose.	Elige tu teléfono: tarjeta «Internet móvil» > Teléfono que comparte > Elegir.
+432	Turning on…	Activando…
+433	Stopping…	Deteniendo…
+434	My devices	Mis dispositivos
+435	Original photo not found (	Foto original no encontrada (
+436	 received, 	 recibidas, 
+437	 sent, 	 enviadas, 
+438	 deleted	 borradas
+439	 conflicts (server wins)	 conflictos (gana el servidor)

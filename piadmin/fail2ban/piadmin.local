@@ -1,0 +1,11 @@
+[piadmin]
+enabled  = true
+backend  = systemd
+journalmatch = _SYSTEMD_UNIT=piadmin.service
+filter   = piadmin
+port     = http,https
+maxretry = 5
+findtime = 15m
+bantime  = 1d
+# Les appareils de la maison et de Tailscale ne sont jamais bloqués.
+ignoreip = 127.0.0.1/8 ::1 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12 100.64.0.0/10

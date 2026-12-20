@@ -1,0 +1,14 @@
+[Unit]
+Description=SyncMaison (synchronisation avec le Raspberry Pi)
+After=graphical-session.target network-online.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/syncmaison service
+Restart=on-failure
+RestartSec=30
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=graphical-session.target

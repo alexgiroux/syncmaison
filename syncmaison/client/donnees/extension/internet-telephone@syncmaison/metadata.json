@@ -1,0 +1,7 @@
+{
+  "uuid": "internet-telephone@syncmaison",
+  "name": "SyncMaison : Internet mobile",
+  "description": "SyncMaison : presse-papier partagé, et tuile « Internet mobile » dans les réglages rapides : un clic envoie un signal Bluetooth au téléphone pour allumer son point d'accès, un 2e clic pour l'éteindre.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51", "52"],
+  "version": 1
+}

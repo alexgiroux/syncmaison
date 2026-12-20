@@ -1,0 +1,49 @@
+Lance-moi avec sudo : sudo ./installer-pi.sh	Ejecútame con sudo: sudo ./installer-pi.sh
+Il faut Python 3.11 ou plus (Raspberry Pi OS Bookworm ou plus récent).	Se necesita Python 3.11 o posterior (Raspberry Pi OS Bookworm o más reciente).
+Installation de SyncMaison	Instalación de SyncMaison
+Ton choix [1] : 	Tu elección [1]: 
+Choix invalide.	Elección no válida.
+SyncMaison est déjà configuré sur ce Pi (%s).\n\nGarder la configuration actuelle (recommandé) ?\nSeul le programme sera mis à jour : stockage, appareils et réglages ne changent pas.	SyncMaison ya está configurado en esta Pi (%s).\n\n¿Conservar la configuración actual (recomendado)?\nSolo se actualizará el programa: el almacenamiento, los dispositivos y los ajustes no cambian.
+✓ Programme mis à jour (version %s). Configuration gardée.	✓ Programa actualizado (versión %s). Configuración conservada.
+(Ancienne configuration copiée à côté de %s.)	(Configuración anterior copiada junto a %s.)
+Ton nom d'utilisateur SyncMaison (ton dossier s'appellera comme ça).\nTu pourras ajouter d'autres personnes ensuite dans la Console.	Tu nombre de usuario de SyncMaison (tu carpeta se llamará así).\nPodrás añadir otras personas después en la Consola.
+Nom vide.	Nombre vacío.
+  %s est déjà dans /etc/fstab : je n'y touche pas.	  %s ya está en /etc/fstab: no lo toco.
+  Ajouté à /etc/fstab (montage automatique au démarrage).	  Añadido a /etc/fstab (montaje automático al arrancar).
+Le montage de %s a échoué.	El montaje de %s falló.
+Où ranger les fichiers synchronisés ?	¿Dónde guardar los archivos sincronizados?
+Stockage interne du Pi (carte SD ou SSD)	Almacenamiento interno de la Pi (tarjeta SD o SSD)
+Clé ou disque USB branché sur le Pi	Memoria o disco USB conectado a la Pi
+Stockage réseau (NAS : partage SMB ou NFS)	Almacenamiento en red (NAS: recurso SMB o NFS)
+Les synchros iront sur la carte du Pi, dans %s.\n\nAttention : si la carte lâche, tout est perdu. Un disque USB ou un NAS est plus sûr pour une sauvegarde.	Las sincronizaciones irán a la tarjeta de la Pi, en %s.\n\nAtención: si la tarjeta falla, se pierde todo. Un disco USB o un NAS es más seguro para una copia de seguridad.
+Aucune clé ou disque USB formaté trouvé.\n\nBranche-le (s'il est neuf, formate-le d'abord en ext4 ou exFAT), puis relance l'installation.	No se encontró ninguna memoria o disco USB formateado.\n\nConéctalo (si es nuevo, formatéalo primero en ext4 o exFAT) y vuelve a ejecutar la instalación.
+Quel disque USB ?	¿Qué disco USB?
+Déjà monté sur %s : je l'utilise tel quel.	Ya montado en %s: lo uso tal cual.
+Ce disque n'a pas d'identifiant (UUID) : formate-le d'abord.	Este disco no tiene identificador (UUID): formatéalo primero.
+Quel genre de partage réseau ?	¿Qué tipo de recurso de red?
+SMB / partage Windows (UniFi UNAS, Synology, QNAP, Windows…)	SMB / recurso de Windows (UniFi UNAS, Synology, QNAP, Windows…)
+Il est déjà monté sur ce Pi (je donne son dossier)	Ya está montado en esta Pi (indico su carpeta)
+Adresse du NAS (ex. 192.168.1.50)	Dirección del NAS (p. ej. 192.168.1.50)
+Nom du partage sur le NAS	Nombre del recurso en el NAS
+Nom d'utilisateur du NAS	Nombre de usuario del NAS
+Mot de passe du NAS (gardé seulement sur ce Pi, lisible par root)	Contraseña del NAS (guardada solo en esta Pi, legible por root)
+Il manque l'adresse ou le partage.	Falta la dirección o el recurso.
+Chemin exporté sur le NAS (ex. /volume1/synchro)	Ruta exportada en el NAS (p. ej. /volume1/sync)
+Dossier où le partage est monté (ex. /mnt/nas)	Carpeta donde está montado el recurso (p. ej. /mnt/nas)
+Rien n'est monté sur %s. Monte-le d'abord, puis relance.	No hay nada montado en %s. Móntalo primero y vuelve a ejecutar.
+Nom du dossier SyncMaison dans ce stockage (un sous-dossier par utilisateur ira dedans)	Nombre de la carpeta SyncMaison en este almacenamiento (dentro irá una subcarpeta por usuario)
+Le compte %s ne peut pas écrire dans « %s ».	La cuenta %s no puede escribir en «%s».
+Sur un NAS, donne-lui le droit d'écriture sur ce partage, puis relance.	En un NAS, dale permiso de escritura en este recurso y vuelve a ejecutar.
+✓ Synchros rangées dans « %s » (compte : %s)	✓ Sincronizaciones guardadas en «%s» (cuenta: %s)
+Ton adresse Internet (ex. maison.duckdns.org).\nLaisse vide pour une synchro seulement à la maison.	Tu dirección de Internet (p. ej. casa.duckdns.org).\nDéjala vacía para sincronizar solo en casa.
+✓ Certificat Let's Encrypt de %s réutilisé	✓ Certificado Let's Encrypt de %s reutilizado
+C'est installé !\n\nDossier : %s\n%s\n\nPour relier un appareil : Console Pi › SyncMaison › « Relier un nouvel appareil »\n(ou : sudo syncmaison-serveur ajouter-appareil NOM).	¡Instalado!\n\nCarpeta: %s\n%s\n\nPara vincular un dispositivo: Consola Pi › SyncMaison › «Vincular un dispositivo nuevo»\n(o: sudo syncmaison-serveur ajouter-appareil NOMBRE).
+Lance-moi avec sudo : sudo ./activer-https.sh	Ejecútame con sudo: sudo ./activer-https.sh
+Installe d'abord le serveur : sudo ./installer-pi.sh	Primero instala el servidor: sudo ./installer-pi.sh
+=== HTTPS pour SyncMaison ===	=== HTTPS para SyncMaison ===
+Ton adresse DuckDNS (ex. maison.duckdns.org) [%s] : 	Tu dirección DuckDNS (p. ej. casa.duckdns.org) [%s]: 
+Adresse obligatoire.	Dirección obligatoria.
+Ton jeton DuckDNS est affiché en haut de la page https://www.duckdns.org quand tu es connecté.	Tu token de DuckDNS aparece arriba en https://www.duckdns.org cuando has iniciado sesión.
+Jeton DuckDNS (« token ») : 	Token de DuckDNS: 
+✗ Le certificat n'a pas pu être obtenu (voir les messages ci-dessus). Tu peux relancer ce script sans risque.	✗ No se pudo obtener el certificado (ver los mensajes de arriba). Puedes volver a ejecutar este script sin riesgo.
+✓ HTTPS actif et certificat valide	✓ HTTPS activo y certificado válido

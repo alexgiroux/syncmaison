@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les apps Contacts permettent ainsi de créer et modifier des fiches dans le compte SyncMaison. -->
+<ContactsAccountType xmlns:android="http://schemas.android.com/apk/res/android" />

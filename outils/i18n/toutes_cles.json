@@ -1,0 +1,2585 @@
+{
+"ADB n'est pas installé. Installe-le avec :\n  sudo apt install adb\npuis relance cette commande.": [
+"pc"
+],
+"Aucun appareil trouvé. Branche le téléphone (ou la tablette) en USB et active :\n  Paramètres > À propos du téléphone > Informations sur le logiciel > touche 7 fois « Numéro de version »\n  puis Paramètres > Options de développement > Débogage USB.": [
+"pc"
+],
+"Sur l'appareil, accepte la fenêtre « Autoriser le débogage USB ? », puis relance la commande.": [
+"pc"
+],
+"Tu peux débrancher et désactiver le débogage USB : la permission reste.": [
+"pc"
+],
+"  ✓ Permission donnée.": [
+"pc"
+],
+"  Ouvre SyncMaison sur l'appareil une fois.": [
+"pc"
+],
+"  ✓ Accès au journal accepté tout seul après un redémarrage (Accessibilité > SyncMaison : autoriser le journal).": [
+"pc"
+],
+"    Installe d'abord SyncMaison 1.11 ou plus sur cet appareil.": [
+"pc"
+],
+"maison ({}) : {} | DuckDNS ({}) : {}": [
+"pc"
+],
+"{} est absent : relance ./installer-pc.sh.": [
+"pc"
+],
+"« {} » demande d'ajouter le dépôt {} : ouvre SyncMaison et clique sur « Installer » pour le confirmer.": [
+"pc"
+],
+"La demande de mot de passe a été annulée.": [
+"pc"
+],
+"Ubuntu a refusé l'autorisation (mot de passe incorrect ou pas de fenêtre de mot de passe).": [
+"pc"
+],
+"pkexec introuvable : {}": [
+"pc"
+],
+"code d'erreur {}": [
+"pc"
+],
+"Applications installées": [
+"pc"
+],
+"Installation incomplète": [
+"pc"
+],
+"Certaines apps n'ont pas pu être installées.": [
+"pc"
+],
+"Jumelé": [
+"android",
+"pc"
+],
+"phrase secrète vide": [
+"pc"
+],
+"Appareil Bluetooth à jumeler": [
+"pc"
+],
+"{} : déjà jumelé sur ton autre PC. Ouvre SyncMaison pour le jumeler ici.": [
+"pc"
+],
+"Appareil introuvable. Est-il allumé et en mode jumelage ?": [
+"android",
+"pc"
+],
+"Liste Bluetooth illisible : la phrase secrète est-elle la même sur tous les PC ?": [
+"pc"
+],
+"Échec du jumelage": [
+"pc"
+],
+"Paquet Ubuntu": [
+"pc"
+],
+"Application Ubuntu": [
+"pc"
+],
+"Vérifie l'adresse et que le serveur tourne sur le Pi.\n\nDétail : {}": [
+"pc"
+],
+"Vidéos": [
+"console",
+"pc"
+],
+"Téléchargements": [
+"console",
+"pc"
+],
+"Ce code ne marche pas ou il a expiré (15 minutes, une seule fois). Crée-en un nouveau dans la Console Pi.": [
+"pc"
+],
+"Trop d'essais ratés : attends 10 minutes, puis crée un nouveau code dans la Console Pi.": [
+"pc"
+],
+"Le serveur répond, mais refuse ce jeton. Vérifie-le, ou crée-en un nouveau sur le Pi.": [
+"pc"
+],
+"Réglage enregistré": [
+"pc"
+],
+"Le serveur répond, mais il n'a pas encore le HTTPS.\n\nMets « http://{} » comme adresse publique pour l'instant, puis lance « sudo ./activer-https.sh » sur le Pi pour la synchro hors de la maison.": [
+"pc"
+],
+"Connexion…": [
+"android",
+"pc"
+],
+"Se connecter": [
+"console",
+"pc"
+],
+"Reconfigurer ce PC": [
+"pc"
+],
+"À propos de SyncMaison": [
+"pc"
+],
+"Recherche…": [
+"android",
+"pc"
+],
+"Redémarrer": [
+"console",
+"pc"
+],
+"Phrase secrète enregistrée, Wi-Fi activé": [
+"pc"
+],
+"Adresse enregistrée": [
+"pc"
+],
+"Sans les dépôts": [
+"pc"
+],
+"Ajouter et installer": [
+"pc"
+],
+"Bienvenue dans SyncMaison": [
+"pc"
+],
+"Tes dossiers, tes applications, tes réglages et tes Wi-Fi, pareils sur tous tes ordinateurs, et gardés en sécurité sur ton NAS.": [
+"pc"
+],
+"Commencer": [
+"pc"
+],
+"Bienvenue": [
+"pc"
+],
+"Ton serveur": [
+"pc"
+],
+"Dans la Console Pi › SyncMaison › « Relier un nouvel appareil », choisis « PC Ubuntu ». Entre le code affiché (15 minutes, une seule fois) ou colle l'adresse de la page ouverte par le code QR.": [
+"pc"
+],
+"Code de jumelage (ex. ABCD-EFGH) ou lien": [
+"pc"
+],
+"Adresse publique (ex. https://maison.duckdns.org:8770)": [
+"pc"
+],
+"Adresse du Pi à la maison": [
+"android",
+"console",
+"pc"
+],
+"Phrase secrète": [
+"android",
+"pc"
+],
+"Elle chiffre tes mots de passe Wi-Fi et ton presse-papier. Mets la même sur tous tes appareils (chaque utilisateur a la sienne). Le Pi et le NAS ne la connaissent jamais.": [
+"pc"
+],
+"Connexion": [
+"pc"
+],
+"Connexion impossible": [
+"pc"
+],
+"Synchroniser maintenant": [
+"android",
+"pc"
+],
+"Le serveur est injoignable. Nouvel essai bientôt.": [
+"pc"
+],
+"Chargement…": [
+"console",
+"pc"
+],
+"Activité récente": [
+"android",
+"pc"
+],
+"Rien pour l'instant": [
+"android",
+"pc"
+],
+"Applications proposées": [
+"pc"
+],
+"Installées sur tes autres ordinateurs. Rien ne s'installe sans ton accord.": [
+"pc"
+],
+"Tout ignorer": [
+"pc"
+],
+"Tout installer": [
+"pc"
+],
+"Appareils Bluetooth à jumeler": [
+"pc"
+],
+"Déjà jumelés sur ton autre PC. Mets l'appareil en mode jumelage, puis clique « Jumeler ».": [
+"pc"
+],
+"Réessayer": [
+"android",
+"pc"
+],
+"Dossiers synchronisés": [
+"android",
+"pc"
+],
+"Synchroniser aussi": [
+"pc"
+],
+"Te proposer les apps installées sur tes autres PC": [
+"pc"
+],
+"Réglages GNOME": [
+"pc"
+],
+"Thème, fond d'écran, dock, raccourcis…": [
+"pc"
+],
+"Réseaux Wi-Fi": [
+"android",
+"pc"
+],
+"Mots de passe chiffrés avec ta phrase secrète": [
+"pc"
+],
+"Appareils Bluetooth": [
+"android",
+"pc"
+],
+"Te proposer de jumeler ceux de tes autres PC": [
+"pc"
+],
+"Copier ici, coller sur tes autres appareils (chiffré)": [
+"pc"
+],
+"Contacts et calendriers": [
+"android",
+"console",
+"pc"
+],
+"Dans Agenda et Contacts de GNOME (gardés sur ton NAS)": [
+"pc"
+],
+"Garder les touches F1 à F12 propres à ce PC": [
+"pc"
+],
+"Les raccourcis avec F1…F12 ne sont pas copiés entre tes PC": [
+"pc"
+],
+"Mises à jour": [
+"android",
+"console",
+"pc"
+],
+"Version {} installée": [
+"pc"
+],
+"Vérifier": [
+"android",
+"console",
+"pc"
+],
+"Internet mobile": [
+"android",
+"pc"
+],
+"Allume le partage du téléphone par Bluetooth et s'y connecte": [
+"pc"
+],
+"Connecter": [
+"pc"
+],
+"Phrase secrète Wi-Fi (la même sur tous tes PC)": [
+"pc"
+],
+"Version {} disponible (tu as la {})": [
+"pc"
+],
+"Version {} installée · à jour": [
+"pc"
+],
+"Installation…": [
+"console",
+"pc"
+],
+"Vérification…": [
+"android",
+"console",
+"pc"
+],
+"Mise à jour impossible": [
+"android",
+"pc"
+],
+"SyncMaison {} est installé": [
+"pc"
+],
+"L'application va redémarrer.": [
+"pc"
+],
+"Phrase secrète Wi-Fi : enregistrée (tape-la pour la changer)": [
+"pc"
+],
+"⚠ Inactif : entre ta phrase secrète ci-dessous": [
+"pc"
+],
+"Adresse publique": [
+"android",
+"console",
+"pc"
+],
+"Nouvelle clé : code de jumelage (Console Pi › Nouvelle clé)": [
+"pc"
+],
+"Ce PC": [
+"pc"
+],
+"Anciennes versions": [
+"pc"
+],
+"Gardées 60 jours sur le NAS, dans « versions »": [
+"pc"
+],
+"Nouvelle clé enregistrée": [
+"android",
+"pc"
+],
+"Ajouter des dépôts de logiciels ?": [
+"pc"
+],
+"Ces apps viennent de dépôts qui ne sont pas ceux d'Ubuntu. Pour les installer, ces dépôts seront ajoutés à ce PC (comme sur ton autre PC) :\n\n{}\n\nN'accepte que si tu reconnais ces adresses.": [
+"pc"
+],
+"Tout est à jour": [
+"android",
+"console",
+"pc"
+],
+"Dernière synchro à {} · {}": [
+"pc"
+],
+"Nouvelles applications": [
+"pc"
+],
+"Installer ici aussi ?": [
+"pc"
+],
+"Ces applications ont été installées sur tes autres ordinateurs. Celles que tu décoches ne seront plus proposées.": [
+"pc"
+],
+"Plus tard": [
+"pc"
+],
+"Installer": [
+"android",
+"console",
+"pc"
+],
+"Menu": [
+"pc"
+],
+"Jumelage de {} impossible": [
+"pc"
+],
+"Jumelé sur {}": [
+"pc"
+],
+"Ignorer": [
+"android",
+"pc"
+],
+"Jumeler": [
+"android",
+"pc"
+],
+"Synchronisation lancée": [
+"pc"
+],
+"Préparation de l'installation…": [
+"pc"
+],
+"Installation : {}… (ça peut prendre quelques minutes)": [
+"pc"
+],
+"à la maison": [
+"android",
+"pc"
+],
+"à distance (DuckDNS)": [
+"android",
+"pc"
+],
+"connecté": [
+"android",
+"pc"
+],
+"Synchronisation en cours…": [
+"android",
+"pc"
+],
+"Le service tourne encore en version {}. Tape « systemctl --user restart syncmaison ».": [
+"pc"
+],
+"Il manque le code ou l'adresse (https://…)": [
+"pc"
+],
+"Entre la phrase secrète (la même que sur tes autres appareils)": [
+"pc"
+],
+"{} est jumelé": [
+"pc"
+],
+"Entre le code à 8 caractères de la Console Pi": [
+"pc"
+],
+"L'adresse doit commencer par https://": [
+"pc"
+],
+"Serveur injoignable : {}": [
+"pc"
+],
+"Installation terminée": [
+"pc"
+],
+"Pas installée(s) : {}\n\n": [
+"pc"
+],
+"Recherche du serveur": [
+"android",
+"pc"
+],
+"Hors ligne": [
+"android",
+"pc"
+],
+"Tes fichiers seront envoyés dès le retour de la connexion": [
+"pc"
+],
+"En attente du service": [
+"pc"
+],
+"SyncMaison démarre…": [
+"pc"
+],
+"introuvable sur ce PC": [
+"pc"
+],
+"le zip n'a pas l'app PC": [
+"pc"
+],
+"usage : python3 -m syncmaison.majs installer DOSSIER_CLIENT": [
+"pc"
+],
+"zip de mise à jour invalide": [
+"pc"
+],
+"installation échouée": [
+"pc"
+],
+"Connecté à Internet par « {} ».": [
+"pc"
+],
+"Aucun téléphone avec le partage SyncMaison trouvé. Vérifie que le Bluetooth est allumé des deux côtés, que le téléphone est jumelé à ce PC et que « Partager la connexion de cet appareil » est activé dans SyncMaison sur le téléphone.": [
+"pc"
+],
+"Le réseau « {} » du téléphone n'est pas apparu. {}": [
+"pc"
+],
+"Recherche du téléphone…": [
+"pc"
+],
+"Demande à « {} »…": [
+"pc"
+],
+"{} : point d'accès « {} »": [
+"pc"
+],
+"Connexion à « {} »…": [
+"pc"
+],
+"Ce n'est pas SyncMaison au bout du fil.": [
+"android",
+"pc"
+],
+"Réponse inattendue du téléphone.": [
+"android",
+"pc"
+],
+"Pas de phrase secrète sur ce PC.": [
+"pc"
+],
+"Ce Python n'a pas le Bluetooth.": [
+"pc"
+],
+"Signal envoyé : « {} » allume son point d'accès.": [
+"pc"
+],
+"Signal envoyé : « {} » éteint son point d'accès.": [
+"pc"
+],
+"Le partage de « {} » est arrêté.": [
+"pc"
+],
+"Le téléphone a coupé la connexion.": [
+"pc"
+],
+"Réponse trop longue.": [
+"pc"
+],
+"SDP : taille inconnue": [
+"pc"
+],
+"NetworkManager refuse le réseau du téléphone : ": [
+"pc"
+],
+"Allume le partage sur le téléphone.": [
+"pc"
+],
+"Presse-papier illisible : la phrase secrète est-elle la même partout ?": [
+"pc"
+],
+"Configuration de SyncMaison\n": [
+"pc"
+],
+"\nC'est bon ! Le serveur te connaît comme « {} » (connexion : {}).": [
+"pc"
+],
+"Configuration enregistrée dans {}": [
+"pc"
+],
+"Synchronise ce PC avec ton Raspberry Pi.": [
+"pc"
+],
+"Serveur : {} (à la maison : {})\nCe PC : {}": [
+"pc"
+],
+"Apps : {}  Paramètres : {}  Wi-Fi : {}": [
+"pc"
+],
+"Adresse publique du serveur (ex. https://maison.duckdns.org:8770) : ": [
+"pc"
+],
+"Code de jumelage (Console Pi ou « ajouter-appareil ») : ": [
+"pc"
+],
+"Phrase secrète (la même sur tous tes appareils) : ": [
+"pc"
+],
+"Impossible de joindre le serveur : {}": [
+"pc"
+],
+"paramètres": [
+"pc"
+],
+"Mise à jour de SyncMaison": [
+"pc"
+],
+"La version {} est prête. Ouvre SyncMaison pour l'installer.": [
+"pc"
+],
+"Connexion automatique au point d'accès :": [
+"pc"
+],
+"Adresse du Pi à la maison [{}] : ": [
+"pc"
+],
+"Compte « SyncMaison » ajouté : ouvre Agenda ou Contacts.": [
+"pc"
+],
+"Compte « SyncMaison » retiré de GNOME.": [
+"pc"
+],
+"Comptes en ligne de GNOME introuvables (es-tu dans ta session ?).": [
+"pc"
+],
+"Déjà en place.": [
+"pc"
+],
+"Option désactivée.": [
+"pc"
+],
+"« {} » : l'autre PC a partagé le dépôt {} sans sa clé de sécurité. Mets SyncMaison à jour sur l'autre PC, attends 5 minutes, puis réessaie.": [
+"pc"
+],
+"« {} » n'est pas dans les dépôts de ce PC, et l'autre PC n'a pas encore partagé sa source. Réessaie dans quelques minutes.": [
+"pc"
+],
+"« {} » : téléchargement du .deb impossible ({}).": [
+"pc"
+],
+"phrase_wifi vide dans la configuration": [
+"pc"
+],
+"Impossible de déchiffrer un Wi-Fi : la phrase secrète est-elle la même sur tous les PC ?": [
+"pc"
+],
+"Relie d'abord cet appareil dans SyncMaison.": [
+"android"
+],
+"Entre ta phrase secrète dans SyncMaison (carte Wi-Fi).": [
+"android"
+],
+"Rien à envoyer.": [
+"android"
+],
+"Copié sur tes autres appareils : « ": [
+"android"
+],
+"Rien de nouveau dans le presse-papier partagé.": [
+"android"
+],
+"Déjà à jour : « ": [
+"android"
+],
+"Prêt à coller": [
+"android"
+],
+"Réponse illisible du serveur": [
+"android"
+],
+"Cet appareil n'a pas de Bluetooth.": [
+"android"
+],
+"Active d'abord le Bluetooth.": [
+"android"
+],
+"Le jumelage a été refusé ou a échoué. Réessaie avec l'appareil en mode jumelage.": [
+"android"
+],
+"Entre d'abord ta phrase secrète dans SyncMaison.": [
+"android"
+],
+"Le Bluetooth de cet appareil est éteint.": [
+"android"
+],
+"Signal envoyé au téléphone.": [
+"android"
+],
+"Demande envoyée au téléphone.": [
+"android"
+],
+"Le téléphone ne répond pas par Bluetooth. Est-il proche, avec le ": [
+"android"
+],
+"partage activé dans SyncMaison ? (": [
+"android"
+],
+"Choisis ton téléphone dans SyncMaison (carte « Internet mobile »).": [
+"android"
+],
+"Demande au téléphone…": [
+"android"
+],
+"Signal envoyé : le téléphone allume son point d'accès.": [
+"android"
+],
+"Partage allumé, connexion à « ": [
+"android"
+],
+"En attente du téléphone…": [
+"android"
+],
+"Android a refusé le réseau du téléphone (code ": [
+"android"
+],
+"Allume le Wi-Fi de la tablette : elle se connectera au téléphone.": [
+"android"
+],
+"Le téléphone partage sa connexion. La tablette se connecte à « ": [
+"android"
+],
+"Signal envoyé : le téléphone éteint son point d'accès.": [
+"android"
+],
+"Partage de connexion arrêté.": [
+"android"
+],
+"Erreur Bluetooth : ": [
+"android"
+],
+"Erreur Wi-Fi : ": [
+"android"
+],
+"Erreur sur ": [
+"android"
+],
+"connexion coupée": [
+"android"
+],
+"ligne trop longue": [
+"android"
+],
+"demande invalide": [
+"android"
+],
+"commande inconnue": [
+"android"
+],
+" paramètres": [
+"android"
+],
+"erreur de partage ": [
+"android"
+],
+"Texte vide ou trop long.": [
+"android"
+],
+"Nouvelle clé ?": [
+"android"
+],
+"Remplacer la clé de « ": [
+"android"
+],
+" » avec ce code ?\n\n": [
+"android"
+],
+"Annuler": [
+"android",
+"console"
+],
+"Remplacer": [
+"android",
+"console"
+],
+"Échec": [
+"android"
+],
+"L'ancienne clé ne marche plus.": [
+"android",
+"console"
+],
+"Relie ce téléphone ou cette tablette à ton Raspberry Pi": [
+"android"
+],
+"Code reçu du Pi": [
+"android"
+],
+"1. Dans la Console Pi › SyncMaison": [
+"android"
+],
+"Vérifie l'adresse du serveur ci-dessous, puis touche « Relier ».": [
+"android"
+],
+"« Relier un nouvel appareil », choisis « Téléphone ou tablette Android », puis scanne ": [
+"android"
+],
+"le code QR avec l'appareil photo. Le code est valide 15 minutes, une seule fois.": [
+"android"
+],
+"2. Ou entre le code ici": [
+"android"
+],
+"Code de jumelage": [
+"android"
+],
+"Relier": [
+"android",
+"console"
+],
+"Entre le code affiché par le Pi": [
+"android"
+],
+"Le serveur du Pi doit d'abord être mis à jour (version 1.5).": [
+"android"
+],
+"Serveur injoignable.\n\n": [
+"android"
+],
+"Jumelage impossible": [
+"android"
+],
+"Permission nécessaire": [
+"android"
+],
+"SyncMaison doit pouvoir lire et écrire tes dossiers Documents, Musique, Images, ": [
+"android"
+],
+"Vidéos et Téléchargements.": [
+"android"
+],
+"Autoriser l'accès aux fichiers": [
+"android"
+],
+"Appareil photo (tout DCIM)": [
+"android"
+],
+"\nDCIM/Autre → Images/Appareil photo ": [
+"android"
+],
+"Options": [
+"android"
+],
+"Seulement en Wi-Fi": [
+"android"
+],
+"Ne pas utiliser tes données cellulaires en arrière-plan": [
+"android"
+],
+" installée": [
+"android"
+],
+"Délier cet appareil": [
+"android"
+],
+"Délier cet appareil ?": [
+"android"
+],
+"La synchronisation s'arrête. Tes fichiers restent sur ce téléphone et sur le NAS.": [
+"android"
+],
+"Délier": [
+"android"
+],
+"Wi-Fi et Bluetooth de tes PC": [
+"android"
+],
+"Entre ta phrase secrète, la même que sur tes PC. Elle sert à déchiffrer tes réseaux ": [
+"android"
+],
+"Wi-Fi et ta liste d'appareils Bluetooth.": [
+"android"
+],
+"Enregistrer": [
+"android",
+"console"
+],
+"Cette phrase ne correspond pas à celle de tes PC.": [
+"android"
+],
+"Partager ceux de cet appareil et jumeler ceux des PC": [
+"android"
+],
+"Ajouter ici les réseaux enregistrés sur tes PC": [
+"android"
+],
+"Autoriser le Bluetooth": [
+"android"
+],
+"Presse-papier": [
+"android"
+],
+"Entre d'abord ta phrase secrète (carte « Wi-Fi et Bluetooth de tes PC »).": [
+"android"
+],
+"Presse-papier automatique": [
+"android"
+],
+"Ce que tu copies sur tes PC arrive ici tout seul (chiffré).": [
+"android"
+],
+"✓ Ce que tu copies ici part aussi tout seul vers tes PC. ": [
+"android"
+],
+"Après un redémarrage, l'accès au journal est accepté tout seul. ": [
+"android"
+],
+"Après un redémarrage, touche « Autoriser l'accès unique » au déverrouillage ": [
+"android"
+],
+"(ou relance « syncmaison android-presse-papier » pour que ce soit automatique). ": [
+"android"
+],
+"Les mots de passe copiés ne sont jamais envoyés.": [
+"android"
+],
+"Dernier envoi : ": [
+"android"
+],
+"Pour que ce que tu copies ici parte tout seul vers tes PC, Android exige une ": [
+"android"
+],
+"permission spéciale, donnée une seule fois depuis ton PC. Branche cet appareil au PC en USB ": [
+"android"
+],
+"(débogage USB activé), puis dans un terminal :\n\nsyncmaison android-presse-papier": [
+"android"
+],
+"\n\nEn attendant : tuile « Presse-papier » ou Partager > Presse-papier de mes appareils.": [
+"android"
+],
+" Lecture du journal   ": [
+"android"
+],
+" Afficher par-dessus les apps": [
+"android"
+],
+"Tes contacts et tes calendriers, gardés par SyncMaison sur ton NAS (plus besoin de ": [
+"android"
+],
+"Radicale ni de DAVx5). Ils apparaissent dans tes apps Contacts et Agenda.": [
+"android"
+],
+"Activer": [
+"android",
+"console"
+],
+"Autorise l'accès aux contacts et à l'agenda, puis touche « Activer » encore.": [
+"android"
+],
+"Le serveur du Pi doit d'abord passer à la version 1.11.": [
+"android"
+],
+"Autoriser": [
+"android"
+],
+"Accès aux contacts et à l'agenda.": [
+"android"
+],
+"pas encore synchronisés": [
+"android"
+],
+"Synchroniser": [
+"android"
+],
+"Retirer": [
+"android",
+"console"
+],
+"Serveur SyncMaison": [
+"android"
+],
+"Contacts et calendriers sur ton NAS": [
+"android"
+],
+"Synchro des contacts et agendas lancée": [
+"android"
+],
+"Copier": [
+"android",
+"console"
+],
+"Contacts et agendas déjà sur cet appareil": [
+"android"
+],
+"Les copier dans SyncMaison (Samsung, Google, téléphone, SIM). Les originaux restent.": [
+"android"
+],
+"Retirer contacts et calendriers ?": [
+"android"
+],
+"Les copies sur cet appareil disparaissent. Rien n'est effacé sur le NAS.": [
+"android"
+],
+"Tri automatique des photos": [
+"android"
+],
+"Le Pi range tes photos qui ont une position GPS, et met les vidéos dans Vidéos. ": [
+"android"
+],
+"Tes propres dossiers ne bougent jamais.": [
+"android"
+],
+"Par pays (Images/Canada)": [
+"android"
+],
+"Par pays et région (Images/Canada/Québec)": [
+"android"
+],
+"Ne rien trier": [
+"android"
+],
+"Lecture du réglage…": [
+"android"
+],
+"Enregistrement…": [
+"android"
+],
+"Enregistré : rien ne sera trié.": [
+"android"
+],
+"Enregistré. Les photos déjà rangées par le tri suivront ce choix (dans les 5 minutes).": [
+"android"
+],
+"Le serveur du Pi doit d'abord passer à la version 1.15.": [
+"android"
+],
+"Pi injoignable : ": [
+"android"
+],
+"Pi injoignable pour l'instant.": [
+"android"
+],
+"Le tri est arrêté pour tout le monde dans la Console Pi.": [
+"android"
+],
+"Copie impossible": [
+"android"
+],
+"\n\nAucun agenda SyncMaison encore : touche « Synchroniser », attends un peu, puis recommence pour les événements.": [
+"android"
+],
+" changement(s) d'une seule date dans des événements répétés ne seront pas copiés.": [
+"android"
+],
+"C'est copié": [
+"android"
+],
+" événement(s) copiés. Ils partent vers le NAS avec la synchro.": [
+"android"
+],
+"Rien à copier": [
+"android"
+],
+"Tout est déjà dans SyncMaison.": [
+"android"
+],
+"Copier dans SyncMaison ?": [
+"android"
+],
+" événement(s)": [
+"android"
+],
+" (dans l'agenda « ": [
+"android"
+],
+" seront copiés dans SyncMaison et envoyés sur le NAS.\n\n": [
+"android"
+],
+"Les originaux ne sont pas touchés. Android relie la copie à l'original : ": [
+"android"
+],
+"pas de contact en double à l'écran.": [
+"android"
+],
+"Bluetooth nécessaire": [
+"android"
+],
+"Pour parler à ton téléphone, ta tablette et tes PC.": [
+"android"
+],
+"Partager la connexion de cet appareil": [
+"android"
+],
+"Ta tablette et tes PC pourront l'allumer par Bluetooth, sans que tu touches le téléphone.": [
+"android"
+],
+"Une routine Samsung allume le point d'accès": [
+"android"
+],
+"Modes et routines : notification « Internet demandé » de SyncMaison -> Point d'accès mobile Activé ; ": [
+"android"
+],
+"notification « Internet terminé » -> Désactivé. Pas besoin de Shizuku.": [
+"android"
+],
+"Shizuku manquant": [
+"android"
+],
+"Shizuku permet d'allumer le point d'accès tout seul. ": [
+"android"
+],
+"Sans lui, le téléphone te demandera de toucher une notification.": [
+"android"
+],
+"Ouvrir": [
+"android"
+],
+"Shizuku est arrêté": [
+"android"
+],
+"Ouvre Shizuku et touche « Démarrer » (à refaire après ": [
+"android"
+],
+"chaque redémarrage du téléphone).": [
+"android"
+],
+"Autorisation de Shizuku": [
+"android"
+],
+"Une seule fois.": [
+"android"
+],
+"✓ Shizuku est prêt : le partage s'allume tout seul.": [
+"android"
+],
+"Modifier": [
+"android"
+],
+"Point d'accès": [
+"android"
+],
+"Lu automatiquement avec Shizuku, ou entre-le à la main.": [
+"android"
+],
+"Téléphone qui partage": [
+"android"
+],
+"Aucun choisi": [
+"android"
+],
+"Seulement envoyer le signal": [
+"android"
+],
+"La tuile envoie juste le signal au téléphone (sa routine allume ou éteint le point d'accès). ": [
+"android"
+],
+"Cet appareil ne s'y connecte pas tout seul.": [
+"android"
+],
+"Internet mobile par le téléphone": [
+"android"
+],
+"Ajoute aussi la tuile « Internet mobile » dans ton panneau rapide.": [
+"android"
+],
+"Jumelle d'abord ton téléphone en Bluetooth avec cet appareil.": [
+"android"
+],
+"Quel téléphone partage sa connexion ?": [
+"android"
+],
+"Nom du point d'accès": [
+"android"
+],
+"Mot de passe": [
+"android",
+"console"
+],
+"Point d'accès de ce téléphone": [
+"android"
+],
+"Tu le trouves dans Réglages > Point d'accès Wi-Fi. Avec Shizuku, c'est lu tout seul.": [
+"android"
+],
+"À jumeler (mets l'appareil en mode jumelage)": [
+"android"
+],
+"Jumelé sur ": [
+"android"
+],
+"Réseaux Wi-Fi à ajouter": [
+"android"
+],
+"Tout ajouter": [
+"android"
+],
+"Ajouter": [
+"android",
+"console"
+],
+"Réseau ouvert": [
+"android"
+],
+"Accepte la notification d'Android pour autoriser ces réseaux.": [
+"android"
+],
+" disponible (tu as la ": [
+"android"
+],
+" installée · à jour": [
+"android"
+],
+"Le serveur du Pi doit d'abord être mis à jour (version 1.8).": [
+"android"
+],
+"Une permission à donner": [
+"android"
+],
+"Active « Autoriser depuis cette source » pour SyncMaison, puis reviens et touche ": [
+"android"
+],
+"« Installer » de nouveau.": [
+"android"
+],
+"Ouvrir les réglages": [
+"android"
+],
+"Téléchargement…": [
+"android"
+],
+"Confirme l'installation…": [
+"android"
+],
+"Mise à jour annulée": [
+"android"
+],
+"L'installation n'a pas été faite.": [
+"android"
+],
+"Dernière synchro à ": [
+"android"
+],
+"Tes fichiers seront envoyés dès le retour de la connexion.\n": [
+"android"
+],
+"Autorise l'accès aux fichiers ci-dessous.": [
+"android"
+],
+"En pause": [
+"android"
+],
+"La synchro reprendra toute seule bientôt.": [
+"android"
+],
+"Prêt": [
+"android"
+],
+"Première synchro bientôt": [
+"android"
+],
+"Arrêt du partage…": [
+"android"
+],
+"Partage de connexion": [
+"android"
+],
+"Partage : action nécessaire": [
+"android"
+],
+"Partage de connexion prêt": [
+"android"
+],
+"Ta tablette et tes PC peuvent te demander Internet.": [
+"android"
+],
+"Le téléphone ne connaît pas le nom de son point d'accès : ": [
+"android"
+],
+"entre-le dans SyncMaison sur le téléphone.": [
+"android"
+],
+"Internet terminé": [
+"android"
+],
+"SyncMaison : éteindre le point d'accès mobile": [
+"android"
+],
+"La routine du téléphone éteint le point d'accès.": [
+"android"
+],
+"Internet demandé": [
+"android"
+],
+"SyncMaison : allumer le point d'accès mobile": [
+"android"
+],
+"La routine du téléphone allume le point d'accès…": [
+"android"
+],
+"Le téléphone n'a pas pu arrêter le partage : ": [
+"android"
+],
+"Touche la notification sur le téléphone pour allumer le partage.": [
+"android"
+],
+"Le téléphone n'a pas pu allumer le partage tout seul (": [
+"android"
+],
+"). Touche la notification sur le téléphone.": [
+"android"
+],
+"Allumer le partage de connexion ?": [
+"android"
+],
+"Ta tablette ou ton PC demande Internet. Touche ici.": [
+"android"
+],
+"Ta tablette ou ton PC demande Internet. Touche ici, puis allume « Point d'accès Wi-Fi ».\n": [
+"android"
+],
+"Presse-papier partagé": [
+"android"
+],
+"Copie ici, colle sur tes PC (et l'inverse).": [
+"android"
+],
+"Reçoit ce que tu copies sur tes PC.": [
+"android"
+],
+"Shizuku n'est pas installé sur ce téléphone.": [
+"android"
+],
+"Shizuku n'est pas démarré sur le téléphone (ouvre Shizuku et touche « Démarrer »).": [
+"android"
+],
+"SyncMaison n'a pas encore l'autorisation de Shizuku (ouvre SyncMaison sur le téléphone).": [
+"android"
+],
+"Shizuku n'a pas lancé l'aide de SyncMaison.": [
+"android"
+],
+" rangé dans ": [
+"android"
+],
+"impossible de créer ": [
+"android"
+],
+"Espace insuffisant pour ": [
+"android"
+],
+"Téléchargement de ": [
+"android"
+],
+" abîmé, on réessaiera.": [
+"android"
+],
+"impossible d'écrire ": [
+"android"
+],
+" (supprimé ailleurs)": [
+"android"
+],
+"impossible de renommer ": [
+"android"
+],
+"Conflit sur ": [
+"android"
+],
+" : ta version est gardée sous « ": [
+"android"
+],
+" introuvable, ignoré.": [
+"android"
+],
+" (envoyé au serveur)": [
+"android"
+],
+" à reprendre au prochain tour.": [
+"android"
+],
+"SyncMaison n'a pas la permission Bluetooth sur cet appareil.": [
+"android"
+],
+"Entre ta phrase secrète dans SyncMaison sur cet appareil.": [
+"android"
+],
+"Choisis ton téléphone : carte « Internet mobile » > Téléphone qui partage > Choisir.": [
+"android"
+],
+"Activation…": [
+"android"
+],
+"Arrêt…": [
+"android"
+],
+"Mes appareils": [
+"android"
+],
+"Photo d'origine introuvable (": [
+"android"
+],
+" reçues, ": [
+"android"
+],
+" envoyées, ": [
+"android"
+],
+" effacées": [
+"android"
+],
+" conflits (serveur gagnant)": [
+"android"
+],
+"use strict": [
+"console"
+],
+"Français": [
+"console"
+],
+"English": [
+"console"
+],
+"Español": [
+"console"
+],
+"🌐 Auto": [
+"console"
+],
+"à l'instant": [
+"console"
+],
+"il y a {} min": [
+"console"
+],
+"il y a {} h": [
+"console"
+],
+"il y a {} jours": [
+"console"
+],
+"{} h {} min": [
+"console"
+],
+"{} min": [
+"console"
+],
+"connexion requise": [
+"console"
+],
+"erreur {}": [
+"console"
+],
+"Console Pi": [
+"console"
+],
+".barre a": [
+"console"
+],
+"Oups": [
+"console"
+],
+"En marche": [
+"console"
+],
+"Change…": [
+"console"
+],
+"En panne": [
+"console"
+],
+"Arrêté": [
+"console"
+],
+"Arrêter": [
+"console"
+],
+"Démarrer": [
+"console"
+],
+"Journal": [
+"console"
+],
+"· version": [
+"console"
+],
+"· démarre avec le Pi": [
+"console"
+],
+"⬆️ Mettre à jour vers {}": [
+"console"
+],
+"version {}": [
+"console"
+],
+"· ports": [
+"console"
+],
+"Nouvelle version": [
+"console"
+],
+"À jour": [
+"console"
+],
+"Ouvrir ↗": [
+"console"
+],
+"Immich": [
+"console"
+],
+"Tes photos": [
+"console"
+],
+"Nextcloud": [
+"console"
+],
+"Fichiers en ligne": [
+"console"
+],
+"Netdata": [
+"console"
+],
+"Surveillance détaillée": [
+"console"
+],
+"Films et séries": [
+"console"
+],
+"Allumé depuis": [
+"console"
+],
+"depuis le {}": [
+"console"
+],
+"Température": [
+"console"
+],
+"Processeur": [
+"console"
+],
+"utilisé sur {} cœurs · charge {}": [
+"console"
+],
+"depuis le démarrage : ↓ {} · ↑ {}": [
+"console"
+],
+"Mémoire": [
+"console"
+],
+"sur {}": [
+"console"
+],
+"Carte du Pi": [
+"console"
+],
+"· ⚠ pas monté": [
+"console"
+],
+"libres sur {}{}": [
+"console"
+],
+"Pas monté": [
+"console"
+],
+"Plex": [
+"console"
+],
+"Films et musique": [
+"console"
+],
+"Glances": [
+"console"
+],
+"Surveillance simple": [
+"console"
+],
+"⚠ Arrêté ou en panne :": [
+"console"
+],
+". Va dans « Services du Pi » ou « Conteneurs Docker » pour le relancer.": [
+"console"
+],
+"⬆️ Une mise à jour est prête.": [
+"console"
+],
+"Voir les mises à jour": [
+"console"
+],
+"Bonjour 👋": [
+"console"
+],
+"{} · Console {}": [
+"console"
+],
+"Mes applications": [
+"console"
+],
+"· trouvée sur le NAS :": [
+"console"
+],
+"· aucun zip trouvé": [
+"console"
+],
+"Mettre à jour vers {}": [
+"console"
+],
+"Installée :": [
+"console"
+],
+"Dans ce zip : app PC {}, app Android {}. Ces deux-là se mettent à jour sur chaque appareil (voir plus bas).": [
+"console"
+],
+"Mise à jour en cours…": [
+"console"
+],
+"{} mise(s) à jour disponible(s)": [
+"console"
+],
+"Le Pi est à jour": [
+"console"
+],
+"En cours": [
+"console"
+],
+"Voir la liste": [
+"console"
+],
+"Journal de l'installation": [
+"console"
+],
+"⚠ Nécessaire pour finir la mise à jour.": [
+"console"
+],
+"Utile après une mise à jour du noyau. Tout s'arrête environ 1 minute.": [
+"console"
+],
+"Le Raspberry Pi (système et programmes)": [
+"console"
+],
+"Dernière vérification : {}{}": [
+"console"
+],
+"Redémarrer le Pi": [
+"console"
+],
+"Nettoyage rapide": [
+"console"
+],
+"Vide le cache des paquets, efface les journaux de plus de 30 jours et les images Docker inutilisées.": [
+"console"
+],
+"Nettoyer": [
+"console"
+],
+"Console Pi (cette page)": [
+"console"
+],
+"Serveur SyncMaison (sur le Pi)": [
+"console"
+],
+"Sur ton PC : Documents › Mises à jour Pi": [
+"console"
+],
+"Sur ton PC : Téléchargements": [
+"console"
+],
+"(introuvable)": [
+"console"
+],
+"Dépose le zip d'une nouvelle version dans un de ces dossiers du NAS, puis clique « Vérifier ».": [
+"console"
+],
+"Avant chaque mise à jour, l'ancienne version est gardée. Si la nouvelle ne démarre pas, l'ancienne revient toute seule.": [
+"console"
+],
+"Où déposer les zips": [
+"console"
+],
+"Ces dossiers sont synchronisés par SyncMaison : un zip téléchargé ou copié sur ton PC arrive sur le NAS en moins d'une minute.": [
+"console"
+],
+"Apps des PC et des téléphones": [
+"console"
+],
+"PC Linux": [
+"console"
+],
+": dans le dossier": [
+"console"
+],
+"du zip SyncMaison, lance": [
+"console"
+],
+", puis": [
+"console"
+],
+"systemctl --user restart syncmaison": [
+"console"
+],
+". Vérifie avec": [
+"console"
+],
+"~/.local/bin/syncmaison version": [
+"console"
+],
+"Android": [
+"console"
+],
+": ouvre le nouveau": [
+"console"
+],
+"sur le téléphone et installe-le par-dessus (tes réglages sont gardés).": [
+"console"
+],
+"· swap {} sur {}": [
+"console"
+],
+"· swap {}": [
+"console"
+],
+"{} utilisés sur {} · {} disponibles{}": [
+"console"
+],
+"Linux garde aussi {} de fichiers en cache : c'est normal, il les libère dès qu'une app en a besoin.": [
+"console"
+],
+"Par application": [
+"console"
+],
+"🐳 = conteneur Docker. Les autres noms sont des services du Pi. Pour libérer de la mémoire, redémarre l'app dans « Services du Pi » ou « Conteneurs Docker ».": [
+"console"
+],
+"🏠 Dossiers personnels": [
+"console"
+],
+"📜 Journaux": [
+"console"
+],
+"🗑️ Temporaires": [
+"console"
+],
+"💾 Disques montés": [
+"console"
+],
+"📦 Stockage interne": [
+"console"
+],
+"{} libres": [
+"console"
+],
+"disabled title=\"{}\"": [
+"console"
+],
+"Dossier vide.": [
+"console"
+],
+"Fichiers du Pi": [
+"console"
+],
+"Tu peux effacer seulement dans {}. Les fichiers de SyncMaison se gèrent depuis tes appareils.": [
+"console"
+],
+"Par nom": [
+"console"
+],
+"Les plus gros": [
+"console"
+],
+"Les plus vieux": [
+"console"
+],
+"Calculer la taille des dossiers": [
+"console"
+],
+"Nom": [
+"console"
+],
+"Taille": [
+"console"
+],
+"Modifié": [
+"console"
+],
+"Aucun service trouvé.": [
+"console"
+],
+"Services du Pi": [
+"console"
+],
+"Les programmes installés directement sur le Pi (pas dans Docker).": [
+"console"
+],
+"Une nouvelle version est publiée. La console la télécharge et recrée le conteneur avec les mêmes réglages (l'ancien est remis si ça ne démarre pas).": [
+"console"
+],
+"Tout le groupe se met à jour ensemble (les versions doivent rester pareilles).": [
+"console"
+],
+"Télécharge la nouvelle version et redémarre le conteneur. Tes réglages sont gardés.": [
+"console"
+],
+"Mise à jour…": [
+"console"
+],
+"⬆️ Mettre à jour": [
+"console"
+],
+"Autres": [
+"console"
+],
+"{} nouvelle(s) version(s)": [
+"console"
+],
+"tout est à jour": [
+"console"
+],
+"vérification des versions en cours…": [
+"console"
+],
+"· vérifié {} (toutes les 6 h)": [
+"console"
+],
+"Conteneurs Docker": [
+"console"
+],
+"{} en marche sur {} · {}{}": [
+"console"
+],
+"Vérifier maintenant": [
+"console"
+],
+"{} · version {}": [
+"console"
+],
+"Ouvrir Plex ↗": [
+"console"
+],
+"Lecture": [
+"console"
+],
+"Pause": [
+"console"
+],
+"{} sur {}": [
+"console"
+],
+"Rien en ce moment.": [
+"console"
+],
+"Films": [
+"console"
+],
+"Séries": [
+"console"
+],
+"Musique": [
+"console"
+],
+"Photos": [
+"console"
+],
+"Analyse…": [
+"console"
+],
+"Chercher les nouveautés": [
+"console"
+],
+"En train de jouer": [
+"console"
+],
+"Bibliothèques": [
+"console"
+],
+"Après avoir ajouté des films sur le NAS": [
+"console"
+],
+"Tout actualiser": [
+"console"
+],
+"Pas de conteneur tinyMediaManager trouvé.": [
+"console"
+],
+"Ouvrir tinyMediaManager ↗": [
+"console"
+],
+"Range tes films et séries (titres, affiches, résumés) avant que Plex les affiche.": [
+"console"
+],
+"Son propre bouton « Mettre à jour » reste grisé dans Docker : c'est normal, utilise celui d'ici. Les réglages de tinyMediaManager (dossiers, langue, sources d'infos) se font dans sa propre interface. Après un gros classement, va dans Plex et clique « Tout actualiser ».": [
+"console"
+],
+"Utilisateur": [
+"console"
+],
+"📅 Calendrier": [
+"console"
+],
+"📇 Contacts": [
+"console"
+],
+"Aucun pour l'instant.": [
+"console"
+],
+"Ancien serveur Radicale": [
+"console"
+],
+"Tu ne t'en sers plus. Pour l'enlever :": [
+"console"
+],
+"sudo systemctl disable --now radicale": [
+"console"
+],
+"sudo apt remove radicale": [
+"console"
+],
+". Ses anciennes données restent sur le NAS.": [
+"console"
+],
+"Serveur intégré à SyncMaison · adresse :": [
+"console"
+],
+"Carnets d'adresses et calendriers": [
+"console"
+],
+"Type": [
+"console"
+],
+"Éléments": [
+"console"
+],
+"Relier un appareil": [
+"console"
+],
+": app SyncMaison › carte « Contacts et calendriers » ›": [
+"console"
+],
+". Aucun mot de passe : la clé de l'appareil sert.": [
+"console"
+],
+": app SyncMaison › active l'option « Contacts et calendriers ». Le compte apparaît dans GNOME Contacts et Agenda.": [
+"console"
+],
+"Chaque appareil voit seulement les contacts et calendriers de son utilisateur (page": [
+"console"
+],
+"Compactage…": [
+"console"
+],
+"Compacter": [
+"console"
+],
+"({} utiles)": [
+"console"
+],
+"Aucune base pour l'instant.": [
+"console"
+],
+"celui de CouchDB": [
+"console"
+],
+"celui de ton coffre": [
+"console"
+],
+"Coffres (bases de données)": [
+"console"
+],
+"Base": [
+"console"
+],
+"Documents": [
+"console"
+],
+"Taille sur le disque": [
+"console"
+],
+"« Compacter » libère la place prise par les vieilles versions des notes. Sans risque pour tes notes.": [
+"console"
+],
+"Relier Obsidian sur un nouvel appareil": [
+"console"
+],
+"Dans Obsidian : Paramètres › Modules complémentaires › installe": [
+"console"
+],
+"Self-hosted LiveSync": [
+"console"
+],
+"Adresse du serveur (URI) : {}": [
+"console"
+],
+"Nom d'utilisateur : {}": [
+"console"
+],
+"Mot de passe : celui de CouchDB (variable": [
+"console"
+],
+"du conteneur).": [
+"console"
+],
+"Nom de la base : {}, puis la même phrase de chiffrement que sur tes autres appareils.": [
+"console"
+],
+"Notes Obsidian": [
+"console"
+],
+"Serveur CouchDB du module « Self-hosted LiveSync »{}": [
+"console"
+],
+"Bureau": [
+"console"
+],
+"Images": [
+"console"
+],
+"Paquets .deb": [
+"console"
+],
+"version inconnue": [
+"console"
+],
+"(toi)": [
+"console"
+],
+"{} · {} appareil(s) · {} fichiers · {}": [
+"console"
+],
+"Ton dossier n'est pas encore dans {}": [
+"console"
+],
+"{} → {} (simple renommage sur le NAS, rien n'est copié ni effacé)": [
+"console"
+],
+"Déplacer": [
+"console"
+],
+"Nouvel utilisateur (ex. marie)": [
+"console"
+],
+"Utilisateurs": [
+"console"
+],
+"Chacun a son propre dossier dans {} : fichiers, contacts, calendriers et presse-papier séparés.": [
+"console"
+],
+"Afficher :": [
+"console"
+],
+"Actif": [
+"console"
+],
+"Inactif": [
+"console"
+],
+"{}Dernière synchro : {}": [
+"console"
+],
+"Renommer": [
+"console"
+],
+"Nouvelle clé": [
+"console"
+],
+"Aucun appareil.": [
+"console"
+],
+"{}Code de jumelage en attente · expire {} min": [
+"console"
+],
+"En attente": [
+"console"
+],
+"Nom (ex. téléphone de papa)": [
+"console"
+],
+"Serveur {} · stockage : {} · adresse : {}": [
+"console"
+],
+"Appareils reliés (clés d'accès)": [
+"console"
+],
+"Relier un nouvel appareil": [
+"console"
+],
+"Linux": [
+"console"
+],
+"Téléphone ou tablette Android": [
+"console"
+],
+"Créer": [
+"console"
+],
+"Réglages du serveur": [
+"console"
+],
+"Tri automatique": [
+"console"
+],
+"Pour tout le monde. Chacun choisit dans l’app du téléphone : par pays, par pays et région, ou rien": [
+"console"
+],
+"Garder les anciennes versions": [
+"console"
+],
+"La « sauvegarde » : nombre de jours avant d'effacer une vieille version": [
+"console"
+],
+"Enregistrer redémarre le serveur SyncMaison (quelques secondes).": [
+"console"
+],
+"Sur le NAS": [
+"console"
+],
+"Dossier": [
+"console"
+],
+"Fichiers": [
+"console"
+],
+"Nouvelle clé pour {}": [
+"console"
+],
+"{} est prêt": [
+"console"
+],
+"Sur le PC, installe SyncMaison : dans le dossier": [
+"console"
+],
+", lance": [
+"console"
+],
+"Mets la même phrase secrète que sur les autres appareils de cette personne (chaque utilisateur a la sienne).": [
+"console"
+],
+"{}Copie ces infos maintenant :": [
+"console"
+],
+"la clé ne sera plus jamais affichée": [
+"console"
+],
+"Clé (jeton) de ce PC": [
+"console"
+],
+"Ouvre l'app": [
+"console"
+],
+"› section « Connexion ».": [
+"console"
+],
+"Colle l'adresse publique, l'adresse du Pi et la clé, puis clique ✓.": [
+"console"
+],
+"Relier {}": [
+"console"
+],
+"app SyncMaison › Connexion › « Nouvelle clé »": [
+"console"
+],
+"ouvre l'app SyncMaison": [
+"console"
+],
+"L'ancienne clé arrête de marcher dès que le code est utilisé.": [
+"console"
+],
+"Valide {} minutes, une seule fois. La clé va directement dans l'app : personne n'a à la voir ni à la copier.": [
+"console"
+],
+"Téléphone ou tablette": [
+"console"
+],
+": scanne le code QR avec l'appareil photo, touche « Ouvrir dans l'app SyncMaison », puis « {} ».": [
+"console"
+],
+": {}, entre le code ci-dessus (ou colle ce lien) :": [
+"console"
+],
+"Code pour {}": [
+"console"
+],
+"Dans l'app SyncMaison du téléphone ou de la tablette, entre ce code puis touche « Relier ».": [
+"console"
+],
+"Valide {} minutes, une seule fois. Si tu n'as pas encore l'app : installe": [
+"console"
+],
+"(il est dans tes Téléchargements synchronisés).": [
+"console"
+],
+"Confirmer": [
+"console"
+],
+"Copié": [
+"console"
+],
+"Arrêter {} ?": [
+"console"
+],
+"Démarrage": [
+"console"
+],
+"Arrêt": [
+"console"
+],
+"Redémarrage": [
+"console"
+],
+"C'est fait": [
+"console"
+],
+"Journal de {}": [
+"console"
+],
+"(vide)": [
+"console"
+],
+"Plex cherche les nouveautés": [
+"console"
+],
+"Mot de passe de {}": [
+"console"
+],
+"Nouveau mot de passe (8 car. min.)": [
+"console"
+],
+"Changer": [
+"console"
+],
+"Pense à le changer aussi dans DAVx⁵ et tes autres appareils.": [
+"console"
+],
+"Supprimer le compte « {} » ? Ses contacts et calendriers restent sur le disque, mais plus personne ne pourra s'y connecter.": [
+"console"
+],
+"Compte supprimé": [
+"console"
+],
+"Compactage lancé": [
+"console"
+],
+"Retirer « {} » ? Sa clé ne marchera plus et il arrêtera de se synchroniser. Ses fichiers restent sur l'appareil et sur le NAS.": [
+"console"
+],
+"{} retiré": [
+"console"
+],
+"Renommer {}": [
+"console"
+],
+"La clé ne change pas : l'appareil continue de se synchroniser sans rien faire. L'app garde son propre nom (pour ne rien déplacer, comme le dossier « Appareil photo »).": [
+"console"
+],
+"Déplacer ton dossier SyncMaison dans le dossier des utilisateurs ? C'est un simple renommage sur le NAS : rien n'est copié ni effacé. La synchro s'arrête quelques secondes, et la console cherchera ensuite les mises à jour dans le nouveau dossier.": [
+"console"
+],
+"Déplacement…": [
+"console"
+],
+"Dossier déplacé : {}": [
+"console"
+],
+"Donner une nouvelle clé à « {} » ? Un code s'affichera : entre-le (ou scanne-le) sur cet appareil.": [
+"console"
+],
+"Calcul…": [
+"console"
+],
+"Trop long : certaines tailles manquent": [
+"console"
+],
+"Supprimer définitivement {} élément(s) ? {}{} Il n'y a pas de corbeille sur le Pi.": [
+"console"
+],
+"{} supprimé(s), {} libérés": [
+"console"
+],
+"· {} erreur(s)": [
+"console"
+],
+"Vérification (jusqu'à 1 min)…": [
+"console"
+],
+"Installer {} mise(s) à jour sur le Pi ? Ça peut prendre plusieurs minutes. Tes services restent en marche pendant ce temps (certains redémarrent tout seuls).": [
+"console"
+],
+"Mise à jour lancée, tu peux suivre le journal ici": [
+"console"
+],
+"Redémarrer le Raspberry Pi maintenant ? Plex, la synchro, tes contacts et cette page seront coupés environ 1 minute.": [
+"console"
+],
+"Le Pi redémarre. La page se rechargera dans 90 secondes.": [
+"console"
+],
+"Nettoyage…": [
+"console"
+],
+"{} libérés sur la carte": [
+"console"
+],
+"Nettoyage terminé": [
+"console"
+],
+"libérés sur la carte du Pi.": [
+"console"
+],
+"Mettre à jour {} vers {} ? Le service redémarre tout seul après (coupure de quelques secondes). Tu peux suivre le journal dans « Mises à jour ».": [
+"console"
+],
+"Mise à jour lancée : journal dans « Mises à jour »": [
+"console"
+],
+"Mettre à jour « {} » ? La console télécharge la nouvelle version, puis redémarre le ou les conteneurs (coupure de quelques secondes). Tes réglages et tes données sont gardés.": [
+"console"
+],
+"Mise à jour lancée : le journal s'affiche ici": [
+"console"
+],
+"la Console Pi": [
+"console"
+],
+"le serveur SyncMaison": [
+"console"
+],
+"Mettre à jour {} vers la version {} ? Fichier : {} N'installe que des zips que tu as toi-même déposés.": [
+"console"
+],
+"Console mise à jour : elle redémarre, la page va se recharger…": [
+"console"
+],
+"SyncMaison {} installé et redémarré": [
+"console"
+],
+"Code annulé": [
+"console"
+],
+"Réglages enregistrés, SyncMaison redémarré": [
+"console"
+],
+"Enregistré, mais le redémarrage a échoué :": [
+"console"
+],
+"Compte {} créé": [
+"console"
+],
+"Mot de passe changé": [
+"console"
+],
+"Renommé en {}": [
+"console"
+],
+"Utilisateur {} créé : {}": [
+"console"
+],
+"Code à 6 chiffres": [
+"console"
+],
+"Langue": [
+"console"
+],
+"Fermer": [
+"console"
+],
+"Ton Raspberry Pi 5 à la maison": [
+"console"
+],
+"🏠 Accueil": [
+"console"
+],
+"🔄 SyncMaison": [
+"console"
+],
+"🎬 Plex": [
+"console"
+],
+"🎞️ tinyMediaManager": [
+"console"
+],
+"📇 Contacts et calendriers": [
+"console"
+],
+"📝 Notes Obsidian": [
+"console"
+],
+"📦 Conteneurs Docker": [
+"console"
+],
+"⚙️ Services du Pi": [
+"console"
+],
+"🧠 Mémoire": [
+"console"
+],
+"📁 Fichiers du Pi": [
+"console"
+],
+"⬆️ Mises à jour": [
+"console"
+],
+"Se déconnecter": [
+"console"
+],
+"dossier du système": [
+"console"
+],
+"Téléchargement de {}:{}…": [
+"console"
+],
+"Arrêt de l'ancien conteneur (gardé de côté au cas où)…": [
+"console"
+],
+"conteneur inconnu": [
+"console"
+],
+"mise à jour introuvable (le fichier a peut-être changé)": [
+"console"
+],
+"service inconnu": [
+"console"
+],
+"action inconnue": [
+"console"
+],
+"le téléchargement de la nouvelle image a échoué (rien n'a été changé)": [
+"console"
+],
+"Création du nouveau conteneur avec les mêmes réglages…": [
+"console"
+],
+"une mise à jour est déjà en cours": [
+"console"
+],
+"impossible de lancer la mise à jour : {}": [
+"console"
+],
+"groupe inconnu": [
+"console"
+],
+"ce conteneur n'a pas été créé avec docker compose (ou son fichier a bougé) : la console ne sait pas le recréer": [
+"console"
+],
+"une mise à jour de ce groupe est déjà en cours": [
+"console"
+],
+"bibliothèque inconnue": [
+"console"
+],
+"Radicale n'utilise pas de fichier de mots de passe (auth = {})": [
+"console"
+],
+"nom invalide (lettres, chiffres, . _ - seulement)": [
+"console"
+],
+"mot de passe trop court (8 caractères minimum)": [
+"console"
+],
+"utilisateur inconnu": [
+"console"
+],
+"base inconnue": [
+"console"
+],
+"texte trop long pour le code QR": [
+"console"
+],
+"nom invalide (lettres, chiffres, espaces, . _ - seulement)": [
+"console"
+],
+"mets d'abord le serveur SyncMaison à jour (1.13 ou plus)": [
+"console"
+],
+"appareil inconnu": [
+"console"
+],
+"le nom « {} » est déjà pris": [
+"console"
+],
+"attends la fin de la mise à jour avant de redémarrer": [
+"console"
+],
+"Cache des paquets vidé": [
+"console"
+],
+"Cache des paquets : échec": [
+"console"
+],
+"Journaux de plus de 30 jours effacés": [
+"console"
+],
+"Journaux : échec": [
+"console"
+],
+"Session de l'utilisateur {}": [
+"console"
+],
+"chemin invalide": [
+"console"
+],
+"géré par SyncMaison ou Radicale (efface-le depuis un PC ou l'app)": [
+"console"
+],
+"dossier introuvable": [
+"console"
+],
+"rien à supprimer": [
+"console"
+],
+"fichiers copiés, mais redémarrage impossible : {}": [
+"console"
+],
+"le zip n'a pas le serveur": [
+"console"
+],
+"commande introuvable : {}": [
+"console"
+],
+"trop long, abandonné": [
+"console"
+],
+"échec de systemctl {}": [
+"console"
+],
+"Docker ne répond pas ({})": [
+"console"
+],
+"version épinglée": [
+"console"
+],
+"⚠ {} : je remets l'ancien.": [
+"console"
+],
+"Plex répond {}": [
+"console"
+],
+"Plex ne répond pas ({})": [
+"console"
+],
+"htpasswd a échoué": [
+"console"
+],
+"CouchDB ne répond pas ({})": [
+"console"
+],
+"SyncMaison n'est pas installé sur ce Pi": [
+"console"
+],
+"impossible de créer le dossier : {}": [
+"console"
+],
+"paquet inconnu": [
+"console"
+],
+"Images Docker inutilisées : {} Mo libérés": [
+"console"
+],
+"c'est un disque monté": [
+"console"
+],
+"dossier personnel d'un compte": [
+"console"
+],
+"accès refusé": [
+"console"
+],
+"« {} » ne peut pas être supprimé : {}": [
+"console"
+],
+"« {} » n'existe plus": [
+"console"
+],
+"piadmin.py abîmé dans le zip ({})": [
+"console"
+],
+"la nouvelle version ne démarre pas, l'ancienne a été remise.\n": [
+"console"
+],
+"trop gros": [
+"console"
+],
+"requête invalide": [
+"console"
+],
+"type inconnu": [
+"console"
+],
+"vérification en cours": [
+"console"
+],
+"le nouveau conteneur ne reste pas en marche": [
+"console"
+],
+"le zip n'a pas {}": [
+"console"
+],
+"accès réservé au réseau de la maison": [
+"console"
+],
+"trop d'essais, attends 15 minutes": [
+"console"
+],
+"{} abîmé dans le zip ({})": [
+"console"
+],
+"mot de passe ou code incorrect": [
+"console"
+],
+"mot de passe incorrect": [
+"console"
+],
+" (Pi seulement)": [
+"console"
+],
+"registre injoignable": [
+"console"
+],
+"image construite sur le Pi": [
+"console"
+],
+"requête refusée (CSRF)": [
+"console"
+]
+}

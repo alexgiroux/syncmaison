@@ -1,0 +1,855 @@
+"""Application graphique SyncMaison (GTK 4 + libadwaita, style GNOME).
+
+  syncmaison fenetre                     fenêtre principale (ou assistant au premier lancement)
+  python3 -m syncmaison.fenetre --question-apps   (utilisé par le service) : « Installer ces apps ? »
+"""
+from __future__ import annotations
+from .langue import T
+
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+
+from . import __version__  # noqa: E402
+from .config import (ADRESSE_LOCALE_DEFAUT, DOSSIER_DONNEES, DOSSIERS_XDG, FICHIER_CONFIG,  # noqa: E402
+                     Config, resoudre_dossiers, sauver)
+
+ID_APP = "io.github.syncmaison.SyncMaison"
+FICHIER_STATUT = DOSSIER_DONNEES / "statut.json"
+FICHIER_APPS = DOSSIER_DONNEES / "apps.json"
+FICHIER_BT = DOSSIER_DONNEES / "bluetooth.json"
+
+DOSSIERS = {  # identifiant -> (titre, icône)
+    "bureau": (T("Bureau"), "user-desktop-symbolic"),
+    "documents": (T("Documents"), "folder-documents-symbolic"),
+    "musique": (T("Musique"), "folder-music-symbolic"),
+    "images": (T("Images"), "folder-pictures-symbolic"),
+    "videos": (T("Vidéos"), "folder-videos-symbolic"),
+    "telechargements": (T("Téléchargements"), "folder-download-symbolic"),
+}
+SOURCES = {"apt": T("Paquet Ubuntu"), "apt-app": T("Application Ubuntu"), "snap": "Snap", "flatpak": "Flatpak"}
+
+
+def systemctl(*args):
+    subprocess.run(["systemctl", "--user", *args], check=False, capture_output=True)
+
+
+def lire_json(chemin: Path) -> dict:
+    try:
+        return json.loads(chemin.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def heure(t: float) -> str:
+    return time.strftime("%H h %M", time.localtime(t))
+
+
+def diagnostiquer(config: Config, erreur: Exception) -> str:
+    """Transforme une erreur de connexion en conseil compréhensible."""
+    import requests
+    from urllib.parse import urlsplit
+    texte = str(erreur)
+    if "code invalide" in texte or "expiré" in texte:
+        return T("Ce code ne marche pas ou il a expiré (15 minutes, une seule fois). Crée-en un nouveau dans la Console Pi.")
+    if "trop d'essais" in texte:
+        return T("Trop d'essais ratés : attends 10 minutes, puis crée un nouveau code dans la Console Pi.")
+    if "jeton invalide" in texte or "401" in texte:
+        return T("Le serveur répond, mais refuse ce jeton. Vérifie-le, ou crée-en un nouveau sur le Pi.")
+    u = urlsplit(config.serveur)
+    if u.scheme == "https" and config.adresse_locale:
+        hote = config.adresse_locale if ":" in config.adresse_locale else f"{config.adresse_locale}:{u.port or 8770}"
+        try:
+            requests.get(f"http://{hote}/", timeout=3)
+            return (T("Le serveur répond, mais il n'a pas encore le HTTPS.\n\n"
+                    f"Mets « http://{hote} » comme adresse publique pour l'instant, "
+                    "puis lance « sudo ./activer-https.sh » sur le Pi pour la synchro hors de la maison."))
+        except requests.RequestException:
+            pass
+    return T(f"Vérifie l'adresse et que le serveur tourne sur le Pi.\n\nDétail : {texte[:300]}")
+
+
+# --------------------------------------------------------------------------
+# Assistant de premier lancement
+# --------------------------------------------------------------------------
+class Assistant(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="SyncMaison", default_width=520, default_height=640)
+        self.toasts = Adw.ToastOverlay()
+        self.nav = Adw.NavigationView()
+        self.toasts.set_child(self.nav)
+        self.set_content(self.toasts)
+        self.nav.add(self._page_bienvenue())
+        self.nav.add(self._page_connexion())
+
+    def _page_bienvenue(self):
+        statut = Adw.StatusPage(
+            icon_name="emblem-synchronizing-symbolic", title=T("Bienvenue dans SyncMaison"),
+            description=T("Tes dossiers, tes applications, tes réglages et tes Wi-Fi, "
+                        "pareils sur tous tes ordinateurs, et gardés en sécurité sur ton NAS."))
+        bouton = Gtk.Button(label=T("Commencer"), halign=Gtk.Align.CENTER)
+        bouton.add_css_class("suggested-action")
+        bouton.add_css_class("pill")
+        bouton.connect("clicked", lambda *_: self.nav.push_by_tag("connexion"))
+        statut.set_child(bouton)
+        vue = Adw.ToolbarView()
+        vue.add_top_bar(Adw.HeaderBar(show_title=False))
+        vue.set_content(statut)
+        return Adw.NavigationPage(child=vue, title=T("Bienvenue"), tag="bienvenue")
+
+    def _page_connexion(self):
+        page = Adw.PreferencesPage()
+        groupe = Adw.PreferencesGroup(
+            title=T("Ton serveur"),
+            description=T("Dans la Console Pi › SyncMaison › « Relier un nouvel appareil », choisis "
+                        "« PC Ubuntu ». Entre le code affiché (15 minutes, une seule fois) ou colle "
+                        "l'adresse de la page ouverte par le code QR."))
+        self.e_jeton = Adw.EntryRow(title=T("Code de jumelage (ex. ABCD-EFGH) ou lien"))
+        self.e_jeton.connect("changed", self._code_change)
+        self.e_serveur = Adw.EntryRow(title=T("Adresse publique (ex. https://maison.duckdns.org:8770)"))
+        self.e_locale = Adw.EntryRow(title=T("Adresse du Pi à la maison"), text=ADRESSE_LOCALE_DEFAUT)
+        for r in (self.e_jeton, self.e_serveur, self.e_locale):
+            groupe.add(r)
+        page.add(groupe)
+        wifi = Adw.PreferencesGroup(
+            title=T("Phrase secrète"),
+            description=T("Elle chiffre tes mots de passe Wi-Fi et ton presse-papier. Mets la même sur tous "
+                        "tes appareils (chaque utilisateur a la sienne). Le Pi et le NAS ne la connaissent jamais."))
+        self.e_phrase = Adw.PasswordEntryRow(title=T("Phrase secrète"))
+        wifi.add(self.e_phrase)
+        page.add(wifi)
+
+        self.bouton = Gtk.Button(label=T("Se connecter"), halign=Gtk.Align.CENTER, margin_top=12)
+        self.bouton.add_css_class("suggested-action")
+        self.bouton.add_css_class("pill")
+        self.bouton.connect("clicked", self._connecter)
+        g = Adw.PreferencesGroup()
+        g.add(self.bouton)
+        page.add(g)
+        vue = Adw.ToolbarView()
+        vue.add_top_bar(Adw.HeaderBar())
+        vue.set_content(page)
+        return Adw.NavigationPage(child=vue, title=T("Connexion"), tag="connexion")
+
+    def _code_change(self, *_):
+        """Lien collé : on remplit l'adresse et on ne garde que le code."""
+        from .api import analyser_jumelage
+        texte = self.e_jeton.get_text()
+        code, serveur, locale = analyser_jumelage(texte)
+        if serveur and code:
+            self.e_serveur.set_text(serveur)
+            if locale:
+                self.e_locale.set_text(locale)
+            GLib.idle_add(self.e_jeton.set_text, code)
+
+    def _connecter(self, *_):
+        from .api import est_code
+        saisie = self.e_jeton.get_text().strip()
+        config = Config(
+            serveur=self.e_serveur.get_text().strip().rstrip("/"),
+            jeton=saisie,
+            nom_appareil=os.uname().nodename,
+            adresse_locale=self.e_locale.get_text().strip(),
+            phrase_wifi=self.e_phrase.get_text(),
+        )
+        if not config.serveur.startswith(("https://", "http://")) or not saisie:
+            self.toasts.add_toast(Adw.Toast(title=T("Il manque le code ou l'adresse (https://…)")))
+            return
+        if not config.phrase_wifi:
+            self.toasts.add_toast(Adw.Toast(title=T("Entre la phrase secrète (la même que sur tes autres appareils)")))
+            return
+        self.bouton.set_sensitive(False)
+        self.bouton.set_label(T("Connexion…"))
+
+        def essai():
+            from .principal import creer_api
+            try:
+                api = creer_api(config, 15)
+                if est_code(saisie):  # code de jumelage : la clé arrive directement du Pi
+                    d = api.appairer(saisie)
+                    config.jeton = d["jeton"]
+                    config.nom_appareil = d.get("appareil") or config.nom_appareil
+                mode = api.choisir()
+                GLib.idle_add(self._reussi, config, mode)
+            except Exception as e:
+                GLib.idle_add(self._echec, diagnostiquer(config, e))
+        threading.Thread(target=essai, daemon=True).start()
+
+    def _echec(self, message):
+        self.bouton.set_sensitive(True)
+        self.bouton.set_label(T("Se connecter"))
+        dialogue = Adw.AlertDialog(heading=T("Connexion impossible"), body=message)
+        dialogue.add_response("ok", "OK")
+        dialogue.present(self)
+
+    def _reussi(self, config, mode):
+        sauver(config)
+        systemctl("enable", "syncmaison.service")
+        systemctl("restart", "syncmaison.service")  # relit la nouvelle configuration
+        app = self.get_application()
+        FenetrePrincipale(app).present()
+        self.close()
+
+
+# --------------------------------------------------------------------------
+# Fenêtre principale
+# --------------------------------------------------------------------------
+class FenetrePrincipale(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="SyncMaison", default_width=560, default_height=760)
+        self.config = Config.charger()
+        self.toasts = Adw.ToastOverlay()
+
+        entete = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="SyncMaison", subtitle=f"{self.config.nom_appareil} · version {__version__}"))
+        rafraichir = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=T("Synchroniser maintenant"))
+        rafraichir.connect("clicked", self._maintenant)
+        entete.pack_start(rafraichir)
+        menu = Gio.Menu()
+        menu.append(T("Reconfigurer ce PC"), "app.reconfigurer")
+        menu.append(T("À propos de SyncMaison"), "app.apropos")
+        entete.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=T("Menu")))
+
+        self.page = Adw.PreferencesPage()
+        self._groupe_etat()
+        self._groupe_apps()
+        self._groupe_bluetooth()
+        self._groupe_dossiers()
+        self._groupe_options()
+        self._groupe_connexion()
+
+        vue = Adw.ToolbarView()
+        vue.add_top_bar(entete)
+        self.banniere = Adw.Banner(title=T("Le serveur est injoignable. Nouvel essai bientôt."))
+        vue.add_top_bar(self.banniere)
+        vue.set_content(self.page)
+        self.toasts.set_child(vue)
+        self.set_content(self.toasts)
+
+        self._rafraichir()
+        GLib.timeout_add_seconds(2, self._rafraichir)
+
+    # -- groupes ---------------------------------------------------------------
+    def _groupe_etat(self):
+        g = Adw.PreferencesGroup()
+        self.ligne_etat = Adw.ActionRow(title=T("Chargement…"))
+        self.icone_etat = Gtk.Image(icon_name="emblem-synchronizing-symbolic", pixel_size=32)
+        self.ligne_etat.add_prefix(self.icone_etat)
+        g.add(self.ligne_etat)
+        self.activite = Adw.ExpanderRow(title=T("Activité récente"), subtitle=T("Rien pour l'instant"))
+        self.lignes_activite: list[Gtk.Widget] = []
+        g.add(self.activite)
+        self.page.add(g)
+
+    def _groupe_apps(self):
+        self.g_apps = Adw.PreferencesGroup(
+            title=T("Applications proposées"),
+            description=T("Installées sur tes autres ordinateurs. Rien ne s'installe sans ton accord."))
+        self.lignes_apps: list[Gtk.Widget] = []
+        self.cle_apps = None
+        self.propositions: list[dict] = []
+        boite = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
+        tout_ignorer = Gtk.Button(label=T("Tout ignorer"))
+        tout_ignorer.add_css_class("flat")
+        tout_ignorer.connect("clicked", self._tout_ignorer)
+        self.b_tout_installer = Gtk.Button(label=T("Tout installer"))
+        self.b_tout_installer.add_css_class("suggested-action")
+        self.b_tout_installer.connect("clicked", lambda *_: self._installer_liste(list(self.propositions)))
+        boite.append(tout_ignorer)
+        boite.append(self.b_tout_installer)
+        self.g_apps.set_header_suffix(boite)
+        self.page.add(self.g_apps)
+
+    def _groupe_bluetooth(self):
+        self.g_bt = Adw.PreferencesGroup(
+            title=T("Appareils Bluetooth à jumeler"),
+            description=T("Déjà jumelés sur ton autre PC. Mets l'appareil en mode jumelage, puis clique « Jumeler »."))
+        self.lignes_bt: list[Gtk.Widget] = []
+        self.cle_bt = None
+        self.g_bt.set_visible(False)
+        self.page.add(self.g_bt)
+
+    def _jumeler(self, bouton, appareil):
+        from .bluetooth import jumeler
+        bouton.set_sensitive(False)
+        bouton.set_label(T("Recherche…"))
+
+        def travail():
+            ok, message = jumeler(appareil["mac"])
+            GLib.idle_add(self._apres_jumelage, bouton, appareil, ok, message)
+        threading.Thread(target=travail, daemon=True).start()
+
+    def _apres_jumelage(self, bouton, appareil, ok, message):
+        if ok:
+            self.toasts.add_toast(Adw.Toast(title=T(f"{appareil['nom']} est jumelé")))
+            self._retirer_bt(appareil, refuser=False)
+            self._maintenant()
+        else:
+            bouton.set_sensitive(True)
+            bouton.set_label(T("Réessayer"))
+            dialogue = Adw.AlertDialog(heading=T(f"Jumelage de {appareil['nom']} impossible"), body=message)
+            dialogue.add_response("ok", "OK")
+            dialogue.present(self)
+
+    def _retirer_bt(self, appareil, refuser=True):
+        etat = lire_json(FICHIER_BT)
+        etat["en_attente"] = [a for a in etat.get("en_attente", []) if a["ident"] != appareil["ident"]]
+        if refuser:
+            etat.setdefault("refuses", []).append(appareil["ident"])
+        tmp = FICHIER_BT.with_suffix(".tmp")
+        tmp.write_text(json.dumps(etat, indent=1))
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, FICHIER_BT)
+        self._rafraichir()
+
+    def _rafraichir_bt(self):
+        attente = lire_json(FICHIER_BT).get("en_attente", [])
+        cle = json.dumps(attente, sort_keys=True)
+        if cle == self.cle_bt:
+            return
+        self.cle_bt = cle
+        for w in self.lignes_bt:
+            self.g_bt.remove(w)
+        self.lignes_bt = []
+        for a in attente:
+            r = Adw.ActionRow(title=GLib.markup_escape_text(a["nom"]), subtitle=T(f"Jumelé sur {a['appareil']}"))
+            icone = f"{a['icone']}-symbolic" if a.get("icone") else "bluetooth-active-symbolic"
+            r.add_prefix(Gtk.Image(icon_name=icone))
+            ignorer = Gtk.Button(label=T("Ignorer"), valign=Gtk.Align.CENTER)
+            ignorer.add_css_class("flat")
+            ignorer.connect("clicked", lambda _b, a=a: self._retirer_bt(a))
+            bouton = Gtk.Button(label=T("Jumeler"), valign=Gtk.Align.CENTER)
+            bouton.add_css_class("suggested-action")
+            bouton.connect("clicked", self._jumeler, a)
+            r.add_suffix(ignorer)
+            r.add_suffix(bouton)
+            self.g_bt.add(r)
+            self.lignes_bt.append(r)
+        self.g_bt.set_visible(bool(attente))
+
+    def _groupe_dossiers(self):
+        g = Adw.PreferencesGroup(title=T("Dossiers synchronisés"))
+        tous = resoudre_dossiers({i: "auto" for i in DOSSIERS_XDG})
+        for ident, (titre, icone) in DOSSIERS.items():
+            reglage = self.config.reglages_dossiers.get(ident, "auto")
+            chemin = self.config.dossiers.get(ident) or tous.get(ident)
+            row = Adw.SwitchRow(title=titre, subtitle=str(chemin or T("introuvable sur ce PC")),
+                                active=reglage != "non")
+            row.add_prefix(Gtk.Image(icon_name=icone))
+            row.connect("notify::active", self._changer_dossier, ident, reglage)
+            g.add(row)
+        self.page.add(g)
+
+    def _groupe_options(self):
+        g = Adw.PreferencesGroup(title=T("Synchroniser aussi"))
+        options = [
+            ("sync_apps", T("Applications"), T("Te proposer les apps installées sur tes autres PC"), "view-app-grid-symbolic"),
+            ("sync_parametres", T("Réglages GNOME"), T("Thème, fond d'écran, dock, raccourcis…"), "preferences-desktop-appearance-symbolic"),
+            ("sync_wifi", T("Réseaux Wi-Fi"), T("Mots de passe chiffrés avec ta phrase secrète"), "network-wireless-symbolic"),
+            ("sync_bluetooth", T("Appareils Bluetooth"), T("Te proposer de jumeler ceux de tes autres PC"), "bluetooth-active-symbolic"),
+            ("sync_presse_papier", T("Presse-papier"), T("Copier ici, coller sur tes autres appareils (chiffré)"),
+             "edit-paste-symbolic"),
+            ("sync_contacts", T("Contacts et calendriers"), T("Dans Agenda et Contacts de GNOME (gardés sur ton NAS)"),
+             "x-office-calendar-symbolic"),
+            ("touches_f_locales", T("Garder les touches F1 à F12 propres à ce PC"),
+             T("Les raccourcis avec F1…F12 ne sont pas copiés entre tes PC"), "input-keyboard-symbolic"),
+        ]
+        for attr, titre, sous_titre, icone in options:
+            row = Adw.SwitchRow(title=titre, subtitle=sous_titre, active=getattr(self.config, attr))
+            row.add_prefix(Gtk.Image(icon_name=icone))
+            row.connect("notify::active", self._changer_option, attr)
+            g.add(row)
+            if attr == "sync_wifi":
+                self.ligne_wifi = row
+        # Mises à jour (zip déposé sur le NAS).
+        self.ligne_maj = Adw.ActionRow(title=T("Mises à jour"), subtitle=T(f"Version {__version__} installée"))
+        self.ligne_maj.add_prefix(Gtk.Image(icon_name="software-update-available-symbolic"))
+        self.b_maj = Gtk.Button(label=T("Vérifier"), valign=Gtk.Align.CENTER)
+        self.b_maj.connect("clicked", self._verifier_maj)
+        self.ligne_maj.add_suffix(self.b_maj)
+        self.maj_dispo = None
+        g.add(self.ligne_maj)
+        # Langue de l'application
+        from . import langue
+        self.codes_langues = [""] + list(langue.disponibles())
+        noms = [T("Langue du système")] + list(langue.disponibles().values())
+        ligne_langue = Adw.ComboRow(title=T("Langue"), model=Gtk.StringList.new(noms),
+                                    selected=self.codes_langues.index(self.config.langue)
+                                    if self.config.langue in self.codes_langues else 0)
+        ligne_langue.add_prefix(Gtk.Image(icon_name="preferences-desktop-locale-symbolic"))
+        ligne_langue.connect("notify::selected", self._changer_langue)
+        g.add(ligne_langue)
+        # Internet mobile (aussi dans le menu Wi-Fi de la barre du haut).
+        self.ligne_tel = Adw.ActionRow(title=T("Internet mobile"),
+                                       subtitle=T("Allume le partage du téléphone par Bluetooth et s'y connecte"))
+        self.ligne_tel.add_prefix(Gtk.Image(icon_name="network-wireless-hotspot-symbolic"))
+        self.b_tel = Gtk.Button(label=T("Connecter"), valign=Gtk.Align.CENTER)
+        self.b_tel.connect("clicked", self._internet_telephone)
+        self.ligne_tel.add_suffix(self.b_tel)
+        g.add(self.ligne_tel)
+        # Phrase secrète Wi-Fi : sans elle, le Wi-Fi n'est pas synchronisé.
+        self.e_phrase = Adw.PasswordEntryRow(title=T("Phrase secrète Wi-Fi (la même sur tous tes PC)"),
+                                             show_apply_button=True)
+        self.e_phrase.connect("apply", self._changer_phrase)
+        g.add(self.e_phrase)
+        self._afficher_etat_phrase()
+        self.page.add(g)
+
+    def _montrer_maj(self, version):
+        self.maj_dispo = version
+        self.b_maj.set_sensitive(True)
+        if version:
+            self.ligne_maj.set_subtitle(T(f"Version {version} disponible (tu as la {__version__})"))
+            self.b_maj.set_label(T("Installer"))
+            self.b_maj.add_css_class("suggested-action")
+        else:
+            self.ligne_maj.set_subtitle(T(f"Version {__version__} installée · à jour"))
+            self.b_maj.set_label(T("Vérifier"))
+            self.b_maj.remove_css_class("suggested-action")
+
+    def _verifier_maj(self, *_):
+        from .majs import nouvelle_version, telecharger_et_installer
+        from .principal import creer_api
+        api = creer_api(self.config, 30)
+        self.b_maj.set_sensitive(False)
+        installer = self.maj_dispo is not None
+        self.ligne_maj.set_subtitle(T("Installation…") if installer else T("Vérification…"))
+
+        def travail():
+            try:
+                api.choisir()
+                if installer:
+                    v = telecharger_et_installer(api)
+                    GLib.idle_add(self._maj_installee, v)
+                else:
+                    GLib.idle_add(self._montrer_maj, nouvelle_version(api))
+            except Exception as e:
+                GLib.idle_add(self._maj_erreur, str(e))
+        threading.Thread(target=travail, daemon=True).start()
+
+    def _internet_telephone(self, *_):
+        from .partage import ErreurPartage, _etat, executer
+        self.b_tel.set_sensitive(False)
+        phrase = self.config.phrase_wifi
+        commande = "ETEINDRE" if _etat().get("actif") else "ALLUMER"
+
+        def etape(t):
+            GLib.idle_add(self.ligne_tel.set_subtitle, t)
+
+        def travail():
+            try:
+                m = executer(phrase, commande, etape)
+            except (ErreurPartage, OSError, subprocess.TimeoutExpired) as e:
+                m = str(e) or e.__class__.__name__
+            GLib.idle_add(self.ligne_tel.set_subtitle, m)
+            GLib.idle_add(self.b_tel.set_label, T("Couper") if _etat().get("actif") else T("Connecter"))
+            GLib.idle_add(self.b_tel.set_sensitive, True)
+        threading.Thread(target=travail, daemon=True).start()
+
+    def _maj_erreur(self, message):
+        self._montrer_maj(self.maj_dispo)
+        dialogue = Adw.AlertDialog(heading=T("Mise à jour impossible"), body=message)
+        dialogue.add_response("ok", "OK")
+        dialogue.present(self)
+
+    def _maj_installee(self, version):
+        dialogue = Adw.AlertDialog(heading=T(f"SyncMaison {version} est installé"),
+                                   body=T("L'application va redémarrer."))
+        dialogue.add_response("ok", T("Redémarrer"))
+        dialogue.connect("response", lambda *_: os.execv(str(Path.home() / ".local/bin/syncmaison"),
+                                                         ["syncmaison", "fenetre"]))
+        dialogue.present(self)
+
+    def _afficher_etat_phrase(self):
+        if self.config.phrase_wifi:
+            self.ligne_wifi.set_subtitle(T("Mots de passe chiffrés avec ta phrase secrète"))
+            self.e_phrase.set_title(T("Phrase secrète Wi-Fi : enregistrée (tape-la pour la changer)"))
+            self.e_phrase.remove_css_class("warning")
+        else:
+            self.ligne_wifi.set_subtitle(T("⚠ Inactif : entre ta phrase secrète ci-dessous"))
+            self.e_phrase.set_title(T("Phrase secrète Wi-Fi (la même sur tous tes PC)"))
+            self.e_phrase.add_css_class("warning")
+
+    def _changer_phrase(self, row):
+        phrase = row.get_text()
+        if not phrase:
+            return
+        self.config.phrase_wifi = phrase
+        row.set_text("")
+        self._afficher_etat_phrase()
+        self._enregistrer(T("Phrase secrète enregistrée, Wi-Fi activé"))
+
+    def _groupe_connexion(self):
+        g = Adw.PreferencesGroup(title=T("Connexion"))
+        for attr, titre in (("serveur", T("Adresse publique")), ("adresse_locale", T("Adresse du Pi à la maison"))):
+            row = Adw.EntryRow(title=titre, text=getattr(self.config, attr), show_apply_button=True)
+            row.connect("apply", self._changer_adresse, attr)
+            g.add(row)
+        code = Adw.EntryRow(title=T("Nouvelle clé : code de jumelage (Console Pi › Nouvelle clé)"),
+                            show_apply_button=True)
+        code.connect("apply", self._nouvelle_cle)
+        g.add(code)
+        for titre, valeur in ((T("Ce PC"), self.config.nom_appareil),
+                              (T("Anciennes versions"), T("Gardées 60 jours sur le NAS, dans « versions »"))):
+            row = Adw.ActionRow(title=titre, subtitle=valeur)
+            row.add_css_class("property")
+            g.add(row)
+        self.page.add(g)
+
+    def _nouvelle_cle(self, row):
+        from .api import Api, analyser_jumelage, est_code
+        saisie, _, _ = analyser_jumelage(row.get_text())
+        if not est_code(saisie):
+            self.toasts.add_toast(Adw.Toast(title=T("Entre le code à 8 caractères de la Console Pi")))
+            return
+        row.set_sensitive(False)
+
+        def essai():
+            try:
+                d = Api(self.config.serveur, "", 15, self.config.adresse_locale).appairer(saisie)
+                GLib.idle_add(fini, d, None)
+            except Exception as e:
+                GLib.idle_add(fini, None, diagnostiquer(self.config, e))
+
+        def fini(d, erreur):
+            row.set_sensitive(True)
+            row.set_text("")
+            if erreur:
+                self.toasts.add_toast(Adw.Toast(title=erreur[:120], timeout=6))
+                return
+            self.config.jeton = d["jeton"]
+            try:  # le compte GNOME garde l'ancienne clé : il sera recréé avec la nouvelle
+                from . import goa
+                for chemin in goa.comptes():
+                    goa.retirer(chemin)
+            except Exception:
+                pass
+            self._enregistrer(T("Nouvelle clé enregistrée"))
+        threading.Thread(target=essai, daemon=True).start()
+
+    def _changer_adresse(self, row, attr):
+        valeur = row.get_text().strip().rstrip("/")
+        if attr == "serveur" and not valeur.startswith(("https://", "http://")):
+            self.toasts.add_toast(Adw.Toast(title=T("L'adresse doit commencer par https://")))
+            return
+        setattr(self.config, attr, valeur)
+        self._enregistrer(T("Adresse enregistrée"))
+
+    # -- actions -----------------------------------------------------------
+    def _enregistrer(self, message=T("Réglage enregistré")):
+        sauver(self.config)
+        systemctl("restart", "syncmaison.service")
+        self.toasts.add_toast(Adw.Toast(title=message, timeout=2))
+
+    def _changer_dossier(self, row, _pspec, ident, ancien):
+        if row.get_active():
+            self.config.reglages_dossiers[ident] = "auto" if ancien == "non" else ancien
+        else:
+            self.config.reglages_dossiers[ident] = "non"
+        self._enregistrer()
+
+    def _changer_option(self, row, _pspec, attr):
+        setattr(self.config, attr, row.get_active())
+        self._enregistrer()
+
+    def _changer_langue(self, row, _pspec):
+        code = self.codes_langues[row.get_selected()]
+        if code == self.config.langue:
+            return
+        self.config.langue = code
+        self._enregistrer()
+        systemctl("restart", "syncmaison.service")
+        from . import langue
+        langue.choisir(code)
+        dialogue = Adw.AlertDialog(heading=T("Langue changée"), body=T("L'application va redémarrer."))
+        dialogue.add_response("ok", T("Redémarrer"))
+        dialogue.connect("response", lambda *_: os.execv(str(Path.home() / ".local/bin/syncmaison"),
+                                                         ["syncmaison", "fenetre"]))
+        dialogue.present(self)
+
+    def _maintenant(self, *_):
+        systemctl("kill", "-s", "USR1", "syncmaison.service")
+        self.toasts.add_toast(Adw.Toast(title=T("Synchronisation lancée"), timeout=2))
+
+    def _installer(self, _bouton, proposition):
+        self._installer_liste([proposition])
+
+    def _installer_liste(self, propositions):
+        if not propositions:
+            return
+        self.g_apps.set_sensitive(False)  # une installation à la fois
+        self.toasts.add_toast(Adw.Toast(title=T("Préparation de l'installation…"), timeout=2))
+
+        def preparer():
+            from .principal import creer_api
+            from .sources import planifier
+            try:
+                api = creer_api(self.config, 30)
+                api.choisir()
+                plans = planifier(api, propositions)
+            except Exception as e:
+                GLib.idle_add(self._apres_installation, propositions, False, T(f"Serveur injoignable : {e}"))
+                return
+            GLib.idle_add(self._confirmer_depots, propositions, plans, api)
+        threading.Thread(target=preparer, daemon=True).start()
+
+    def _confirmer_depots(self, propositions, plans, api):
+        depots = [p for p in plans if p["plan"] == "depot"]
+        if not depots:
+            self._lancer_installation(propositions, api, False)
+            return
+        liste = "\n".join(f"• {p['nom']} : {p['url']}" for p in depots)
+        dialogue = Adw.AlertDialog(
+            heading=T("Ajouter des dépôts de logiciels ?"),
+            body=T("Ces apps viennent de dépôts qui ne sont pas ceux d'Ubuntu. Pour les installer, "
+                 f"ces dépôts seront ajoutés à ce PC (comme sur ton autre PC) :\n\n{liste}\n\n"
+                 "N'accepte que si tu reconnais ces adresses."))
+        dialogue.add_response("non", T("Sans les dépôts"))
+        dialogue.add_response("oui", T("Ajouter et installer"))
+        dialogue.set_response_appearance("oui", Adw.ResponseAppearance.SUGGESTED)
+        dialogue.set_default_response("non")
+        dialogue.connect("response", lambda _d, r: self._lancer_installation(propositions, api, r == "oui"))
+        dialogue.present(self)
+
+    def _lancer_installation(self, propositions, api, depots_ok):
+        noms = ", ".join(p["nom"] for p in propositions)
+        self.toasts.add_toast(Adw.Toast(title=T(f"Installation : {noms}… (ça peut prendre quelques minutes)"), timeout=4))
+
+        def travail():
+            from .apps import installer_detail
+            ok, detail = installer_detail(propositions, api, depots_ok)
+            GLib.idle_add(self._apres_installation, propositions, ok, detail)
+        threading.Thread(target=travail, daemon=True).start()
+
+    def _apres_installation(self, propositions, ok, detail):
+        self.g_apps.set_sensitive(True)
+        from .apps import SyncApps
+        restantes = [p for p in propositions
+                     if not SyncApps._installee(f"{p['source']}:{p['nom']}", set())]
+        for p in propositions:
+            if p not in restantes:
+                self._retirer_proposition(p, refuser=False)
+        if ok:
+            self.toasts.add_toast(Adw.Toast(title=T("Installation terminée")))
+            return
+        dialogue = Adw.AlertDialog(
+            heading=T("Installation incomplète"),
+            body=(T(f"Pas installée(s) : {', '.join(p['nom'] for p in restantes)}\n\n") if restantes else "")
+                 + (detail or ""))
+        dialogue.add_response("ok", "OK")
+        dialogue.present(self)
+
+    def _tout_ignorer(self, *_):
+        for p in list(self.propositions):
+            self._retirer_proposition(p, recharger=False)
+        self._rafraichir()
+
+    def _retirer_proposition(self, proposition, refuser=True, recharger=True):
+        etat = lire_json(FICHIER_APPS)
+        cle = f"{proposition['source']}:{proposition['nom']}"
+        etat["en_attente"] = [p for p in etat.get("en_attente", []) if f"{p['source']}:{p['nom']}" != cle]
+        if refuser:
+            etat.setdefault("refusees", []).append(cle)
+        tmp = FICHIER_APPS.with_suffix(".tmp")
+        tmp.write_text(json.dumps(etat, indent=1))
+        os.replace(tmp, FICHIER_APPS)
+        if recharger:
+            self._rafraichir()
+
+    # -- mise à jour de l'affichage ---------------------------------------
+    def _remplir_activite(self, journal):
+        for w in self.lignes_activite:
+            self.activite.remove(w)
+        self.lignes_activite = []
+        self.activite.set_subtitle(journal[-1] if journal else T("Rien pour l'instant"))
+        for ligne in reversed(journal[-12:]):
+            r = Adw.ActionRow(title=GLib.markup_escape_text(ligne))
+            self.activite.add_row(r)
+            self.lignes_activite.append(r)
+
+    def _rafraichir(self):
+        s = lire_json(FICHIER_STATUT)
+        etat = s.get("etat")
+        connexion = {"maison": T("à la maison"), "distance": T("à distance (DuckDNS)"), "direct": T("connecté")}.get(
+            s.get("connexion"), "")
+        if etat == "a_jour":
+            self.ligne_etat.set_title(T("Tout est à jour"))
+            self.ligne_etat.set_subtitle(T(f"Dernière synchro à {heure(s['derniere'])} · {connexion}"))
+            self.icone_etat.set_from_icon_name("emblem-ok-symbolic")
+        elif etat == "synchronisation":
+            self.ligne_etat.set_title(T("Synchronisation en cours…"))
+            self.ligne_etat.set_subtitle(connexion or T("Recherche du serveur"))
+            self.icone_etat.set_from_icon_name("emblem-synchronizing-symbolic")
+        elif etat == "hors_ligne":
+            self.ligne_etat.set_title(T("Hors ligne"))
+            self.ligne_etat.set_subtitle(T("Tes fichiers seront envoyés dès le retour de la connexion"))
+            self.icone_etat.set_from_icon_name("network-offline-symbolic")
+        else:
+            self.ligne_etat.set_title(T("En attente du service"))
+            self.ligne_etat.set_subtitle(T("SyncMaison démarre…"))
+        version_service = s.get("version")
+        if etat == "hors_ligne":
+            self.banniere.set_title(T("Le serveur est injoignable. Nouvel essai bientôt."))
+            self.banniere.set_revealed(True)
+        elif version_service and version_service != __version__:
+            self.banniere.set_title(T(f"Le service tourne encore en version {version_service}. "
+                                    "Tape « systemctl --user restart syncmaison »."))
+            self.banniere.set_revealed(True)
+        else:
+            self.banniere.set_revealed(False)
+
+        if s.get("maj") and s.get("maj") != self.maj_dispo and self.b_maj.get_sensitive():
+            from .majs import version_tuple
+            if version_tuple(s["maj"]) > version_tuple(__version__):
+                self._montrer_maj(s["maj"])
+        journal = s.get("journal", [])
+        if journal != getattr(self, "dernier_journal", None):
+            self.dernier_journal = journal
+            self._remplir_activite(journal)
+
+        propositions = lire_json(FICHIER_APPS).get("en_attente", [])
+        self.propositions = propositions
+        cle = json.dumps(propositions, sort_keys=True)
+        if cle != self.cle_apps:  # on ne reconstruit que si la liste a changé
+            self.cle_apps = cle
+            for w in self.lignes_apps:
+                self.g_apps.remove(w)
+            self.lignes_apps = []
+            for p in propositions:
+                r = Adw.ActionRow(title=GLib.markup_escape_text(p["nom"]),
+                                  subtitle=T(f"{SOURCES.get(p['source'], p['source'])} · sur {p['appareil']}"))
+                r.add_prefix(Gtk.Image(icon_name="application-x-executable-symbolic"))
+                ignorer = Gtk.Button(label=T("Ignorer"), valign=Gtk.Align.CENTER)
+                ignorer.add_css_class("flat")
+                ignorer.connect("clicked", lambda _b, p=p: self._retirer_proposition(p))
+                installer = Gtk.Button(label=T("Installer"), valign=Gtk.Align.CENTER)
+                installer.add_css_class("suggested-action")
+                installer.connect("clicked", self._installer, p)
+                r.add_suffix(ignorer)
+                r.add_suffix(installer)
+                self.g_apps.add(r)
+                self.lignes_apps.append(r)
+            self.g_apps.set_visible(bool(propositions))
+        self._rafraichir_bt()
+        return True
+
+
+# --------------------------------------------------------------------------
+# Question « Installer ces apps ? » (ouverte par le service)
+# --------------------------------------------------------------------------
+class QuestionApps(Adw.ApplicationWindow):
+    def __init__(self, app, propositions):
+        super().__init__(application=app, title=T("Nouvelles applications"), default_width=460, default_height=520)
+        self.propositions = propositions
+        self.cases = []
+        page = Adw.PreferencesPage()
+        g = Adw.PreferencesGroup(
+            title=T("Installer ici aussi ?"),
+            description=T("Ces applications ont été installées sur tes autres ordinateurs. "
+                        "Celles que tu décoches ne seront plus proposées."))
+        for p in propositions:
+            case = Gtk.CheckButton(active=True, valign=Gtk.Align.CENTER)
+            r = Adw.ActionRow(title=GLib.markup_escape_text(p["nom"]),
+                              subtitle=T(f"{SOURCES.get(p['source'], p['source'])} · sur {p['appareil']}"),
+                              activatable_widget=case)
+            r.add_prefix(case)
+            g.add(r)
+            self.cases.append(case)
+        page.add(g)
+
+        plus_tard = Gtk.Button(label=T("Plus tard"))
+        plus_tard.connect("clicked", lambda *_: self._terminer(None))
+        installer = Gtk.Button(label=T("Installer"))
+        installer.add_css_class("suggested-action")
+        installer.connect("clicked", lambda *_: self._terminer(
+            [p["nom"] for p, c in zip(self.propositions, self.cases) if c.get_active()]))
+        boutons = Gtk.Box(spacing=12, halign=Gtk.Align.END, margin_top=12, margin_bottom=12,
+                          margin_start=12, margin_end=12)
+        boutons.append(plus_tard)
+        boutons.append(installer)
+
+        vue = Adw.ToolbarView()
+        vue.add_top_bar(Adw.HeaderBar())
+        vue.set_content(page)
+        vue.add_bottom_bar(boutons)
+        self.set_content(vue)
+        self.connect("close-request", lambda *_: self._terminer(None) or False)
+        self.resultat = None
+
+    def _terminer(self, acceptees):
+        if self.resultat is None:
+            self.resultat = {"acceptees": acceptees} if acceptees is not None else False
+        self.get_application().quit()
+
+
+# --------------------------------------------------------------------------
+class Application(Adw.Application):
+    def __init__(self, propositions=None):
+        # Nom de programme = identifiant de l'app : GNOME relie ainsi la fenêtre
+        # à son icône, aussi en session X11 (sinon on voit un engrenage gris).
+        GLib.set_prgname(ID_APP)
+        GLib.set_application_name("SyncMaison")
+        flags = Gio.ApplicationFlags.NON_UNIQUE if propositions is not None else Gio.ApplicationFlags.DEFAULT_FLAGS
+        super().__init__(application_id=ID_APP, flags=flags)
+        self.propositions = propositions
+        self.question = None
+        for nom, rappel in (("reconfigurer", self._reconfigurer), ("apropos", self._apropos)):
+            action = Gio.SimpleAction.new(nom, None)
+            action.connect("activate", rappel)
+            self.add_action(action)
+
+    def do_activate(self):
+        Gtk.Window.set_default_icon_name(ID_APP)
+        if self.propositions is not None:
+            self.question = QuestionApps(self, self.propositions)
+            self.question.present()
+            return
+        fenetre = self.get_active_window()
+        if fenetre is None:
+            fenetre = FenetrePrincipale(self) if FICHIER_CONFIG.exists() else Assistant(self)
+        fenetre.present()
+
+    def _reconfigurer(self, *_):
+        ancienne = self.get_active_window()
+        Assistant(self).present()
+        if ancienne:
+            ancienne.close()
+
+    def _apropos(self, *_):
+        Adw.AboutWindow(transient_for=self.get_active_window(), application_name="SyncMaison",
+                        application_icon=ID_APP, version=__version__,
+                        comments=T("Synchronise tes PC Ubuntu avec ton Raspberry Pi et ton NAS."),
+                        license_type=Gtk.License.GPL_3_0).present()
+
+
+def lancer():
+    return Application().run([sys.argv[0]])
+
+
+def question_apps():
+    """Lit les propositions sur l'entrée standard, écrit la réponse sur la sortie.
+    Code de sortie : 0 = réponse, 1 = plus tard."""
+    propositions = json.loads(sys.stdin.read())
+    app = Application(propositions)
+    app.run([sys.argv[0]])
+    resultat = app.question.resultat if app.question else None
+    if resultat:
+        print(json.dumps(resultat))
+        sys.exit(0)
+    sys.exit(1)
+
+
+if __name__ == "__main__":
+    if "--question-apps" in sys.argv:
+        question_apps()
+    else:
+        lancer()

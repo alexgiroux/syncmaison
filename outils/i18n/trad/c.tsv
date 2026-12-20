@@ -1,0 +1,220 @@
+440		
+441		
+442		
+443		
+444		
+445	just now	ahora mismo
+446	{} min ago	hace {} min
+447	{} h ago	hace {} h
+448	{} days ago	hace {} días
+449		
+450		
+451	sign-in required	inicio de sesión requerido
+452	error {}	error {}
+453	Pi Console	Consola Pi
+454		
+455	Oops	Uy
+456	Running	En marcha
+457	Changing…	Cambiando…
+458	Failed	Averiado
+459	Stopped	Detenido
+460	Stop	Detener
+461	Start	Iniciar
+462	Log	Registro
+463	· version	· versión
+464	· starts with the Pi	· arranca con la Pi
+465	⬆️ Update to {}	⬆️ Actualizar a {}
+466	version {}	versión {}
+467	· ports	· puertos
+468	New version	Nueva versión
+469	Up to date	Al día
+470	Open ↗	Abrir ↗
+471		
+472	Your photos	Tus fotos
+473		
+474	Online files	Archivos en línea
+475		
+476	Detailed monitoring	Supervisión detallada
+477	Movies and shows	Películas y series
+478	Up since	Encendido desde
+479	since {}	desde el {}
+480	Temperature	Temperatura
+481	Processor	Procesador
+482	used on {} cores · load {}	usado en {} núcleos · carga {}
+483	since startup: ↓ {} · ↑ {}	desde el arranque: ↓ {} · ↑ {}
+484	Memory	Memoria
+485	of {}	de {}
+486	Pi's card	Tarjeta de la Pi
+487	· ⚠ not mounted	· ⚠ no montado
+488	free of {}{}	libres de {}{}
+489	Not mounted	No montado
+490		
+491	Movies and music	Películas y música
+492		
+493	Simple monitoring	Supervisión sencilla
+494	⚠ Stopped or failed:	⚠ Detenido o averiado:
+495	. Go to “Pi services” or “Docker containers” to restart it.	. Ve a «Servicios de la Pi» o «Contenedores Docker» para reiniciarlo.
+496	⬆️ An update is ready.	⬆️ Hay una actualización lista.
+497	See updates	Ver actualizaciones
+498	Hello 👋	Hola 👋
+499	{} · Console {}	{} · Consola {}
+500	My applications	Mis aplicaciones
+501	· found on the NAS:	· encontrada en el NAS:
+502	· no zip found	· ningún zip encontrado
+503	Update to {}	Actualizar a {}
+504	Installed:	Instalada:
+505	In this zip: PC app {}, Android app {}. Those two update on each device (see below).	En este zip: app de PC {}, app de Android {}. Esas dos se actualizan en cada dispositivo (ver abajo).
+506	Update in progress…	Actualización en curso…
+507	{} update(s) available	{} actualización(es) disponible(s)
+508	The Pi is up to date	La Pi está al día
+509	In progress	En curso
+510	See the list	Ver la lista
+511	Installation log	Registro de la instalación
+512	⚠ Needed to finish the update.	⚠ Necesario para terminar la actualización.
+513	Useful after a kernel update. Everything stops for about 1 minute.	Útil tras una actualización del núcleo. Todo se detiene durante 1 minuto aprox.
+514	The Raspberry Pi (system and programs)	La Raspberry Pi (sistema y programas)
+515	Last check: {}{}	Última comprobación: {}{}
+516	Restart the Pi	Reiniciar la Pi
+517	Quick cleanup	Limpieza rápida
+518	Empties the package cache, deletes logs older than 30 days and unused Docker images.	Vacía la caché de paquetes, borra los registros de más de 30 días y las imágenes Docker sin uso.
+519	Clean up	Limpiar
+520	Pi Console (this page)	Consola Pi (esta página)
+521	SyncMaison server (on the Pi)	Servidor SyncMaison (en la Pi)
+522	On your PC: Documents › Mises à jour Pi	En tu PC: Documentos › Mises à jour Pi
+523	On your PC: Downloads	En tu PC: Descargas
+524	(not found)	(no encontrado)
+525	Drop the zip of a new version in one of these NAS folders, then click “Check”.	Deja el zip de una nueva versión en una de estas carpetas del NAS y haz clic en «Comprobar».
+526	Before each update, the old version is kept. If the new one doesn't start, the old one comes back by itself.	Antes de cada actualización se guarda la versión anterior. Si la nueva no arranca, la anterior vuelve sola.
+527	Where to drop the zips	Dónde dejar los zips
+528	These folders are synced by SyncMaison: a zip downloaded or copied on your PC reaches the NAS in less than a minute.	Estas carpetas las sincroniza SyncMaison: un zip descargado o copiado en tu PC llega al NAS en menos de un minuto.
+529	PC and phone apps	Apps de PC y teléfonos
+530	Linux PC	PC Linux
+531	: in the folder	: en la carpeta
+532	of the SyncMaison zip, run	del zip de SyncMaison, ejecuta
+533	, then	, luego
+534		
+535	. Check with	. Comprueba con
+536		
+537		
+538	: open the new	: abre el nuevo
+539	on the phone and install it over the old one (your settings are kept).	en el teléfono e instálalo encima (tus ajustes se conservan).
+540	· swap {} of {}	· swap {} de {}
+541		
+542	{} used of {} · {} available{}	{} usados de {} · {} disponibles{}
+543	Linux also keeps {} of files in cache: this is normal, it frees them as soon as an app needs them.	Linux también guarda {} de archivos en caché: es normal, los libera en cuanto una app los necesita.
+544	By application	Por aplicación
+545	🐳 = Docker container. The other names are Pi services. To free memory, restart the app in “Pi services” or “Docker containers”.	🐳 = contenedor Docker. Los demás nombres son servicios de la Pi. Para liberar memoria, reinicia la app en «Servicios de la Pi» o «Contenedores Docker».
+546	🏠 Home folders	🏠 Carpetas personales
+547	📜 Logs	📜 Registros
+548	🗑️ Temporary files	🗑️ Temporales
+549	💾 Mounted disks	💾 Discos montados
+550	📦 Internal storage	📦 Almacenamiento interno
+551	{} free	{} libres
+552		
+553	Empty folder.	Carpeta vacía.
+554	Pi files	Archivos de la Pi
+555	You can delete only in {}. SyncMaison files are managed from your devices.	Solo puedes borrar en {}. Los archivos de SyncMaison se gestionan desde tus dispositivos.
+556	By name	Por nombre
+557	Largest	Los más grandes
+558	Oldest	Los más antiguos
+559	Calculate folder sizes	Calcular el tamaño de las carpetas
+560	Name	Nombre
+561	Size	Tamaño
+562	Modified	Modificado
+563	No service found.	No se encontró ningún servicio.
+564	Pi services	Servicios de la Pi
+565	Programs installed directly on the Pi (not in Docker).	Programas instalados directamente en la Pi (no en Docker).
+566	A new version is published. The console downloads it and recreates the container with the same settings (the old one is put back if it doesn't start).	Hay una nueva versión publicada. La consola la descarga y recrea el contenedor con los mismos ajustes (se restaura el anterior si no arranca).
+567	The whole group updates together (versions must stay the same).	Todo el grupo se actualiza junto (las versiones deben coincidir).
+568	Downloads the new version and restarts the container. Your settings are kept.	Descarga la nueva versión y reinicia el contenedor. Tus ajustes se conservan.
+569	Updating…	Actualizando…
+570	⬆️ Update	⬆️ Actualizar
+571	Others	Otros
+572	{} new version(s)	{} versión(es) nueva(s)
+573	everything is up to date	todo está al día
+574	checking versions…	comprobando versiones…
+575	· checked {} (every 6 h)	· comprobado {} (cada 6 h)
+576	Docker containers	Contenedores Docker
+577	{} running of {} · {}{}	{} en marcha de {} · {}{}
+578	Check now	Comprobar ahora
+579	{} · version {}	{} · versión {}
+580	Open Plex ↗	Abrir Plex ↗
+581	Playing	Reproduciendo
+582	Paused	En pausa
+583	{} of {}	{} de {}
+584	Nothing right now.	Nada en este momento.
+585	Movies	Películas
+586	Shows	Series
+587	Music	Música
+588	Photos	Fotos
+589	Scanning…	Analizando…
+590	Look for new content	Buscar novedades
+591	Now playing	Reproduciendo ahora
+592	Libraries	Bibliotecas
+593	After adding movies to the NAS	Después de añadir películas al NAS
+594	Refresh all	Actualizar todo
+595	No tinyMediaManager container found.	No se encontró ningún contenedor de tinyMediaManager.
+596	Open tinyMediaManager ↗	Abrir tinyMediaManager ↗
+597	Organizes your movies and shows (titles, posters, summaries) before Plex shows them.	Ordena tus películas y series (títulos, carteles, resúmenes) antes de que Plex las muestre.
+598	Its own “Update” button stays greyed out in Docker: that's normal, use the one here. tinyMediaManager settings (folders, language, info sources) are made in its own interface. After a big sort, go to Plex and click “Refresh all”.	Su propio botón «Actualizar» aparece en gris en Docker: es normal, usa el de aquí. Los ajustes de tinyMediaManager (carpetas, idioma, fuentes de información) se hacen en su propia interfaz. Tras una gran clasificación, ve a Plex y haz clic en «Actualizar todo».
+599	User	Usuario
+600	📅 Calendar	📅 Calendario
+601	📇 Contacts	📇 Contactos
+602	None yet.	Ninguno por ahora.
+603	Old Radicale server	Antiguo servidor Radicale
+604	You don't use it anymore. To remove it:	Ya no lo usas. Para quitarlo:
+605		
+606		
+607	. Its old data stays on the NAS.	. Sus datos antiguos se quedan en el NAS.
+608	Server built into SyncMaison · address:	Servidor integrado en SyncMaison · dirección:
+609	Address books and calendars	Libretas de direcciones y calendarios
+610	Type	Tipo
+611	Items	Elementos
+612	Link a device	Vincular un dispositivo
+613	: SyncMaison app › “Contacts and calendars” card ›	: app SyncMaison › tarjeta «Contactos y calendarios» ›
+614	. No password: the device key is used.	. Sin contraseña: se usa la clave del dispositivo.
+615	: SyncMaison app › turn on the “Contacts and calendars” option. The account appears in GNOME Contacts and Calendar.	: app SyncMaison › activa la opción «Contactos y calendarios». La cuenta aparece en Contactos y Calendario de GNOME.
+616	Each device only sees its user's contacts and calendars (page	Cada dispositivo solo ve los contactos y calendarios de su usuario (página
+617	Compacting…	Compactando…
+618	Compact	Compactar
+619	({} useful)	({} útiles)
+620	No database yet.	Ninguna base de datos por ahora.
+621	the CouchDB one	la de CouchDB
+622	your vault's one	la de tu bóveda
+623	Vaults (databases)	Bóvedas (bases de datos)
+624	Database	Base de datos
+625	Documents	Documentos
+626	Size on disk	Tamaño en disco
+627	“Compact” frees the space used by old versions of notes. No risk for your notes.	«Compactar» libera el espacio ocupado por versiones antiguas de las notas. Sin riesgo para tus notas.
+628	Link Obsidian on a new device	Vincular Obsidian en un dispositivo nuevo
+629	In Obsidian: Settings › Community plugins › install	En Obsidian: Ajustes › Complementos de la comunidad › instala
+630		
+631	Server address (URI): {}	Dirección del servidor (URI): {}
+632	Username: {}	Nombre de usuario: {}
+633	Password: the CouchDB one (variable	Contraseña: la de CouchDB (variable
+634	of the container).	del contenedor).
+635	Database name: {}, then the same encryption passphrase as on your other devices.	Nombre de la base: {}, y la misma frase de cifrado que en tus otros dispositivos.
+636	Obsidian notes	Notas de Obsidian
+637	CouchDB server for the “Self-hosted LiveSync” plugin{}	Servidor CouchDB del complemento «Self-hosted LiveSync»{}
+638	Desktop	Escritorio
+639	Pictures	Imágenes
+640	.deb packages	Paquetes .deb
+641	unknown version	versión desconocida
+642	(you)	(tú)
+643	{} · {} device(s) · {} files · {}	{} · {} dispositivo(s) · {} archivos · {}
+644	Your folder is not in {} yet	Tu carpeta aún no está en {}
+645	{} → {} (simple rename on the NAS, nothing is copied or deleted)	{} → {} (simple cambio de nombre en el NAS, no se copia ni se borra nada)
+646	Move	Mover
+647	New user (e.g. marie)	Usuario nuevo (p. ej. maria)
+648	Users	Usuarios
+649	Everyone has their own folder in {}: separate files, contacts, calendars and clipboard.	Cada uno tiene su propia carpeta en {}: archivos, contactos, calendarios y portapapeles separados.
+650	Show:	Mostrar:
+651	Active	Activo
+652	Inactive	Inactivo
+653	{}Last sync: {}	{}Última sincronización: {}
+654	Rename	Renombrar
+655	New key	Clave nueva
+656	No devices.	Ningún dispositivo.
+657	{}Pairing code waiting · expires in {} min	{}Código de vinculación pendiente · caduca en {} min
+658	Waiting	Pendiente
+659	Name (e.g. dad's phone)	Nombre (p. ej. teléfono de papá)

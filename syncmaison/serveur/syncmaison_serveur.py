@@ -1,0 +1,1968 @@
+#!/usr/bin/env python3
+"""Serveur SyncMaison : tourne sur le Raspberry Pi 5.
+
+Il garde les fichiers synchronisés (et leurs anciennes versions) sur le NAS,
+et une petite base SQLite (sur la carte du Pi) qui sait quelle version de
+chaque fichier est la plus récente.
+
+Aucune dépendance en dehors de Python 3.11+.
+
+Commandes :
+  syncmaison_serveur.py demarrer             lance le serveur
+  syncmaison_serveur.py ajouter-appareil NOM crée un jeton pour un PC
+  syncmaison_serveur.py appareils            liste les PC autorisés
+  syncmaison_serveur.py ajouter-utilisateur NOM  nouvel utilisateur (dossier synchronisation/NOM)
+  syncmaison_serveur.py utilisateurs         liste les utilisateurs et leurs appareils
+  syncmaison_serveur.py demenager            met le dossier du propriétaire dans synchronisation/
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import copy
+import hashlib
+import html
+import ipaddress
+import json
+import os
+import secrets
+import shutil
+import ssl
+import sqlite3
+import sys
+import threading
+import time
+import tomllib
+import re
+import zipfile
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path, PurePosixPath
+from urllib.parse import parse_qs, unquote, urlparse
+
+CONFIG_DEFAUT = "/etc/syncmaison/serveur.toml"
+SUPPRIMES = "Fichiers supprimés"
+NOMS_DOSSIERS = {"bureau": "Bureau", "documents": "Documents", "musique": "Musique", "images": "Images",
+                 "videos": "Vidéos", "telechargements": "Téléchargements", "paquets": "Paquets"}
+DOSSIERS = ("bureau", "documents", "musique", "images", "videos", "telechargements",
+            "paquets")  # « paquets » : fichiers .deb partagés entre les PC
+ESPACES_OBJETS = ("parametres", "wifi", "apps-inventaire", "apps-sources", "presse-papier")
+TAILLE_BLOC = 1024 * 1024
+VERSION = "1.16.0"  # version du serveur (lue aussi par la Console Pi)
+
+
+# --------------------------------------------------------------------------
+# Configuration
+# --------------------------------------------------------------------------
+_NOM_UTILISATEUR = re.compile(r"^[^\W_][\w-]{0,31}$")
+
+
+class Config:
+    def __init__(self, chemin: str | None):
+        donnees = {}
+        if chemin and Path(chemin).exists():
+            with open(chemin, "rb") as f:
+                donnees = tomllib.load(f)
+        self.adresse = donnees.get("adresse", "0.0.0.0")
+        self.port = int(donnees.get("port", 8770))
+        # Dossier sur le NAS (partage SMB monté) où vont les fichiers.
+        self.stockage = Path(donnees.get("stockage", "/srv/syncmaison/synchronisation/principal"))
+        # Base de données : sur le disque local du Pi, jamais sur le partage SMB.
+        self.base = Path(donnees.get("base", "/var/lib/syncmaison/etat.db"))
+        self.appareils = Path(donnees.get("appareils", "/etc/syncmaison/appareils.json"))
+        # Combien de jours on garde les anciennes versions (la « sauvegarde »).
+        self.jours_versions = int(donnees.get("jours_versions", 60))
+        # Fichiers supprimés : gardés dans « Fichiers supprimés » sur le NAS pendant ce nombre de jours.
+        self.jours_supprimes = int(donnees.get("jours_supprimes", 365))
+        # Si rempli, le serveur refuse de démarrer quand le NAS n'est pas monté
+        # (sinon il remplirait la carte SD du Pi par erreur).
+        self.point_de_montage = donnees.get("point_de_montage", "")
+        # HTTPS : chemins du certificat et de sa clé (ex. Let's Encrypt).
+        # Obligatoire si le port est ouvert sur Internet.
+        self.certificat = donnees.get("certificat", "")
+        self.cle = donnees.get("cle", "")
+        # Tri automatique : vidéos -> Vidéos, photos avec GPS -> Images/Pays/Région.
+        self.tri = bool(donnees.get("tri", True))
+        # Plusieurs utilisateurs : chacun a son dossier dans « racine » (ex. synchronisation/marie).
+        # Le propriétaire du serveur garde « stockage » ci-dessus (et tous les anciens appareils).
+        # Sans réglage : le dossier parent de « stockage » s'il s'appelle « synchronisation »,
+        # sinon « synchronisation » à côté ; le propriétaire prend le nom de son dossier.
+        if "racine" in donnees:
+            self.racine = Path(donnees["racine"])
+        elif self.stockage.parent.name == "synchronisation":
+            self.racine = self.stockage.parent
+        else:
+            self.racine = self.stockage.parent / "synchronisation"
+        nom = self.stockage.name if self.stockage.parent == self.racine else ""
+        self.utilisateur_principal = donnees.get(
+            "utilisateur_principal", nom if _NOM_UTILISATEUR.match(nom) else "principal")
+        self.service = donnees.get("service", "syncmaison-serveur")
+
+
+def hacher_jeton(jeton: str) -> str:
+    return hashlib.sha256(jeton.encode()).hexdigest()
+
+
+def lire_appareils(chemin: Path) -> dict:
+    if not chemin.exists():
+        return {}
+    return json.loads(chemin.read_text())
+
+
+def _ecrire_secret(chemin: Path, donnees: dict):
+    """Écrit un fichier JSON privé en gardant son propriétaire (l'utilisateur du service)."""
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    tmp = chemin.with_suffix(".tmp")
+    tmp.write_text(json.dumps(donnees, indent=2))
+    os.chmod(tmp, 0o600)
+    ref = chemin if chemin.exists() else chemin.parent / "appareils.json"
+    if ref.exists():
+        st = ref.stat()
+        try:
+            os.chown(tmp, st.st_uid, st.st_gid)
+        except PermissionError:
+            pass
+    os.replace(tmp, chemin)
+
+
+# --------------------------------------------------------------------------
+# Mises à jour : zips « syncmaison*.zip » déposés sur le NAS
+# --------------------------------------------------------------------------
+def version_tuple(v: str | None) -> tuple:
+    return tuple(int(x) for x in re.findall(r"\d+", v or "")[:3]) or (0,)
+
+
+def _membre(z: zipfile.ZipFile, fin: str) -> str | None:
+    """« …/fin » dans le zip (le dossier du haut peut avoir n'importe quel nom)."""
+    for n in z.namelist():
+        if (n == fin or n.endswith("/" + fin)) and ".." not in n.split("/") and not n.startswith("/"):
+            return n
+    return None
+
+
+def lire_zip_maj(chemin: Path) -> dict | None:
+    try:
+        with zipfile.ZipFile(chemin) as z:
+            m = _membre(z, "client/syncmaison/__init__.py")
+            if not m:
+                return None
+            racine = m[: -len("client/syncmaison/__init__.py")]
+            pc = (re.search(r'__version__ = "([^"]+)"', z.read(m).decode(errors="replace")) or [None, None])[1]
+            android = code = apk = None
+            if racine + "android/AndroidManifest.xml" in z.namelist():
+                t = z.read(racine + "android/AndroidManifest.xml").decode(errors="replace")
+                android = (re.search(r'versionName="([^"]+)"', t) or [None, None])[1]
+                c = re.search(r'versionCode="(\d+)"', t)
+                code = int(c.group(1)) if c else None
+            if racine + "android/SyncMaison.apk" in z.namelist():
+                apk = racine + "android/SyncMaison.apk"
+            return {"fichier": chemin, "date": chemin.stat().st_mtime, "pc": pc, "android": android,
+                    "code_android": code, "apk": apk}
+    except (OSError, zipfile.BadZipFile, KeyError):
+        return None
+
+
+def dossiers_maj(config: "Config") -> list[Path]:
+    f = config.stockage / "fichiers"
+    return [f / "documents" / "Mises à jour Pi", f / "telechargements"]
+
+
+def meilleure_maj(config: "Config") -> dict | None:
+    trouves = []
+    for d in dossiers_maj(config):
+        try:
+            zips = [x for x in d.iterdir() if x.is_file() and x.suffix.lower() == ".zip"
+                    and x.name.lower().startswith("syncmaison")]
+        except OSError:
+            continue
+        for x in zips:
+            info = lire_zip_maj(x)
+            if info and info["pc"]:
+                trouves.append(info)
+    return max(trouves, key=lambda i: (version_tuple(i["pc"]), i["date"])) if trouves else None
+
+
+# --------------------------------------------------------------------------
+# Codes de jumelage (pour le téléphone et la tablette : plus simple qu'un long jeton)
+# --------------------------------------------------------------------------
+ALPHABET_CODE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # sans 0/O ni 1/I/L
+DUREE_CODE = 15 * 60
+
+
+def fichier_codes(config: Config) -> Path:
+    return config.appareils.with_name("codes.json")
+
+
+def creer_code(config: Config, nom: str, utilisateur: str | None = None, remplacer: bool = False) -> str:
+    """Code court, valide 15 minutes et une seule fois. Il marche pour un PC comme pour Android :
+    la clé (jeton) va directement dans l'app, personne n'a à la voir ni à la copier.
+    remplacer=True : nouvelle clé pour un appareil existant (l'ancienne cesse de marcher à l'usage du code)."""
+    existe = nom in lire_appareils(config.appareils).values()
+    if remplacer:
+        if not existe:
+            raise SystemExit(f"L'appareil « {nom} » n'existe pas.")
+        utilisateur = utilisateur_de(config, nom)
+    elif existe:
+        raise SystemExit(f"L'appareil « {nom} » existe déjà.")
+    utilisateur = verifier_utilisateur(config, utilisateur)
+    code = "".join(secrets.choice(ALPHABET_CODE) for _ in range(8))
+    codes = {h: c for h, c in lire_appareils(fichier_codes(config)).items()
+             if c["expire"] > time.time() and c["nom"] != nom}  # un seul code en attente par appareil
+    codes[hacher_jeton(code)] = {"nom": nom, "expire": time.time() + DUREE_CODE, "utilisateur": utilisateur,
+                                 "remplacer": remplacer}
+    _ecrire_secret(fichier_codes(config), codes)
+    return f"{code[:4]}-{code[4:]}"
+
+
+class Appairage:
+    """Échange un code de jumelage contre un jeton (une seule fois, 15 minutes)."""
+
+    def __init__(self, config: Config):
+        self.config, self.verrou, self.echecs = config, threading.Lock(), []
+
+    def utiliser(self, code: str) -> tuple[int, dict]:
+        code = "".join(ch for ch in code.upper() if ch.isalnum())
+        with self.verrou:
+            maintenant = time.time()
+            self.echecs = [t for t in self.echecs if maintenant - t < 600]
+            if len(self.echecs) >= 10:
+                return HTTPStatus.TOO_MANY_REQUESTS, {"erreur": "trop d'essais, attends 10 minutes"}
+            chemin = fichier_codes(self.config)
+            codes = lire_appareils(chemin)
+            entree = codes.pop(hacher_jeton(code), None)
+            if entree is None or entree["expire"] < maintenant:
+                self.echecs.append(maintenant)
+                return HTTPStatus.FORBIDDEN, {"erreur": "code invalide ou expiré"}
+            try:
+                _ecrire_secret(chemin, codes)
+                if entree.get("remplacer"):
+                    jeton = remplacer_jeton(self.config, entree["nom"])
+                else:
+                    jeton = ajouter_appareil(self.config, entree["nom"], entree.get("utilisateur"))
+            except SystemExit as e:
+                return HTTPStatus.CONFLICT, {"erreur": str(e)}
+            except OSError as e:
+                return HTTPStatus.INTERNAL_SERVER_ERROR, {
+                    "erreur": f"le Pi ne peut pas enregistrer l'appareil ({e.strerror} : {e.filename})"}
+            return HTTPStatus.OK, {"jeton": jeton, "appareil": entree["nom"],
+                                   "utilisateur": utilisateur_de(self.config, entree["nom"])}
+
+
+def remplacer_jeton(config: Config, nom: str) -> str:
+    appareils = lire_appareils(config.appareils)
+    restants = {h: n for h, n in appareils.items() if n != nom}
+    if len(restants) == len(appareils):
+        raise SystemExit(f"L'appareil « {nom} » n'existe plus.")
+    jeton = secrets.token_urlsafe(32)
+    restants[hacher_jeton(jeton)] = nom
+    _ecrire_secret(config.appareils, restants)
+    return jeton
+
+
+def ajouter_appareil(config: Config, nom: str, utilisateur: str | None = None) -> str:
+    appareils = lire_appareils(config.appareils)
+    if nom in appareils.values():
+        raise SystemExit(f"L'appareil « {nom} » existe déjà.")
+    utilisateur = verifier_utilisateur(config, utilisateur)
+    # D'abord l'utilisateur (sinon, une seconde, l'appareil serait vu comme celui du propriétaire).
+    utilisateurs = lire_utilisateurs(config)
+    for nom_u, u in utilisateurs.items():
+        u["appareils"] = [a for a in u.get("appareils", []) if a != nom]
+        if nom_u == utilisateur:
+            u["appareils"].append(nom)
+    _ecrire_secret(fichier_utilisateurs(config), utilisateurs)
+    jeton = secrets.token_urlsafe(32)
+    appareils[hacher_jeton(jeton)] = nom
+    _ecrire_secret(config.appareils, appareils)
+    return jeton
+
+
+# --------------------------------------------------------------------------
+# Utilisateurs : un dossier chacun dans « racine », séparés en tout
+# (fichiers, versions, fichiers supprimés, contacts, calendriers, presse-papier, Wi-Fi, apps).
+# appareils.json ne change pas de forme (la Console Pi le lit) : on note seulement
+# dans utilisateurs.json quels appareils appartiennent à qui. Un appareil qui n'y est
+# pas appartient au propriétaire (utilisateur_principal).
+# --------------------------------------------------------------------------
+def fichier_utilisateurs(config: Config) -> Path:
+    return config.appareils.with_name("utilisateurs.json")
+
+
+def lire_utilisateurs(config: Config) -> dict:
+    """{nom: {"appareils": [...], "cree": horodatage}} (sans le propriétaire, sauf s'il a des notes)."""
+    return lire_appareils(fichier_utilisateurs(config))
+
+
+def noms_utilisateurs(config: Config) -> list[str]:
+    autres = sorted(n for n in lire_utilisateurs(config) if n != config.utilisateur_principal)
+    return [config.utilisateur_principal] + autres
+
+
+def verifier_utilisateur(config: Config, nom: str | None) -> str:
+    if not nom or nom == config.utilisateur_principal:
+        return config.utilisateur_principal
+    if nom not in lire_utilisateurs(config):
+        raise SystemExit(f"L'utilisateur « {nom} » n'existe pas. Crée-le d'abord : "
+                         f"syncmaison-serveur ajouter-utilisateur {nom}")
+    return nom
+
+
+def utilisateur_de(config: Config, appareil: str, utilisateurs: dict | None = None) -> str:
+    if utilisateurs is None:
+        utilisateurs = lire_utilisateurs(config)
+    for nom, u in utilisateurs.items():
+        if appareil in u.get("appareils", []):
+            return nom
+    return config.utilisateur_principal
+
+
+def config_utilisateur(config: Config, nom: str) -> Config:
+    """La même configuration, mais avec le dossier et la base de cet utilisateur."""
+    if nom == config.utilisateur_principal:
+        return config
+    c = copy.copy(config)
+    c.stockage = config.racine / nom
+    c.base = config.base.parent / "utilisateurs" / f"{nom}.db"
+    return c
+
+
+def _meme_proprietaire(chemin: Path, modele: Path):
+    try:
+        st = modele.stat()
+        os.chown(chemin, st.st_uid, st.st_gid)
+    except OSError:
+        pass
+
+
+def ajouter_utilisateur(config: Config, nom: str) -> Path:
+    if not _NOM_UTILISATEUR.match(nom or ""):
+        raise SystemExit("Nom invalide : lettres, chiffres et « - » seulement (32 au plus), sans espace.")
+    utilisateurs = lire_utilisateurs(config)
+    if nom == config.utilisateur_principal or nom in utilisateurs:
+        raise SystemExit(f"L'utilisateur « {nom} » existe déjà.")
+    if config.racine == config.stockage or config.racine in config.stockage.parents and \
+            config.stockage.parent != config.racine:
+        raise SystemExit(f"Le dossier « racine » ({config.racine}) ne peut pas contenir le dossier du propriétaire "
+                         "ailleurs qu'à son premier niveau.")
+    dossier = config.racine / nom
+    if dossier.exists() and any(dossier.iterdir()):
+        raise SystemExit(f"Le dossier {dossier} existe déjà et n'est pas vide : je n'y touche pas.")
+    nouveau_racine = not config.racine.exists()
+    dossier.mkdir(parents=True, exist_ok=True)
+    if nouveau_racine:
+        _meme_proprietaire(config.racine, config.stockage)
+    _meme_proprietaire(dossier, config.stockage)
+    utilisateurs[nom] = {"appareils": [], "cree": time.time()}
+    _ecrire_secret(fichier_utilisateurs(config), utilisateurs)
+    return dossier
+
+
+class Espaces:
+    """Un Depot (fichiers, objets) et un DepotDav (contacts, calendriers) par utilisateur,
+    créés à la première connexion de l'un de ses appareils."""
+
+    def __init__(self, config: Config, boucles: bool = False):
+        self.config, self.boucles = config, boucles
+        self.verrou = threading.Lock()
+        self.espaces: dict[str, tuple] = {}
+        self.principal = self.pour_utilisateur(config.utilisateur_principal)
+
+    def pour_utilisateur(self, nom: str) -> tuple:
+        with self.verrou:
+            if nom not in self.espaces:
+                c = config_utilisateur(self.config, nom)
+                if nom != self.config.utilisateur_principal and not c.stockage.exists():
+                    raise FileNotFoundError(f"dossier de l'utilisateur {nom} absent : {c.stockage}")
+                depot = Depot(c)
+                self.espaces[nom] = (depot, DepotDav(c))
+                if self.boucles:
+                    demarrer_boucles(depot)
+            return self.espaces[nom]
+
+    def pour_appareil(self, appareil: str) -> tuple:
+        return self.pour_utilisateur(utilisateur_de(self.config, appareil))
+
+
+# --------------------------------------------------------------------------
+# Base de données et stockage
+# --------------------------------------------------------------------------
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS fichiers (
+    dossier TEXT NOT NULL,
+    chemin TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    hash TEXT,
+    taille INTEGER,
+    mtime REAL,
+    supprime INTEGER NOT NULL DEFAULT 0,
+    appareil TEXT,
+    PRIMARY KEY (dossier, chemin)
+);
+CREATE INDEX IF NOT EXISTS fichiers_version ON fichiers(dossier, version);
+CREATE TABLE IF NOT EXISTS compteurs (nom TEXT PRIMARY KEY, valeur INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS objets (
+    espace TEXT NOT NULL,
+    cle TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    contenu BLOB,
+    appareil TEXT,
+    quand REAL,
+    PRIMARY KEY (espace, cle)
+);
+CREATE TABLE IF NOT EXISTS apps_evenements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    appareil TEXT NOT NULL,
+    source TEXT NOT NULL,
+    nom TEXT NOT NULL,
+    quand REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS activite (appareil TEXT PRIMARY KEY, quand REAL);
+CREATE TABLE IF NOT EXISTS supprimes (chemin TEXT PRIMARY KEY, quand REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT);
+"""
+
+
+class CheminInvalide(ValueError):
+    pass
+
+
+def nettoyer_chemin(chemin: str) -> str:
+    """Refuse les chemins absolus ou qui sortent du dossier (« .. »)."""
+    if not chemin or "\x00" in chemin or "\\" in chemin:
+        raise CheminInvalide(chemin)
+    p = PurePosixPath(chemin)
+    if p.is_absolute() or any(part in ("..", ".", "") for part in p.parts):
+        raise CheminInvalide(chemin)
+    if p.parts[0].startswith(".syncmaison"):
+        raise CheminInvalide(chemin)
+    return str(p)
+
+
+class Depot:
+    """Toute la logique : fichiers, versions, objets (paramètres, Wi-Fi), apps."""
+
+    def __init__(self, config: Config):
+        self.config = config
+        self.verrou = threading.Lock()
+        self.objets_changes = threading.Condition()  # réveille les appareils qui attendent le presse-papier
+        config.base.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(config.base, check_same_thread=False, isolation_level=None)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.executescript(SCHEMA)
+        colonnes = {r[1] for r in self.db.execute("PRAGMA table_info(fichiers)")}
+        if "lien" not in colonnes:  # 1.7 : déplacements faits par le tri
+            self.db.execute("ALTER TABLE fichiers ADD COLUMN lien TEXT")
+        for d in DOSSIERS:
+            (config.stockage / "fichiers" / d).mkdir(parents=True, exist_ok=True)
+        (config.stockage / "versions").mkdir(parents=True, exist_ok=True)
+        (config.stockage / SUPPRIMES).mkdir(parents=True, exist_ok=True)
+        (config.stockage / ".tmp").mkdir(parents=True, exist_ok=True)
+
+    # -- utilitaires --------------------------------------------------------
+    def _incrementer(self, nom: str) -> int:
+        self.db.execute(
+            "INSERT INTO compteurs(nom, valeur) VALUES(?, 1) "
+            "ON CONFLICT(nom) DO UPDATE SET valeur = valeur + 1", (nom,))
+        return self.db.execute("SELECT valeur FROM compteurs WHERE nom=?", (nom,)).fetchone()[0]
+
+    def _compteur(self, nom: str) -> int:
+        r = self.db.execute("SELECT valeur FROM compteurs WHERE nom=?", (nom,)).fetchone()
+        return r[0] if r else 0
+
+    def chemin_reel(self, dossier: str, chemin: str) -> Path:
+        return self.config.stockage / "fichiers" / dossier / chemin
+
+    def reglage(self, cle: str, defaut: str | None = None) -> str | None:
+        r = self.db.execute("SELECT valeur FROM reglages WHERE cle=?", (cle,)).fetchone()
+        return r[0] if r else defaut
+
+    def regler(self, cle: str, valeur: str):
+        with self.verrou:
+            self.db.execute("INSERT OR REPLACE INTO reglages VALUES(?,?)", (cle, valeur))
+
+    def noter_activite(self, appareil: str):
+        self.db.execute(
+            "INSERT INTO activite(appareil, quand) VALUES(?, ?) "
+            "ON CONFLICT(appareil) DO UPDATE SET quand=excluded.quand", (appareil, time.time()))
+
+    def _archiver(self, dossier: str, chemin: str):
+        """Déplace la version actuelle d'un fichier dans « versions/ » (la sauvegarde)."""
+        reel = self.chemin_reel(dossier, chemin)
+        if not reel.exists():
+            return
+        horodatage = time.strftime("%Y%m%d-%H%M%S")
+        dest = self.config.stockage / "versions" / dossier / f"{chemin}.{horodatage}"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        n = 1
+        while dest.exists():
+            dest = dest.with_name(f"{PurePosixPath(chemin).name}.{horodatage}-{n}")
+            n += 1
+        shutil.move(str(reel), str(dest))
+
+    def _mettre_aux_supprimes(self, dossier: str, chemin: str):
+        """Range le fichier supprimé dans « Fichiers supprimés/<Dossier>/<même chemin> » (gardé 1 an)."""
+        reel = self.chemin_reel(dossier, chemin)
+        if not reel.exists():
+            return
+        racine = self.config.stockage / SUPPRIMES
+        dest = racine / NOMS_DOSSIERS.get(dossier, dossier) / chemin
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists():  # déjà un fichier supprimé avec ce nom : on ajoute la date
+            pp = PurePosixPath(chemin)
+            date = time.strftime("%Y-%m-%d %Hh%M")
+            dest = dest.with_name(f"{pp.stem} (supprimé le {date}){pp.suffix}")
+            n = 2
+            while dest.exists():
+                dest = dest.with_name(f"{pp.stem} (supprimé le {date}, {n}){pp.suffix}")
+                n += 1
+        shutil.move(str(reel), str(dest))
+        self.db.execute("INSERT OR REPLACE INTO supprimes(chemin, quand) VALUES(?, ?)",
+                        (str(dest.relative_to(racine)), time.time()))
+
+    @staticmethod
+    def _entree(r: sqlite3.Row) -> dict:
+        e = {
+            "chemin": r["chemin"], "version": r["version"], "hash": r["hash"],
+            "taille": r["taille"], "mtime": r["mtime"], "supprime": bool(r["supprime"]),
+            "appareil": r["appareil"],
+        }
+        if "lien" in r.keys() and r["lien"]:
+            # Fichier déplacé par le tri : « vers » (ancien emplacement) ou « de » (nouveau).
+            e.update(json.loads(r["lien"]))
+        return e
+
+    # -- fichiers -------------------------------------------------------------
+    def changements(self, dossier: str, depuis: int) -> dict:
+        with self.verrou:
+            seq = self._compteur("dossier:" + dossier)
+            lignes = self.db.execute(
+                "SELECT * FROM fichiers WHERE dossier=? AND version>? ORDER BY version",
+                (dossier, depuis)).fetchall()
+        return {"seq": seq, "entrees": [self._entree(r) for r in lignes]}
+
+    def entree(self, dossier: str, chemin: str) -> dict | None:
+        r = self.db.execute("SELECT * FROM fichiers WHERE dossier=? AND chemin=?",
+                            (dossier, chemin)).fetchone()
+        return self._entree(r) if r else None
+
+    @staticmethod
+    def _en_conflit(actuel: dict | None, base: int) -> bool:
+        """Conflit si le serveur a une version vivante que le PC n'a pas vue."""
+        return actuel is not None and not actuel["supprime"] and actuel["version"] != base
+
+    def verifier_base(self, dossier: str, chemin: str, base: int) -> dict | None:
+        with self.verrou:
+            actuel = self.entree(dossier, chemin)
+        return actuel if self._en_conflit(actuel, base) else None
+
+    def recevoir_fichier(self, dossier, chemin, base, mtime, hash_annonce, flux, longueur, appareil):
+        """Écrit le fichier dans un fichier temporaire, puis le met en place.
+
+        Retourne (statut, réponse)."""
+        tmp = self.config.stockage / ".tmp" / secrets.token_hex(8)
+        h = hashlib.sha256()
+        restant = longueur
+        try:
+            with open(tmp, "wb") as f:
+                while restant > 0:
+                    bloc = flux.read(min(TAILLE_BLOC, restant))
+                    if not bloc:
+                        raise ConnectionError("envoi interrompu")
+                    h.update(bloc)
+                    f.write(bloc)
+                    restant -= len(bloc)
+            empreinte = h.hexdigest()
+            if hash_annonce and hash_annonce != empreinte:
+                return HTTPStatus.BAD_REQUEST, {"erreur": "empreinte différente, fichier abîmé en route"}
+            with self.verrou:
+                actuel = self.entree(dossier, chemin)
+                if self._en_conflit(actuel, base):
+                    return HTTPStatus.CONFLICT, {"erreur": "conflit", "actuel": actuel}
+                if actuel and not actuel["supprime"] and actuel["hash"] == empreinte:
+                    return HTTPStatus.OK, actuel
+                self._archiver(dossier, chemin)
+                reel = self.chemin_reel(dossier, chemin)
+                reel.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(tmp, reel)
+                if mtime:
+                    os.utime(reel, (mtime, mtime))
+                version = self._incrementer("dossier:" + dossier)
+                self.db.execute(
+                    "INSERT OR REPLACE INTO fichiers(dossier, chemin, version, hash, taille, mtime, supprime, appareil) "
+                    "VALUES(?,?,?,?,?,?,0,?)",
+                    (dossier, chemin, version, empreinte, longueur, mtime, appareil))
+                return HTTPStatus.OK, self.entree(dossier, chemin)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
+
+    def supprimer_fichier(self, dossier, chemin, base, appareil):
+        with self.verrou:
+            actuel = self.entree(dossier, chemin)
+            if actuel is None or actuel["supprime"]:
+                return HTTPStatus.OK, actuel or {"chemin": chemin, "supprime": True, "version": 0}
+            if self._en_conflit(actuel, base):
+                return HTTPStatus.CONFLICT, {"erreur": "conflit", "actuel": actuel}
+            self._mettre_aux_supprimes(dossier, chemin)
+            version = self._incrementer("dossier:" + dossier)
+            self.db.execute(
+                "UPDATE fichiers SET version=?, supprime=1, hash=NULL, taille=0, appareil=?, lien=NULL "
+                "WHERE dossier=? AND chemin=?", (version, appareil, dossier, chemin))
+            self._nettoyer_dossiers_vides(dossier, chemin)
+            return HTTPStatus.OK, self.entree(dossier, chemin)
+
+    def deplacer(self, dossier: str, chemin: str, dossier_dest: str, chemin_dest: str,
+                 hash_attendu: str | None = None) -> str | None:
+        """Déplace un fichier sur le NAS (sans copie). Les appareils le déplacent aussi
+        chez eux au lieu de tout retélécharger. Retourne le chemin final, ou None."""
+        with self.verrou:
+            e = self.entree(dossier, chemin)
+            if e is None or e["supprime"] or (hash_attendu and e["hash"] != hash_attendu):
+                return None
+            source = self.chemin_reel(dossier, chemin)
+            if not source.is_file():
+                return None
+            dest = PurePosixPath(chemin_dest)
+            n = 2
+            while True:
+                actuel = self.entree(dossier_dest, str(dest))
+                if (actuel is None or actuel["supprime"]) and not self.chemin_reel(dossier_dest, str(dest)).exists():
+                    break
+                dest = PurePosixPath(chemin_dest).with_name(
+                    f"{PurePosixPath(chemin_dest).stem} ({n}){PurePosixPath(chemin_dest).suffix}")
+                n += 1
+            chemin_dest = nettoyer_chemin(str(dest))
+            reel = self.chemin_reel(dossier_dest, chemin_dest)
+            reel.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(source, reel)
+            v_dest = self._incrementer("dossier:" + dossier_dest)
+            self.db.execute(
+                "INSERT OR REPLACE INTO fichiers(dossier, chemin, version, hash, taille, mtime, supprime, appareil, lien) "
+                "VALUES(?,?,?,?,?,?,0,'tri',?)",
+                (dossier_dest, chemin_dest, v_dest, e["hash"], e["taille"], e["mtime"],
+                 json.dumps({"de": {"dossier": dossier, "chemin": chemin}})))
+            v_src = self._incrementer("dossier:" + dossier)
+            self.db.execute(
+                "UPDATE fichiers SET version=?, supprime=1, hash=NULL, taille=0, appareil='tri', lien=? "
+                "WHERE dossier=? AND chemin=?",
+                (v_src, json.dumps({"vers": {"dossier": dossier_dest, "chemin": chemin_dest, "version": v_dest,
+                                             "hash": e["hash"]}}), dossier, chemin))
+            self._nettoyer_dossiers_vides(dossier, chemin)
+            return chemin_dest
+
+    def fichiers_vivants(self, dossier: str) -> list[dict]:
+        lignes = self.db.execute("SELECT * FROM fichiers WHERE dossier=? AND supprime=0", (dossier,)).fetchall()
+        return [self._entree(r) for r in lignes]
+
+    def _nettoyer_dossiers_vides(self, dossier, chemin):
+        racine = self.config.stockage / "fichiers" / dossier
+        parent = self.chemin_reel(dossier, chemin).parent
+        while parent != racine and racine in parent.parents:
+            try:
+                parent.rmdir()
+            except OSError:
+                break
+            parent = parent.parent
+
+    # -- objets (paramètres GNOME, Wi-Fi chiffré, inventaires) --------------
+    def lister_objets(self, espace: str) -> list:
+        lignes = self.db.execute("SELECT * FROM objets WHERE espace=? ORDER BY cle", (espace,)).fetchall()
+        return [{"cle": r["cle"], "version": r["version"], "appareil": r["appareil"],
+                 "quand": r["quand"], "contenu": base64.b64encode(r["contenu"] or b"").decode()}
+                for r in lignes]
+
+    def ecrire_objet(self, espace, cle, base, contenu: bytes, appareil):
+        with self.verrou:
+            r = self.db.execute("SELECT version FROM objets WHERE espace=? AND cle=?", (espace, cle)).fetchone()
+            actuelle = r["version"] if r else 0
+            if actuelle != base:
+                return HTTPStatus.CONFLICT, {"erreur": "conflit", "version": actuelle}
+            version = self._incrementer("objets")
+            self.db.execute(
+                "INSERT OR REPLACE INTO objets(espace, cle, version, contenu, appareil, quand) VALUES(?,?,?,?,?,?)",
+                (espace, cle, version, contenu, appareil, time.time()))
+        with self.objets_changes:
+            self.objets_changes.notify_all()
+        return HTTPStatus.OK, {"cle": cle, "version": version}
+
+    def lire_objet(self, espace: str, cle: str) -> dict | None:
+        r = self.db.execute("SELECT * FROM objets WHERE espace=? AND cle=?", (espace, cle)).fetchone()
+        if r is None:
+            return None
+        return {"cle": r["cle"], "version": r["version"], "appareil": r["appareil"], "quand": r["quand"],
+                "contenu": base64.b64encode(r["contenu"] or b"").decode()}
+
+    def attendre_objet(self, espace: str, cle: str, apres: int, attendre: float) -> dict | None:
+        """Rend l'objet dès que sa version dépasse « apres » (ou à la fin de l'attente)."""
+        fin = time.time() + max(0.0, min(attendre, 55.0))
+        while True:
+            with self.verrou:
+                o = self.lire_objet(espace, cle)
+            if (o and o["version"] > apres) or time.time() >= fin:
+                return o
+            with self.objets_changes:
+                self.objets_changes.wait(min(5.0, max(0.1, fin - time.time())))
+
+    # -- apps -------------------------------------------------------------
+    def ajouter_evenements_apps(self, appareil, apps: list) -> list:
+        ids = []
+        with self.verrou:
+            for a in apps:
+                cur = self.db.execute(
+                    "INSERT INTO apps_evenements(appareil, source, nom, quand) VALUES(?,?,?,?)",
+                    (appareil, str(a["source"]), str(a["nom"]), time.time()))
+                ids.append(cur.lastrowid)
+        return ids
+
+    def evenements_apps(self, depuis: int) -> list:
+        lignes = self.db.execute("SELECT * FROM apps_evenements WHERE id>? ORDER BY id", (depuis,)).fetchall()
+        return [dict(r) for r in lignes]
+
+    # -- entretien -----------------------------------------------------------
+    def purger_vieilles_versions(self):
+        limite = time.time() - self.config.jours_versions * 86400
+        racine = self.config.stockage / "versions"
+        for dirpath, _dirs, fichiers in os.walk(racine):
+            for nom in fichiers:
+                p = Path(dirpath) / nom
+                try:
+                    if p.stat().st_ctime < limite:
+                        p.unlink()
+                except OSError:
+                    pass
+        # Fichiers supprimés : effacés pour de bon après « jours_supprimes » (365 par défaut).
+        racine = self.config.stockage / SUPPRIMES
+        limite = time.time() - self.config.jours_supprimes * 86400
+        for r in self.db.execute("SELECT chemin FROM supprimes WHERE quand < ?", (limite,)).fetchall():
+            p = racine / r["chemin"]
+            try:
+                p.unlink(missing_ok=True)
+                d = p.parent
+                while d != racine and d.is_dir() and not any(d.iterdir()):
+                    d.rmdir()
+                    d = d.parent
+            except OSError:
+                continue
+            self.db.execute("DELETE FROM supprimes WHERE chemin=?", (r["chemin"],))
+        for tmp in (self.config.stockage / ".tmp").iterdir():
+            try:
+                if tmp.stat().st_mtime < time.time() - 86400:
+                    tmp.unlink()
+            except OSError:
+                pass
+
+    def resume(self) -> dict:
+        dossiers = {}
+        for d in DOSSIERS:
+            r = self.db.execute(
+                "SELECT COUNT(*), COALESCE(SUM(taille),0) FROM fichiers WHERE dossier=? AND supprime=0",
+                (d,)).fetchone()
+            dossiers[d] = {"fichiers": r[0], "octets": r[1]}
+        activite = {r["appareil"]: r["quand"] for r in self.db.execute("SELECT * FROM activite")}
+        return {"dossiers": dossiers, "activite": activite}
+
+
+# --------------------------------------------------------------------------
+# Serveur HTTP
+# --------------------------------------------------------------------------
+PAGE_RELIER = """<!doctype html><html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Relier à SyncMaison</title>
+<style>body{font-family:system-ui,sans-serif;max-width:30em;margin:2em auto;padding:0 1em;color:#222}
+.code{font:700 2.2em monospace;letter-spacing:.1em;text-align:center;margin:.6em 0}
+a.b{display:block;text-align:center;background:#3584e4;color:#fff;padding:.9em;border-radius:2em;
+text-decoration:none;font-weight:600;margin:1em 0}small{color:#666}
+@media(prefers-color-scheme:dark){body{background:#1e1e1e;color:#eee}small{color:#aaa}}</style>
+<h1>Relier un appareil à SyncMaison</h1>
+<div id="ok" hidden><p>Code de jumelage (15 minutes, une seule fois) :</p><div class="code" id="code"></div>
+<a class="b" id="ouvrir" href="#">Ouvrir dans l'app SyncMaison</a>
+<p><small>Sur Android : touche le bouton, puis « Relier » dans l'app.<br>
+Sur un PC Linux : ouvre l'app SyncMaison et entre ce code (ou colle l'adresse de cette page).</small></p></div>
+<p id="rien" hidden>Aucun code. Crée-en un dans la Console Pi (page SyncMaison).</p>
+<script>
+const p = new URLSearchParams(location.hash.slice(1));
+const c = (p.get("c") || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 9);
+if (c) {
+  document.getElementById("ok").hidden = false;
+  document.getElementById("code").textContent = c;
+  const q = new URLSearchParams({c: c, s: location.origin, l: p.get("l") || ""});
+  document.getElementById("ouvrir").href = "intent://relier?" + q +
+    "#Intent;scheme=syncmaison;package=io.github.syncmaison.android;end";
+  history.replaceState(null, "", location.pathname);  // le code ne reste pas dans l'historique
+} else document.getElementById("rien").hidden = false;
+</script></html>"""
+
+# Traductions de la page /relier (choisies selon la langue du navigateur).
+RELIER_TRADUCTIONS = {
+    "en": {
+        'lang="fr"': 'lang="en"',
+        "Relier à SyncMaison": "Link to SyncMaison",
+        "Relier un appareil à SyncMaison": "Link a device to SyncMaison",
+        "Code de jumelage (15 minutes, une seule fois) :": "Pairing code (15 minutes, one time only):",
+        "Ouvrir dans l'app SyncMaison": "Open in the SyncMaison app",
+        "Sur Android : touche le bouton, puis « Relier » dans l'app.":
+            "On Android: tap the button, then “Link” in the app.",
+        "Sur un PC Linux : ouvre l'app SyncMaison et entre ce code (ou colle l'adresse de cette page).":
+            "On a Linux PC: open the SyncMaison app and enter this code (or paste the address of this page).",
+        "Aucun code. Crée-en un dans la Console Pi (page SyncMaison).":
+            "No code. Create one in the Pi Console (SyncMaison page).",
+    },
+    "es": {
+        'lang="fr"': 'lang="es"',
+        "Relier à SyncMaison": "Vincular a SyncMaison",
+        "Relier un appareil à SyncMaison": "Vincular un dispositivo a SyncMaison",
+        "Code de jumelage (15 minutes, une seule fois) :": "Código de vinculación (15 minutos, un solo uso):",
+        "Ouvrir dans l'app SyncMaison": "Abrir en la app SyncMaison",
+        "Sur Android : touche le bouton, puis « Relier » dans l'app.":
+            "En Android: toca el botón y luego «Vincular» en la app.",
+        "Sur un PC Linux : ouvre l'app SyncMaison et entre ce code (ou colle l'adresse de cette page).":
+            "En un PC Linux: abre la app SyncMaison e introduce este código (o pega la dirección de esta página).",
+        "Aucun code. Crée-en un dans la Console Pi (page SyncMaison).":
+            "No hay código. Crea uno en la Consola Pi (página SyncMaison).",
+    },
+}
+
+
+def langue_navigateur(entete: str) -> str:
+    """Première langue connue de l'en-tête Accept-Language (sinon le français)."""
+    for morceau in (entete or "").split(","):
+        code = morceau.split(";")[0].strip()[:2].lower()
+        if code == "fr" or code in RELIER_TRADUCTIONS:
+            return code
+    return "fr"
+
+
+class Gestionnaire(BaseHTTPRequestHandler):
+    depot: Depot = None  # rempli au démarrage
+    config: Config = None
+    server_version = "SyncMaison/1.0"
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, format, *args):  # journal plus discret
+        sys.stderr.write("%s %s\n" % (self.address_string(), format % args))
+
+    # -- réponses -------------------------------------------------------------
+    def _json(self, statut, donnees):
+        corps = json.dumps(donnees, ensure_ascii=False).encode()
+        self.send_response(statut)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(corps)))
+        self.end_headers()
+        self.wfile.write(corps)
+
+    def _vider_corps(self):
+        longueur = int(self.headers.get("Content-Length") or 0)
+        while longueur > 0:
+            bloc = self.rfile.read(min(TAILLE_BLOC, longueur))
+            if not bloc:
+                break
+            longueur -= len(bloc)
+
+    def _appareil(self) -> str | None:
+        entete = self.headers.get("Authorization", "")
+        if not entete.startswith("Bearer "):
+            return None
+        appareils = lire_appareils(self.config.appareils)
+        return appareils.get(hacher_jeton(entete[7:].strip()))
+
+    def _route(self):
+        url = urlparse(self.path)
+        parties = [unquote(p) for p in url.path.strip("/").split("/") if p]
+        params = {k: v[0] for k, v in parse_qs(url.query).items()}
+        return parties, params
+
+    def _appareil_dav(self) -> str | None:
+        """Jeton de l'appareil en « Bearer », ou en mot de passe (Basic, nom d'utilisateur au choix)."""
+        entete = self.headers.get("Authorization", "")
+        if entete.startswith("Basic "):
+            try:
+                mdp = base64.b64decode(entete[6:].strip()).decode().split(":", 1)[1]
+            except (ValueError, IndexError, UnicodeDecodeError):
+                return None
+            return lire_appareils(self.config.appareils).get(hacher_jeton(mdp.strip()))
+        return self._appareil()
+
+    def _choisir_espace(self, appareil: str) -> bool:
+        """Chaque requête travaille dans le dossier de l'utilisateur de l'appareil."""
+        nom = utilisateur_de(self.config, appareil)
+        try:
+            self.depot, self.dav = self.espaces.pour_utilisateur(nom)
+        except (OSError, sqlite3.Error) as e:
+            print(f"Espace de {appareil} ({nom}) indisponible : {e}", file=sys.stderr)
+            return False
+        self.utilisateur = nom
+        return True
+
+    def _traiter(self, methode):
+        parties, params = self._route()
+        if parties[:1] == ["dav"] or parties[:1] == [".well-known"]:
+            if parties[:1] == [".well-known"]:
+                self._vider_corps()
+                self.send_response(HTTPStatus.MOVED_PERMANENTLY)
+                self.send_header("Location", "/dav/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            appareil = self._appareil_dav()
+            if appareil is None or not self._choisir_espace(appareil):
+                self._vider_corps()
+                self.send_response(HTTPStatus.UNAUTHORIZED)
+                self.send_header("WWW-Authenticate", 'Basic realm="SyncMaison"')
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            try:
+                return GestionDav(self, self.dav, "/dav/").traiter(methode, parties[1:])
+            except ValueError:
+                return self._json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"erreur": "trop gros"})
+        if methode not in ("GET", "PUT", "POST", "DELETE"):
+            self._vider_corps()
+            return self._json(HTTPStatus.METHOD_NOT_ALLOWED, {"erreur": "méthode non permise"})
+        if methode == "GET" and parties in ([], ["etat.html"]):
+            # La page d'état n'est visible que depuis la maison (réseau local).
+            if ipaddress.ip_address(self.client_address[0]).is_private:
+                return self._page_etat()
+            return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
+        if methode == "GET" and parties == ["relier"]:
+            return self._page_relier()
+        if not parties or parties[0] != "api":
+            self._vider_corps()
+            return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
+        if parties == ["api", "appairage"] and methode == "POST":
+            longueur = int(self.headers.get("Content-Length") or 0)
+            if longueur > 1024:
+                return self._json(HTTPStatus.BAD_REQUEST, {"erreur": "trop gros"})
+            try:
+                code = str(json.loads(self.rfile.read(longueur) or b"{}").get("code", ""))
+            except (ValueError, AttributeError):
+                return self._json(HTTPStatus.BAD_REQUEST, {"erreur": "requête invalide"})
+            return self._json(*self.appairage.utiliser(code))
+        appareil = self._appareil()
+        if appareil is None or not self._choisir_espace(appareil):
+            self._vider_corps()
+            return self._json(HTTPStatus.UNAUTHORIZED, {"erreur": "jeton invalide"})
+        self.depot.noter_activite(appareil)
+        try:
+            return self._api(methode, parties[1:], params, appareil)
+        except CheminInvalide:
+            self._vider_corps()
+            return self._json(HTTPStatus.BAD_REQUEST, {"erreur": "chemin invalide"})
+        except (ValueError, KeyError) as e:
+            self._vider_corps()
+            return self._json(HTTPStatus.BAD_REQUEST, {"erreur": str(e)})
+
+    def _api(self, methode, p, params, appareil):
+        d = self.depot
+        if p == ["moi"] and methode == "GET":
+            return self._json(HTTPStatus.OK, {"appareil": appareil, "utilisateur": self.utilisateur,
+                                           "dossiers": DOSSIERS, "version": VERSION})
+
+        # /api/mises-a-jour[/pc|/android]
+        if p and p[0] == "mises-a-jour" and methode == "GET":
+            maj = meilleure_maj(self.config)
+            if len(p) == 1:
+                return self._json(HTTPStatus.OK, {
+                    "serveur": VERSION,
+                    "pc": {"version": maj["pc"], "taille": maj["fichier"].stat().st_size} if maj else None,
+                    "android": {"version": maj["android"], "code": maj["code_android"]}
+                    if maj and maj["apk"] and maj["code_android"] else None})
+            if maj and p[1:] == ["pc"]:
+                return self._envoyer_flux(open(maj["fichier"], "rb"), "application/zip")
+            if maj and maj["apk"] and p[1:] == ["android"]:
+                z = zipfile.ZipFile(maj["fichier"])
+                return self._envoyer_flux(z.open(maj["apk"]), "application/vnd.android.package-archive",
+                                          z.getinfo(maj["apk"]).file_size, z)
+            return self._json(HTTPStatus.NOT_FOUND, {"erreur": "aucune mise à jour sur le NAS"})
+
+        # /api/dossiers/<dossier>/...
+        if len(p) >= 3 and p[0] == "dossiers":
+            dossier = p[1]
+            if dossier not in DOSSIERS:
+                raise ValueError("dossier inconnu")
+            if p[2] == "changements" and methode == "GET":
+                return self._json(HTTPStatus.OK, d.changements(dossier, int(params.get("depuis", 0))))
+            if p[2] == "entree" and methode == "GET":
+                chemin = nettoyer_chemin(params["chemin"])
+                return self._json(HTTPStatus.OK, {"entree": d.entree(dossier, chemin)})
+            if p[2] == "fichier":
+                chemin = nettoyer_chemin(params["chemin"])
+                if methode == "GET":
+                    return self._envoyer_fichier(dossier, chemin)
+                if methode == "PUT":
+                    base = int(params.get("base", 0))
+                    conflit = d.verifier_base(dossier, chemin, base)
+                    if conflit:  # on évite de recevoir un gros fichier pour rien
+                        self._vider_corps()
+                        return self._json(HTTPStatus.CONFLICT, {"erreur": "conflit", "actuel": conflit})
+                    longueur = int(self.headers["Content-Length"])
+                    mtime = float(params["mtime"]) if "mtime" in params else None
+                    statut, rep = d.recevoir_fichier(dossier, chemin, base, mtime, params.get("hash"),
+                                                     self.rfile, longueur, appareil)
+                    return self._json(statut, rep)
+                if methode == "DELETE":
+                    statut, rep = d.supprimer_fichier(dossier, chemin, int(params.get("base", 0)), appareil)
+                    return self._json(statut, rep)
+
+        # /api/reglages : réglages de cet utilisateur gardés par le Pi (ex. tri des photos)
+        if p == ["reglages"] and methode == "GET":
+            return self._json(HTTPStatus.OK, {"tri": d.reglage("tri", "pays"), "tri_serveur": self.config.tri})
+        if p == ["reglages"] and methode == "PUT":
+            longueur = int(self.headers.get("Content-Length") or 0)
+            if longueur > 4096:
+                raise ValueError("trop gros")
+            try:  # corps déjà lu : on répond nous-mêmes (sinon _vider_corps attendrait pour rien)
+                donnees = json.loads(self.rfile.read(longueur) or b"{}")
+            except ValueError:
+                return self._json(HTTPStatus.BAD_REQUEST, {"erreur": "JSON invalide"})
+            if not isinstance(donnees, dict) or donnees.get("tri", "pays") not in ("pays", "region", "non"):
+                return self._json(HTTPStatus.BAD_REQUEST, {"erreur": "tri : pays, region ou non"})
+            if "tri" in donnees:
+                d.regler("tri", donnees["tri"])
+            return self._json(HTTPStatus.OK, {"tri": d.reglage("tri", "pays"), "tri_serveur": self.config.tri})
+
+        # /api/objets/<espace>[/<cle>]
+        if len(p) >= 2 and p[0] == "objets" and p[1] in ESPACES_OBJETS:
+            if len(p) == 2 and methode == "GET":
+                return self._json(HTTPStatus.OK, {"objets": d.lister_objets(p[1])})
+            if len(p) == 3 and methode == "GET":
+                # ?apres=VERSION&attendre=SECONDES : attend un changement (presse-papier en direct)
+                o = d.attendre_objet(p[1], p[2], int(params.get("apres", -1)), float(params.get("attendre", 0)))
+                return self._json(HTTPStatus.OK, o or {"cle": p[2], "version": 0, "contenu": ""})
+            if len(p) == 3 and methode == "PUT":
+                longueur = int(self.headers.get("Content-Length") or 0)
+                if longueur > 16 * 1024 * 1024:
+                    raise ValueError("objet trop gros")
+                contenu = self.rfile.read(longueur)
+                statut, rep = d.ecrire_objet(p[1], p[2], int(params.get("base", 0)), contenu, appareil)
+                return self._json(statut, rep)
+
+        # /api/apps/evenements
+        if p == ["apps", "evenements"]:
+            if methode == "GET":
+                return self._json(HTTPStatus.OK, {"evenements": d.evenements_apps(int(params.get("depuis", 0)))})
+            if methode == "POST":
+                longueur = int(self.headers.get("Content-Length") or 0)
+                apps = json.loads(self.rfile.read(longueur) or b"[]")
+                return self._json(HTTPStatus.OK, {"ids": d.ajouter_evenements_apps(appareil, apps)})
+
+        self._vider_corps()
+        return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
+
+    def _envoyer_flux(self, f, type_, taille=None, a_fermer=None):
+        try:
+            if taille is None:
+                taille = os.fstat(f.fileno()).st_size
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", type_)
+            self.send_header("Content-Length", str(taille))
+            self.end_headers()
+            shutil.copyfileobj(f, self.wfile, TAILLE_BLOC)
+        finally:
+            f.close()
+            if a_fermer is not None:
+                a_fermer.close()
+
+    def _envoyer_fichier(self, dossier, chemin):
+        with self.depot.verrou:
+            entree = self.depot.entree(dossier, chemin)
+            reel = self.depot.chemin_reel(dossier, chemin)
+            try:
+                f = open(reel, "rb") if entree and not entree["supprime"] else None
+            except FileNotFoundError:
+                f = None
+        if f is None:
+            return self._json(HTTPStatus.NOT_FOUND, {"erreur": "fichier absent"})
+        with f:
+            taille = os.fstat(f.fileno()).st_size
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(taille))
+            self.send_header("X-Version", str(entree["version"]))
+            self.send_header("X-Hash", entree["hash"] or "")
+            self.end_headers()
+            shutil.copyfileobj(f, self.wfile, TAILLE_BLOC)
+
+    def _page_relier(self):
+        """Page ouverte en scannant le code QR de la Console Pi. Le code est après « # » :
+        il n'est jamais envoyé au serveur ni gardé dans un journal. Le bouton ouvre l'app Android."""
+        page = PAGE_RELIER
+        for fr, trad in RELIER_TRADUCTIONS.get(langue_navigateur(self.headers.get("Accept-Language", "")), {}).items():
+            page = page.replace(fr, trad)
+        page = page.encode()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'")
+        self.end_headers()
+        self.wfile.write(page)
+
+    def _page_etat(self):
+        """Petite page web pour voir l'état depuis un navigateur."""
+        r = self.depot.resume()
+        lignes = "".join(
+            f"<tr><td>{html.escape(n)}</td><td>{v['fichiers']}</td><td>{v['octets'] / 1e9:.2f} Go</td></tr>"
+            for n, v in r["dossiers"].items())
+        activite = "".join(
+            f"<li>{html.escape(a)} : {time.strftime('%Y-%m-%d %H:%M', time.localtime(q))}</li>"
+            for a, q in r["activite"].items()) or "<li>aucun appareil encore</li>"
+        page = f"""<!doctype html><html lang="fr"><meta charset="utf-8">
+<title>SyncMaison</title><style>body{{font-family:sans-serif;max-width:40em;margin:2em auto}}
+td,th{{padding:.3em 1em;text-align:left}}</style>
+<h1>SyncMaison</h1><h2>Dossiers</h2><table><tr><th>Dossier</th><th>Fichiers</th><th>Taille</th></tr>{lignes}</table>
+<h2>Dernière activité des appareils</h2><ul>{activite}</ul></html>""".encode()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.end_headers()
+        self.wfile.write(page)
+
+    def do_GET(self):
+        self._traiter("GET")
+
+    def do_PUT(self):
+        self._traiter("PUT")
+
+    def do_POST(self):
+        self._traiter("POST")
+
+    def do_DELETE(self):
+        self._traiter("DELETE")
+
+    # Contacts et calendriers (CardDAV / CalDAV)
+    def do_PROPFIND(self):
+        self._traiter("PROPFIND")
+
+    def do_PROPPATCH(self):
+        self._traiter("PROPPATCH")
+
+    def do_REPORT(self):
+        self._traiter("REPORT")
+
+    def do_OPTIONS(self):
+        self._traiter("OPTIONS")
+
+    def do_MKCOL(self):
+        self._traiter("MKCOL")
+
+    def do_MKCALENDAR(self):
+        self._traiter("MKCALENDAR")
+
+    def do_HEAD(self):
+        self._traiter("HEAD")
+
+
+# --------------------------------------------------------------------------
+# Contacts et calendriers : petit serveur CardDAV / CalDAV (remplace Radicale)
+# --------------------------------------------------------------------------
+# Tout est rangé sur le NAS dans « Contacts et calendriers/<carnet ou agenda>/<fiche>.vcf|.ics ».
+# Chaque appareil s'identifie avec son jeton (en mot de passe, n'importe quel nom d'utilisateur).
+# Une fiche remplacée est gardée dans versions/, une fiche supprimée dans « Fichiers supprimés ».
+import xml.etree.ElementTree as ET  # noqa: E402
+
+DAV_DOSSIER = "Contacts et calendriers"
+NS = {"d": "DAV:", "c": "urn:ietf:params:xml:ns:carddav", "a": "urn:ietf:params:xml:ns:caldav",
+      "s": "http://calendarserver.org/ns/", "i": "http://apple.com/ns/ical/"}
+for _p, _u in NS.items():
+    ET.register_namespace({"d": "d", "c": "card", "a": "cal", "s": "cs", "i": "ical"}[_p], _u)
+_NOM_SUR = re.compile(r"^[^/\\\x00]{1,200}$")
+
+
+def _q(p: str, nom: str) -> str:
+    return "{%s}%s" % (NS[p], nom)
+
+
+class DepotDav:
+    def __init__(self, config: Config):
+        self.config = config
+        self.racine = config.stockage / DAV_DOSSIER
+        self.racine.mkdir(parents=True, exist_ok=True)
+        self.verrou = threading.Lock()
+
+    # -- collections -------------------------------------------------------------------
+    def collections(self) -> list[str]:
+        l = sorted(p.name for p in self.racine.iterdir() if (p / ".collection.json").exists())
+        if not l:  # premier usage : un carnet et un agenda vides
+            for col, genre, nom in (("contacts", "carnet", "Contacts"), ("agenda", "agenda", "Agenda")):
+                self.creer(col, genre, nom, "#1C71D8FF" if genre == "agenda" else "")
+                i = self.infos(col)
+                i["defaut"] = True
+                self.enregistrer_infos(col, i)
+            l = ["agenda", "contacts"]
+        return l
+
+    def infos(self, col: str) -> dict | None:
+        f = self.racine / col / ".collection.json"
+        try:
+            return json.loads(f.read_text())
+        except (OSError, ValueError):
+            return None
+
+    def enregistrer_infos(self, col: str, infos: dict):
+        d = self.racine / col
+        d.mkdir(parents=True, exist_ok=True)
+        tmp = d / ".collection.tmp"
+        tmp.write_text(json.dumps(infos, ensure_ascii=False, indent=1))
+        os.replace(tmp, d / ".collection.json")
+
+    def creer(self, col: str, genre: str, nom: str = "", couleur: str = "", composants=None) -> bool:
+        if not self._sur(col) or (self.racine / col).exists():
+            return False
+        self.enregistrer_infos(col, {"type": genre, "nom": nom or col, "couleur": couleur,
+                                     "composants": composants or ["VEVENT", "VTODO"], "ctag": 1})
+        return True
+
+    def fiches(self, col: str) -> list[str]:
+        d = self.racine / col
+        return sorted(p.name for p in d.iterdir() if p.is_file() and not p.name.startswith("."))
+
+    @staticmethod
+    def etag(contenu: bytes) -> str:
+        return '"' + hashlib.sha256(contenu).hexdigest()[:32] + '"'
+
+    @staticmethod
+    def _sur(nom: str) -> bool:
+        return bool(_NOM_SUR.match(nom)) and nom not in (".", "..") and not nom.startswith(".")
+
+    def lire(self, col: str, nom: str) -> bytes | None:
+        if not self._sur(col) or not self._sur(nom):
+            return None
+        try:
+            return (self.racine / col / nom).read_bytes()
+        except OSError:
+            return None
+
+    def _toucher(self, col: str):
+        i = self.infos(col) or {}
+        i["ctag"] = int(i.get("ctag", 0)) + 1
+        self.enregistrer_infos(col, i)
+
+    def ecrire(self, col: str, nom: str, contenu: bytes, si_etag: str | None, si_aucun: bool) -> tuple[int, str]:
+        """Rend (statut HTTP, nouvel etag)."""
+        if not self._sur(col) or not self._sur(nom) or self.infos(col) is None:
+            return 409, ""
+        with self.verrou:
+            f = self.racine / col / nom
+            actuel = f.read_bytes() if f.exists() else None
+            if si_aucun and actuel is not None:
+                return 412, ""
+            if si_etag and (actuel is None or si_etag not in ("*", self.etag(actuel))):
+                return 412, ""
+            if actuel is not None:  # l'ancienne version est gardée (purgée avec les autres versions)
+                v = self.config.stockage / "versions" / DAV_DOSSIER / col / f"{nom}.{time.strftime('%Y%m%d-%H%M%S')}"
+                v.parent.mkdir(parents=True, exist_ok=True)
+                v.write_bytes(actuel)
+            tmp = self.racine / col / f".{nom}.tmp"
+            tmp.write_bytes(contenu)
+            os.replace(tmp, f)
+            self._toucher(col)
+            return (204 if actuel is not None else 201), self.etag(contenu)
+
+    def supprimer(self, col: str, nom: str | None, si_etag: str | None) -> int:
+        if not self._sur(col) or (nom is not None and not self._sur(nom)):
+            return 404
+        with self.verrou:
+            src = self.racine / col if nom is None else self.racine / col / nom
+            if not src.exists():
+                return 404
+            if nom is not None and si_etag and si_etag != "*" and si_etag != self.etag(src.read_bytes()):
+                return 412
+            dest = self.config.stockage / SUPPRIMES / DAV_DOSSIER / col
+            if nom is not None:
+                dest = dest / nom
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if dest.exists():
+                dest = dest.with_name(f"{dest.name} (supprimé le {time.strftime('%Y-%m-%d %Hh%M%S')})")
+            shutil.move(str(src), str(dest))
+            if nom is not None:
+                self._toucher(col)
+            return 204
+
+    # -- contacts en double --------------------------------------------------------------
+    UNIQUES = {"FN", "N", "BDAY", "ANNIVERSARY", "ORG", "TITLE", "PHOTO", "GENDER", "KIND", "NICKNAME"}
+    IGNORES = {"BEGIN", "END", "VERSION", "UID", "PRODID", "REV"}
+
+    @staticmethod
+    def _lignes_vcard(texte: str) -> list[str]:
+        lignes = []
+        for l in texte.replace("\r\n", "\n").split("\n"):
+            if l[:1] in (" ", "\t") and lignes:
+                lignes[-1] += l[1:]
+            elif l:
+                lignes.append(l)
+        return lignes
+
+    @staticmethod
+    def _nom_prop(ligne: str) -> tuple[str | None, str, str]:
+        """(groupe, NOM, valeur) d'une ligne « item1.TEL;TYPE=cell:514… »."""
+        tete, _, valeur = ligne.partition(":")
+        nom = tete.split(";", 1)[0]
+        groupe = None
+        if "." in nom:
+            groupe, nom = nom.split(".", 1)
+        return groupe, nom.upper(), valeur
+
+    @classmethod
+    def _cle_doublon(cls, nom: str, valeur: str) -> str:
+        if nom == "TEL":
+            chiffres = re.sub(r"\D", "", valeur)
+            return "TEL:" + chiffres[-10:]
+        if nom == "EMAIL":
+            return "EMAIL:" + valeur.strip().lower()
+        return nom + ":" + valeur.strip()
+
+    @classmethod
+    def fusionner_vcards(cls, textes: list[str]) -> str:
+        """Fusionne plusieurs vCards d'une même personne ; la première (la plus complète) sert de base."""
+        base = cls._lignes_vcard(textes[0])
+        fin = [i for i, l in enumerate(base) if l.upper().startswith("END:VCARD")]
+        corps = base[:fin[-1]] if fin else base
+        presents = set()
+        noms = set()
+        groupes = set()
+        for l in corps:
+            g, n, v = cls._nom_prop(l)
+            presents.add(cls._cle_doublon(n, v))
+            noms.add(n)
+            if g:
+                groupes.add(g.lower())
+        compteur = 1
+        for t in textes[1:]:
+            lignes = cls._lignes_vcard(t)
+            renommer = {}
+            par_groupe = {}
+            for l in lignes:
+                g, n, v = cls._nom_prop(l)
+                if g:
+                    par_groupe.setdefault(g, []).append((n, v, l))
+            ajout = []
+            for l in lignes:
+                g, n, v = cls._nom_prop(l)
+                if n in cls.IGNORES or n.startswith("X-ABLABEL") and g:
+                    continue
+                if n in cls.UNIQUES and n in noms:
+                    continue
+                cle = cls._cle_doublon(n, v)
+                if cle in presents:
+                    continue
+                presents.add(cle)
+                noms.add(n)
+                if g:
+                    if g not in renommer:
+                        while f"item{compteur}" in groupes:
+                            compteur += 1
+                        renommer[g] = f"item{compteur}"
+                        groupes.add(renommer[g])
+                    l = renommer[g] + l[len(g):]
+                    # l'étiquette (X-ABLabel) qui va avec ce numéro/courriel
+                    for n2, _v2, l2 in par_groupe.get(g, []):
+                        if n2 == "X-ABLABEL":
+                            ajout.append(renommer[g] + l2[len(g):])
+                ajout.append(l)
+            corps.extend(ajout)
+        sortie = []
+        for l in corps + ["END:VCARD"]:
+            b = l.encode()
+            while len(b) > 75:  # lignes pliées à 75 octets sans couper un caractère
+                coupe = 75
+                while coupe > 0 and (b[coupe] & 0xC0) == 0x80:
+                    coupe -= 1
+                sortie.append(b[:coupe].decode())
+                b = b" " + b[coupe:]
+            sortie.append(b.decode())
+        return "\r\n".join(sortie) + "\r\n"
+
+    def fusionner_contacts(self, appliquer: bool) -> list[str]:
+        """Regroupe les fiches qui ont exactement le même nom (FN) dans un carnet."""
+        rapport = []
+        for col in self.collections():
+            if (self.infos(col) or {}).get("type") != "carnet":
+                continue
+            groupes: dict[str, list[tuple[str, str]]] = {}
+            for nom in self.fiches(col):
+                d = self.lire(col, nom)
+                if d is None:
+                    continue
+                texte = d.decode("utf-8", "replace")
+                if texte.upper().count("BEGIN:VCARD") != 1:
+                    continue
+                fn = ""
+                for l in self._lignes_vcard(texte):
+                    g, n, v = self._nom_prop(l)
+                    if n == "FN":
+                        fn = " ".join(v.replace("\\,", ",").split())
+                if fn:
+                    groupes.setdefault(fn.casefold(), []).append((nom, texte, fn))
+            for fn, fiches in sorted(groupes.items()):
+                if len(fiches) < 2:
+                    continue
+                fiches.sort(key=lambda x: -len(self._lignes_vcard(x[1])))  # la plus complète d'abord
+                fusion = self.fusionner_vcards([x[1] for x in fiches])
+                tels = sorted({self._nom_prop(l)[2] for l in self._lignes_vcard(fusion)
+                               if self._nom_prop(l)[1] == "TEL"})
+                rapport.append(f"{(self.infos(col) or {}).get('nom', col)} : « {fiches[0][2]} » — "
+                               f"{len(fiches)} fiches -> 1 ({', '.join(tels) or 'sans numéro'})")
+                if appliquer:
+                    statut, _ = self.ecrire(col, fiches[0][0], fusion.encode(), None, False)
+                    if statut in (201, 204):
+                        for x in fiches[1:]:
+                            self.supprimer(col, x[0], None)
+        return rapport
+
+    # -- import depuis Radicale ----------------------------------------------------------
+    def importer_radicale(self, racine_radicale: Path) -> list[str]:
+        """Copie les carnets et agendas de Radicale (collection-root/<utilisateur>/<collection>). Rien n'est effacé."""
+        bilan = []
+        # Le carnet et l'agenda vides créés au premier usage sont retirés s'ils n'ont jamais servi.
+        for vide in ("contacts", "agenda"):
+            if (self.infos(vide) or {}).get("defaut") and not self.fiches(vide):
+                shutil.rmtree(self.racine / vide, ignore_errors=True)
+        racine = racine_radicale / "collection-root" if (racine_radicale / "collection-root").exists() else racine_radicale
+        for props in sorted(racine.glob("*/*/.Radicale.props")):
+            src = props.parent
+            try:
+                p = json.loads(props.read_text())
+            except (OSError, ValueError):
+                continue
+            tag = p.get("tag", "")
+            if tag not in ("VADDRESSBOOK", "VCALENDAR"):
+                continue
+            genre = "carnet" if tag == "VADDRESSBOOK" else "agenda"
+            col = src.name if self._sur(src.name) else hashlib.sha1(src.name.encode()).hexdigest()[:12]
+            comps = [c.strip() for c in p.get("C:supported-calendar-component-set", "VEVENT,VTODO").split(",") if c.strip()]
+            if self.infos(col) is None:
+                self.enregistrer_infos(col, {"type": genre, "nom": p.get("D:displayname") or src.name,
+                                             "couleur": p.get("ICAL:calendar-color", ""), "composants": comps,
+                                             "ctag": 1, "importe_de": str(src)})
+            n = 0
+            for f in sorted(src.iterdir()):
+                if not f.is_file() or f.name.startswith(".") or not self._sur(f.name):
+                    continue
+                dest = self.racine / col / f.name
+                if dest.exists():
+                    continue  # déjà importée (on peut relancer l'import sans doublons)
+                shutil.copy2(f, dest)
+                n += 1
+            self._toucher(col)
+            bilan.append(f"{'Carnet' if genre == 'carnet' else 'Agenda'} « {p.get('D:displayname') or src.name} » : "
+                         f"{n} fiches copiées")
+        return bilan
+
+
+def _dav_xml(element) -> bytes:
+    return b'<?xml version="1.0" encoding="utf-8"?>' + ET.tostring(element, encoding="utf-8")
+
+
+class GestionDav:
+    """Traite une requête CardDAV/CalDAV pour le Gestionnaire HTTP."""
+
+    PROPS_DEFAUT = [_q("d", "resourcetype"), _q("d", "displayname"), _q("d", "getetag"), _q("s", "getctag"),
+                    _q("d", "getcontenttype")]
+
+    def __init__(self, h, depot: DepotDav, prefixe: str):
+        self.h, self.depot, self.prefixe = h, depot, prefixe
+
+    def envoyer(self, statut: int, corps: bytes = b"", type_: str = "application/xml; charset=utf-8", entetes=None):
+        self.h.send_response(statut)
+        if corps or statut not in (201, 204):
+            self.h.send_header("Content-Type", type_)
+        self.h.send_header("Content-Length", str(len(corps)))
+        self.h.send_header("DAV", "1, 3, addressbook, calendar-access")
+        for k, v in (entetes or {}).items():
+            self.h.send_header(k, v)
+        self.h.end_headers()
+        if corps and self.h.command != "HEAD":
+            self.h.wfile.write(corps)
+
+    def corps(self) -> bytes:
+        n = int(self.h.headers.get("Content-Length") or 0)
+        if n > 20 * 1024 * 1024:
+            raise ValueError("trop gros")
+        return self.h.rfile.read(n) if n else b""
+
+    def href(self, col: str | None = None, nom: str | None = None) -> str:
+        from urllib.parse import quote
+        h = self.prefixe
+        if col:
+            h += quote(col) + "/"
+        if nom:
+            h += quote(nom)
+        return h
+
+    def traiter(self, methode: str, parties: list[str]):
+        col = parties[0] if len(parties) >= 1 else None
+        nom = parties[1] if len(parties) >= 2 else None
+        if len(parties) > 2:
+            return self.envoyer(404)
+        if methode == "OPTIONS":
+            return self.envoyer(200, entetes={"Allow": "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, "
+                                                       "REPORT, MKCOL, MKCALENDAR"})
+        if methode == "PROPFIND":
+            return self.propfind(col, nom)
+        if methode == "REPORT":
+            return self.report(col)
+        if methode in ("GET", "HEAD"):
+            if col is None or nom is None:
+                return self.envoyer(200, b"SyncMaison : contacts et calendriers", "text/plain; charset=utf-8")
+            d = self.depot.lire(col, nom)
+            if d is None:
+                return self.envoyer(404)
+            genre = (self.depot.infos(col) or {}).get("type")
+            return self.envoyer(200, d, "text/vcard; charset=utf-8" if genre == "carnet"
+                                else "text/calendar; charset=utf-8", {"ETag": self.depot.etag(d)})
+        if methode == "PUT":
+            if col is None or nom is None:
+                return self.envoyer(405)
+            contenu = self.corps()
+            if not contenu.lstrip().upper().startswith(b"BEGIN:"):
+                return self.envoyer(400, b"Fiche vCard/iCalendar attendue", "text/plain")
+            statut, etag = self.depot.ecrire(col, nom, contenu, self.h.headers.get("If-Match"),
+                                             self.h.headers.get("If-None-Match") == "*")
+            return self.envoyer(statut, entetes={"ETag": etag} if etag else None)
+        if methode == "DELETE":
+            if col is None:
+                return self.envoyer(403)
+            return self.envoyer(self.depot.supprimer(col, nom, self.h.headers.get("If-Match")))
+        if methode in ("MKCOL", "MKCALENDAR"):
+            if col is None or nom is not None:
+                return self.envoyer(403)
+            infos = self.lire_set(self.corps())
+            genre = "agenda" if methode == "MKCALENDAR" or infos.get("agenda") else "carnet"
+            ok = self.depot.creer(col, genre, infos.get("nom", ""), infos.get("couleur", ""))
+            return self.envoyer(201 if ok else 405)
+        if methode == "PROPPATCH":
+            if col is None or self.depot.infos(col) is None:
+                return self.envoyer(404)
+            infos = self.lire_set(self.corps())
+            i = self.depot.infos(col)
+            if infos.get("nom"):
+                i["nom"] = infos["nom"]
+            if infos.get("couleur"):
+                i["couleur"] = infos["couleur"]
+            self.depot.enregistrer_infos(col, i)
+            ms = ET.Element(_q("d", "multistatus"))
+            r = ET.SubElement(ms, _q("d", "response"))
+            ET.SubElement(r, _q("d", "href")).text = self.href(col)
+            ps = ET.SubElement(r, _q("d", "propstat"))
+            ET.SubElement(ps, _q("d", "prop"))
+            ET.SubElement(ps, _q("d", "status")).text = "HTTP/1.1 200 OK"
+            return self.envoyer(207, _dav_xml(ms))
+        return self.envoyer(405)
+
+    @staticmethod
+    def lire_set(corps: bytes) -> dict:
+        r = {}
+        if not corps:
+            return r
+        try:
+            x = ET.fromstring(corps)
+        except ET.ParseError:
+            return r
+        for e in x.iter():
+            if e.tag == _q("d", "displayname") and e.text:
+                r["nom"] = e.text.strip()
+            elif e.tag == _q("i", "calendar-color") and e.text:
+                r["couleur"] = e.text.strip()
+            elif e.tag == _q("a", "calendar"):
+                r["agenda"] = True
+        return r
+
+    # -- PROPFIND ------------------------------------------------------------------------
+    def demandees(self, corps: bytes) -> list[str] | None:
+        if not corps.strip():
+            return None
+        try:
+            x = ET.fromstring(corps)
+        except ET.ParseError:
+            return None
+        prop = x.find(_q("d", "prop"))
+        if prop is None:
+            return None  # allprop / propname
+        return [e.tag for e in prop]
+
+    def propfind(self, col, nom):
+        demandees = self.demandees(self.corps()) or self.PROPS_DEFAUT
+        profondeur = self.h.headers.get("Depth", "1")
+        ms = ET.Element(_q("d", "multistatus"))
+        if col is None:
+            self.reponse(ms, self.href(), self.props_racine(), demandees)
+            if profondeur != "0":
+                for c in self.depot.collections():
+                    self.reponse(ms, self.href(c), self.props_collection(c), demandees)
+        elif nom is None:
+            if self.depot.infos(col) is None:
+                return self.envoyer(404)
+            self.reponse(ms, self.href(col), self.props_collection(col), demandees)
+            if profondeur != "0":
+                for f in self.depot.fiches(col):
+                    d = self.depot.lire(col, f)
+                    if d is not None:
+                        self.reponse(ms, self.href(col, f), self.props_fiche(col, d), demandees)
+        else:
+            d = self.depot.lire(col, nom)
+            if d is None:
+                return self.envoyer(404)
+            self.reponse(ms, self.href(col, nom), self.props_fiche(col, d), demandees)
+        return self.envoyer(207, _dav_xml(ms))
+
+    def reponse(self, ms, href: str, props: dict, demandees: list[str], donnees=None):
+        r = ET.SubElement(ms, _q("d", "response"))
+        ET.SubElement(r, _q("d", "href")).text = href
+        trouvees, manquantes = [], []
+        for t in demandees:
+            (trouvees if t in props else manquantes).append(t)
+        for liste, statut in ((trouvees, "200 OK"), (manquantes, "404 Not Found")):
+            if not liste:
+                continue
+            ps = ET.SubElement(r, _q("d", "propstat"))
+            p = ET.SubElement(ps, _q("d", "prop"))
+            for t in liste:
+                e = ET.SubElement(p, t)
+                v = props.get(t)
+                if callable(v):
+                    v(e)
+                elif v is not None:
+                    e.text = str(v)
+            ET.SubElement(ps, _q("d", "status")).text = "HTTP/1.1 " + statut
+
+    def _href_dans(self, h):
+        return lambda e: setattr(ET.SubElement(e, _q("d", "href")), "text", h)
+
+    def _privileges(self, e):
+        for p in ("read", "write", "write-properties", "write-content", "bind", "unbind", "all"):
+            ET.SubElement(ET.SubElement(e, _q("d", "privilege")), _q("d", p))
+
+    def props_racine(self) -> dict:
+        h = self.href()
+        return {
+            _q("d", "resourcetype"): lambda e: (ET.SubElement(e, _q("d", "collection")),
+                                                ET.SubElement(e, _q("d", "principal"))),
+            _q("d", "displayname"): "SyncMaison",
+            _q("d", "current-user-principal"): self._href_dans(h),
+            _q("d", "principal-URL"): self._href_dans(h),
+            _q("d", "owner"): self._href_dans(h),
+            _q("c", "addressbook-home-set"): self._href_dans(h),
+            _q("a", "calendar-home-set"): self._href_dans(h),
+            _q("a", "calendar-user-address-set"): self._href_dans(h),
+            _q("d", "current-user-privilege-set"): self._privileges,
+        }
+
+    def props_collection(self, col: str) -> dict:
+        i = self.depot.infos(col) or {}
+        agenda = i.get("type") == "agenda"
+
+        def rtype(e):
+            ET.SubElement(e, _q("d", "collection"))
+            ET.SubElement(e, _q("a", "calendar") if agenda else _q("c", "addressbook"))
+
+        def comps(e):
+            for c in i.get("composants") or ["VEVENT", "VTODO"]:
+                ET.SubElement(e, _q("a", "comp")).set("name", c)
+
+        def rapports(e):
+            for ns, nom in (("c", "addressbook-multiget"), ("c", "addressbook-query")) if not agenda else \
+                    (("a", "calendar-multiget"), ("a", "calendar-query")):
+                ET.SubElement(ET.SubElement(ET.SubElement(e, _q("d", "supported-report")), _q("d", "report")),
+                              _q(ns, nom))
+
+        ctag = f'"{i.get("ctag", 0)}-{len(self.depot.fiches(col))}"'
+        p = {
+            _q("d", "resourcetype"): rtype,
+            _q("d", "displayname"): i.get("nom") or col,
+            _q("s", "getctag"): ctag,
+            _q("d", "sync-token"): "syncmaison:" + ctag.strip('"'),
+            _q("d", "owner"): self._href_dans(self.href()),
+            _q("d", "current-user-privilege-set"): self._privileges,
+            _q("d", "supported-report-set"): rapports,
+        }
+        if agenda:
+            p[_q("i", "calendar-color")] = i.get("couleur") or "#1C71D8FF"
+            p[_q("a", "supported-calendar-component-set")] = comps
+        return p
+
+    def props_fiche(self, col: str, d: bytes) -> dict:
+        agenda = (self.depot.infos(col) or {}).get("type") == "agenda"
+        return {
+            _q("d", "resourcetype"): None,
+            _q("d", "getetag"): self.depot.etag(d),
+            _q("d", "getcontenttype"): "text/calendar; charset=utf-8" if agenda else "text/vcard; charset=utf-8",
+            _q("d", "getcontentlength"): len(d),
+        }
+
+    # -- REPORT --------------------------------------------------------------------------
+    def report(self, col):
+        if col is None or self.depot.infos(col) is None:
+            return self.envoyer(404)
+        try:
+            x = ET.fromstring(self.corps())
+        except ET.ParseError:
+            return self.envoyer(400)
+        agenda = self.depot.infos(col).get("type") == "agenda"
+        prop = x.find(_q("d", "prop"))
+        demandees = [e.tag for e in prop] if prop is not None else [_q("d", "getetag")]
+        if x.tag in (_q("c", "addressbook-multiget"), _q("a", "calendar-multiget")):
+            from urllib.parse import unquote as uq
+            noms = []
+            for h in x.iter(_q("d", "href")):
+                chemin = uq(urlparse((h.text or "").strip()).path)
+                noms.append(chemin.rstrip("/").rsplit("/", 1)[-1])
+        elif x.tag == _q("d", "sync-collection"):
+            noms = self.depot.fiches(col)  # synchro complète : tous les éléments, nouveau jeton
+        else:  # addressbook-query / calendar-query : on renvoie tout, le client filtre
+            noms = self.depot.fiches(col)
+        ms = ET.Element(_q("d", "multistatus"))
+        for n in noms:
+            d = self.depot.lire(col, n)
+            if d is None:
+                r = ET.SubElement(ms, _q("d", "response"))
+                ET.SubElement(r, _q("d", "href")).text = self.href(col, n)
+                ET.SubElement(r, _q("d", "status")).text = "HTTP/1.1 404 Not Found"
+                continue
+            props = self.props_fiche(col, d)
+            texte = d.decode("utf-8", "replace")
+            props[_q("a", "calendar-data") if agenda else _q("c", "address-data")] = texte
+            self.reponse(ms, self.href(col, n), props, demandees)
+        if x.tag == _q("d", "sync-collection"):
+            ET.SubElement(ms, _q("d", "sync-token")).text = self.props_collection(col)[_q("d", "sync-token")]
+        return self.envoyer(207, _dav_xml(ms))
+
+
+def creer_serveur(config: Config, boucles: bool = False) -> ThreadingHTTPServer:
+    espaces = Espaces(config, boucles)
+    depot, dav = espaces.principal
+    gestionnaire = type("G", (Gestionnaire,), {"depot": depot, "config": config, "appairage": Appairage(config),
+                                               "dav": dav, "espaces": espaces})
+    serveur = ThreadingHTTPServer((config.adresse, config.port), gestionnaire)
+    serveur.daemon_threads = True
+    serveur.depot = depot
+    serveur.espaces = espaces
+    if config.certificat:
+        contexte = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        contexte.minimum_version = ssl.TLSVersion.TLSv1_2
+        contexte.load_cert_chain(config.certificat, config.cle or None)
+        # Poignée de main TLS faite dans le fil du client, pour ne pas bloquer les autres.
+        serveur.socket = contexte.wrap_socket(serveur.socket, server_side=True, do_handshake_on_connect=False)
+    return serveur
+
+
+def demarrer_boucles(depot: Depot):
+    threading.Thread(target=boucle_entretien, args=(depot,), daemon=True).start()
+    if depot.config.tri:
+        threading.Thread(target=boucle_tri, args=(depot,), daemon=True).start()
+
+
+def boucle_entretien(depot: Depot):
+    while True:
+        try:
+            depot.purger_vieilles_versions()
+        except Exception as e:  # on ne veut jamais arrêter le serveur pour ça
+            print("Entretien :", e, file=sys.stderr)
+        time.sleep(6 * 3600)
+
+
+def boucle_tri(depot: Depot):
+    import tri  # à côté de ce fichier
+    trieur = tri.Trieur(depot)
+    while True:
+        try:
+            trieur.un_tour()
+        except Exception as e:
+            print("Tri :", e, file=sys.stderr)
+        time.sleep(300)
+
+
+def _proprietaire_dav(config: Config):
+    """Fichiers de contacts/calendriers au même propriétaire que le stockage (l'utilisateur du service),
+    même si la commande a été lancée avec sudo."""
+    st = config.stockage.stat()
+    for racine in (config.stockage / DAV_DOSSIER, config.stockage / "versions" / DAV_DOSSIER,
+                   config.stockage / SUPPRIMES / DAV_DOSSIER):
+        if not racine.exists():
+            continue
+        for dirpath, dirs, fichiers in os.walk(racine):
+            for n in dirs + fichiers:
+                try:
+                    os.chown(os.path.join(dirpath, n), st.st_uid, st.st_gid)
+                except OSError:
+                    pass
+        try:
+            os.chown(racine, st.st_uid, st.st_gid)
+        except OSError:
+            pass
+
+
+def _regler_toml(chemin: Path, cle: str, valeur, remplacer: tuple[str, str] | None = None):
+    """Change une clé d'un fichier TOML sans toucher au reste (commentaires gardés).
+    Si la clé existe déjà et « remplacer » = (ancien, nouveau), remplace seulement ce texte
+    (la valeur peut alors tenir sur plusieurs lignes)."""
+    texte = chemin.read_text() if chemin.exists() else ""
+    lignes = texte.splitlines()
+    motif = re.compile(rf"^\s*{re.escape(cle)}\s*=")
+    trouve = [i for i, ligne in enumerate(lignes) if motif.match(ligne)]
+    if trouve and remplacer:
+        a, b = (json.dumps(x, ensure_ascii=False)[1:-1] for x in remplacer)
+        nouveau_texte = texte.replace(a, b)
+    else:
+        nouvelle = f"{cle} = {json.dumps(valeur, ensure_ascii=False)}"
+        if trouve:
+            lignes[trouve[0]] = nouvelle
+        else:  # avant la première [table], pour rester au premier niveau
+            i = next((i for i, ligne in enumerate(lignes) if ligne.strip().startswith("[")), len(lignes))
+            lignes.insert(i, nouvelle)
+        nouveau_texte = "\n".join(lignes) + "\n"
+    tomllib.loads(nouveau_texte)  # refuse d'écrire un fichier cassé
+    with open(chemin, "w") as f:  # même fichier : propriétaire et droits gardés
+        f.write(nouveau_texte)
+
+
+def _systemctl(*args) -> bool:
+    import subprocess
+    try:
+        return subprocess.run(["systemctl", *args], capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def demenager_principal(config: Config, chemin_config: str,
+                        piadmin: Path = Path("/etc/piadmin/config.toml"), service: bool = True) -> list[str]:
+    """Déplace le dossier du propriétaire dans « racine » (ex. synchronisation/marie).
+    C'est un simple renommage sur le NAS : rien n'est copié ni effacé."""
+    ancien = config.stockage
+    nouveau = config.racine / config.utilisateur_principal
+    if ancien == nouveau:
+        raise SystemExit(f"Le dossier est déjà {nouveau}.")
+    if not ancien.is_dir():
+        raise SystemExit(f"Dossier actuel introuvable : {ancien}")
+    if nouveau.exists() and (not nouveau.is_dir() or any(nouveau.iterdir())):
+        raise SystemExit(f"{nouveau} existe déjà et n'est pas vide : je n'y touche pas.")
+    if not config.racine.exists():
+        config.racine.mkdir(parents=True)
+        _meme_proprietaire(config.racine, ancien)
+    if ancien.stat().st_dev != config.racine.stat().st_dev:
+        raise SystemExit(f"{config.racine} n'est pas sur le même disque que {ancien} : "
+                         "il faudrait tout copier, je ne le fais pas.")
+    faits = []
+    arrete = service and _systemctl("stop", config.service)
+    if arrete:
+        faits.append(f"Service {config.service} arrêté.")
+    try:
+        if nouveau.exists():
+            nouveau.rmdir()
+        os.rename(ancien, nouveau)
+    except OSError as e:
+        if arrete:
+            _systemctl("start", config.service)
+        raise SystemExit(f"Déplacement impossible ({e}). Rien n'a changé.")
+    faits.append(f"Dossier déplacé : {ancien} -> {nouveau}")
+    _regler_toml(Path(chemin_config), "stockage", str(nouveau))
+    faits.append(f"{chemin_config} : stockage = {nouveau}")
+    if piadmin.exists():
+        try:
+            _regler_toml(piadmin, "mises_a_jour",
+                         [str(nouveau / "fichiers" / "documents" / "Mises à jour Pi"),
+                          str(nouveau / "fichiers" / "telechargements")], remplacer=(str(ancien), str(nouveau)))
+            faits.append(f"{piadmin} : la Console Pi cherche les mises à jour dans le nouveau dossier.")
+            if service and _systemctl("restart", "piadmin"):
+                faits.append("Console Pi redémarrée.")
+        except (OSError, tomllib.TOMLDecodeError) as e:
+            faits.append(f"ATTENTION : {piadmin} non modifié ({e}).")
+    if arrete:
+        faits.append(f"Service {config.service} relancé." if _systemctl("start", config.service)
+                     else f"ATTENTION : relance {config.service} : sudo systemctl start {config.service}")
+    return faits
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Serveur SyncMaison (Raspberry Pi)")
+    ap.add_argument("--config", default=CONFIG_DEFAUT)
+    sous = ap.add_subparsers(dest="commande", required=True)
+    sous.add_parser("demarrer")
+    aj = sous.add_parser("ajouter-appareil")
+    aj.add_argument("nom")
+    aj.add_argument("--code", action="store_true", help="(par défaut) code court de 15 minutes, PC ou Android")
+    aj.add_argument("--jeton", action="store_true", help="ancienne méthode : afficher la clé complète à copier")
+    aj.add_argument("--utilisateur", "-u", help="à qui appartient l'appareil (sinon : le propriétaire)")
+    sous.add_parser("appareils")
+    au = sous.add_parser("ajouter-utilisateur", help="nouvel utilisateur, avec son propre dossier")
+    au.add_argument("nom")
+    sous.add_parser("utilisateurs", help="liste les utilisateurs et leurs appareils")
+    sous.add_parser("demenager", help="mettre le dossier du propriétaire dans le dossier des utilisateurs")
+    sous.add_parser("version")
+    fu = sous.add_parser("fusionner-contacts", help="fusionner les contacts en double (même nom)")
+    fu.add_argument("--appliquer", action="store_true", help="faire la fusion (sans : liste seulement)")
+    fu.add_argument("--utilisateur", "-u")
+    ir = sous.add_parser("importer-radicale", help="copier les contacts et calendriers de Radicale (rien n'est effacé)")
+    ir.add_argument("dossier", nargs="?", default="/var/lib/radicale/collections",
+                    help="dossier de stockage de Radicale (filesystem_folder dans sa config)")
+    ir.add_argument("--utilisateur", "-u")
+    args = ap.parse_args(argv)
+    config = Config(args.config)
+
+    if args.commande == "version":
+        return print(VERSION)
+    if getattr(args, "utilisateur", None) and args.commande != "ajouter-appareil":
+        config = config_utilisateur(config, verifier_utilisateur(config, args.utilisateur))
+    if args.commande == "ajouter-utilisateur":
+        dossier = ajouter_utilisateur(config, args.nom)
+        print(f"Utilisateur « {args.nom} » créé. Son dossier : {dossier}\n\n"
+              f"Pour son téléphone : sudo syncmaison-serveur ajouter-appareil telephone-{args.nom} "
+              f"--utilisateur {args.nom}\n"
+              f"Pour son PC :        sudo syncmaison-serveur ajouter-appareil pc-{args.nom} --utilisateur {args.nom}")
+    elif args.commande == "utilisateurs":
+        appareils = sorted(set(lire_appareils(config.appareils).values()))
+        utilisateurs = lire_utilisateurs(config)
+        for nom in noms_utilisateurs(config):
+            leurs = [a for a in appareils if utilisateur_de(config, a, utilisateurs) == nom]
+            print(f"{nom}  ({config_utilisateur(config, nom).stockage})")
+            for a in leurs:
+                print(f"    {a}")
+            if not leurs:
+                print("    (aucun appareil)")
+    elif args.commande == "demenager":
+        for ligne in demenager_principal(config, args.config):
+            print(ligne)
+    elif args.commande == "ajouter-appareil" and not args.jeton:
+        code = creer_code(config, args.nom, args.utilisateur)
+        print(f"Code de jumelage pour « {args.nom} » (valide 15 minutes, une seule fois) :\n\n    {code}\n\n"
+              "Entre-le dans l'application SyncMaison (téléphone, tablette ou PC).")
+    elif args.commande == "ajouter-appareil":
+        jeton = ajouter_appareil(config, args.nom, args.utilisateur)
+        print(f"Appareil « {args.nom} » ajouté.\nJeton (à copier sur le PC, il ne sera plus affiché) :\n{jeton}")
+    elif args.commande == "fusionner-contacts":
+        r = DepotDav(config).fusionner_contacts(args.appliquer)
+        _proprietaire_dav(config)
+        for ligne in r:
+            print(ligne)
+        if not r:
+            print("Aucun contact en double.")
+        elif args.appliquer:
+            print(f"\n{len(r)} contacts fusionnés. Les anciennes fiches sont dans « Fichiers supprimés/{DAV_DOSSIER} ».")
+        else:
+            print(f"\n{len(r)} contacts en double. Rien n'a été changé : relance avec --appliquer pour fusionner.")
+    elif args.commande == "importer-radicale":
+        dav = DepotDav(config)
+        for ligne in dav.importer_radicale(Path(args.dossier)) or ["Rien trouvé dans " + args.dossier]:
+            print(ligne)
+        _proprietaire_dav(config)
+    elif args.commande == "appareils":
+        utilisateurs = lire_utilisateurs(config)
+        for nom in sorted(set(lire_appareils(config.appareils).values())):
+            print(f"{nom}  ({utilisateur_de(config, nom, utilisateurs)})")
+    else:
+        if config.point_de_montage and not os.path.ismount(config.point_de_montage):
+            raise SystemExit(f"Le partage du NAS n'est pas monté sur {config.point_de_montage}.")
+        serveur = creer_serveur(config, boucles=True)
+        for nom in noms_utilisateurs(config)[1:]:  # les autres utilisateurs : entretien et tri dès le départ
+            try:
+                serveur.espaces.pour_utilisateur(nom)
+            except (OSError, sqlite3.Error) as e:
+                print(f"Utilisateur {nom} : {e}", file=sys.stderr)
+        schema = "https" if config.certificat else "http"
+        print(f"SyncMaison écoute sur {schema}://{config.adresse}:{config.port}, stockage {config.stockage}")
+        serveur.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

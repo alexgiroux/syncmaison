@@ -1,0 +1,87 @@
+Lance-moi avec sudo : sudo ./installer-pi.sh	Run me with sudo: sudo ./installer-pi.sh	Ejecútame con sudo: sudo ./installer-pi.sh
+Il faut Python 3.11 ou plus (Raspberry Pi OS Bookworm ou plus récent).	Python 3.11 or later is required (Raspberry Pi OS Bookworm or newer).	Se necesita Python 3.11 o posterior (Raspberry Pi OS Bookworm o más reciente).
+Installation de SyncMaison	SyncMaison installation	Instalación de SyncMaison
+Ton choix [1] : 	Your choice [1]: 	Tu elección [1]: 
+Choix invalide.	Invalid choice.	Elección no válida.
+SyncMaison est déjà configuré sur ce Pi (%s).\n\nGarder la configuration actuelle (recommandé) ?\nSeul le programme sera mis à jour : stockage, appareils et réglages ne changent pas.	SyncMaison is already set up on this Pi (%s).\n\nKeep the current configuration (recommended)?\nOnly the program will be updated: storage, devices and settings don't change.	SyncMaison ya está configurado en esta Pi (%s).\n\n¿Conservar la configuración actual (recomendado)?\nSolo se actualizará el programa: el almacenamiento, los dispositivos y los ajustes no cambian.
+✓ Programme mis à jour (version %s). Configuration gardée.	✓ Program updated (version %s). Configuration kept.	✓ Programa actualizado (versión %s). Configuración conservada.
+(Ancienne configuration copiée à côté de %s.)	(Old configuration copied next to %s.)	(Configuración anterior copiada junto a %s.)
+Ton nom d'utilisateur SyncMaison (ton dossier s'appellera comme ça).\nTu pourras ajouter d'autres personnes ensuite dans la Console.	Your SyncMaison user name (your folder will have this name).\nYou can add other people later in the Console.	Tu nombre de usuario de SyncMaison (tu carpeta se llamará así).\nPodrás añadir otras personas después en la Consola.
+Nom vide.	Empty name.	Nombre vacío.
+  %s est déjà dans /etc/fstab : je n'y touche pas.	  %s is already in /etc/fstab: leaving it alone.	  %s ya está en /etc/fstab: no lo toco.
+  Ajouté à /etc/fstab (montage automatique au démarrage).	  Added to /etc/fstab (mounted automatically at startup).	  Añadido a /etc/fstab (montaje automático al arrancar).
+Le montage de %s a échoué.	Mounting %s failed.	El montaje de %s falló.
+Où ranger les fichiers synchronisés ?	Where should synced files be stored?	¿Dónde guardar los archivos sincronizados?
+Stockage interne du Pi (carte SD ou SSD)	Pi internal storage (SD card or SSD)	Almacenamiento interno de la Pi (tarjeta SD o SSD)
+Clé ou disque USB branché sur le Pi	USB stick or drive plugged into the Pi	Memoria o disco USB conectado a la Pi
+Stockage réseau (NAS : partage SMB ou NFS)	Network storage (NAS: SMB or NFS share)	Almacenamiento en red (NAS: recurso SMB o NFS)
+Les synchros iront sur la carte du Pi, dans %s.\n\nAttention : si la carte lâche, tout est perdu. Un disque USB ou un NAS est plus sûr pour une sauvegarde.	Synced files will go on the Pi's card, in %s.\n\nWarning: if the card fails, everything is lost. A USB drive or a NAS is safer for a backup.	Las sincronizaciones irán a la tarjeta de la Pi, en %s.\n\nAtención: si la tarjeta falla, se pierde todo. Un disco USB o un NAS es más seguro para una copia de seguridad.
+Aucune clé ou disque USB formaté trouvé.\n\nBranche-le (s'il est neuf, formate-le d'abord en ext4 ou exFAT), puis relance l'installation.	No formatted USB stick or drive found.\n\nPlug it in (if it's new, format it first as ext4 or exFAT), then run the installation again.	No se encontró ninguna memoria o disco USB formateado.\n\nConéctalo (si es nuevo, formatéalo primero en ext4 o exFAT) y vuelve a ejecutar la instalación.
+Quel disque USB ?	Which USB drive?	¿Qué disco USB?
+Déjà monté sur %s : je l'utilise tel quel.	Already mounted on %s: using it as is.	Ya montado en %s: lo uso tal cual.
+Ce disque n'a pas d'identifiant (UUID) : formate-le d'abord.	This drive has no identifier (UUID): format it first.	Este disco no tiene identificador (UUID): formatéalo primero.
+Quel genre de partage réseau ?	What kind of network share?	¿Qué tipo de recurso de red?
+SMB / partage Windows (UniFi UNAS, Synology, QNAP, Windows…)	SMB / Windows share (UniFi UNAS, Synology, QNAP, Windows…)	SMB / recurso de Windows (UniFi UNAS, Synology, QNAP, Windows…)
+Il est déjà monté sur ce Pi (je donne son dossier)	It's already mounted on this Pi (I'll give its folder)	Ya está montado en esta Pi (indico su carpeta)
+Adresse du NAS (ex. 192.168.1.50)	NAS address (e.g. 192.168.1.50)	Dirección del NAS (p. ej. 192.168.1.50)
+Nom du partage sur le NAS	Share name on the NAS	Nombre del recurso en el NAS
+Nom d'utilisateur du NAS	NAS user name	Nombre de usuario del NAS
+Mot de passe du NAS (gardé seulement sur ce Pi, lisible par root)	NAS password (kept only on this Pi, readable by root)	Contraseña del NAS (guardada solo en esta Pi, legible por root)
+Il manque l'adresse ou le partage.	The address or the share is missing.	Falta la dirección o el recurso.
+Chemin exporté sur le NAS (ex. /volume1/synchro)	Exported path on the NAS (e.g. /volume1/sync)	Ruta exportada en el NAS (p. ej. /volume1/sync)
+Dossier où le partage est monté (ex. /mnt/nas)	Folder where the share is mounted (e.g. /mnt/nas)	Carpeta donde está montado el recurso (p. ej. /mnt/nas)
+Rien n'est monté sur %s. Monte-le d'abord, puis relance.	Nothing is mounted on %s. Mount it first, then run again.	No hay nada montado en %s. Móntalo primero y vuelve a ejecutar.
+Nom du dossier SyncMaison dans ce stockage (un sous-dossier par utilisateur ira dedans)	Name of the SyncMaison folder in this storage (one subfolder per user goes inside)	Nombre de la carpeta SyncMaison en este almacenamiento (dentro irá una subcarpeta por usuario)
+Le compte %s ne peut pas écrire dans « %s ».	The account %s can't write to “%s”.	La cuenta %s no puede escribir en «%s».
+Sur un NAS, donne-lui le droit d'écriture sur ce partage, puis relance.	On a NAS, give it write permission on this share, then run again.	En un NAS, dale permiso de escritura en este recurso y vuelve a ejecutar.
+✓ Synchros rangées dans « %s » (compte : %s)	✓ Synced files stored in “%s” (account: %s)	✓ Sincronizaciones guardadas en «%s» (cuenta: %s)
+Ton adresse Internet (ex. maison.duckdns.org).\nLaisse vide pour une synchro seulement à la maison.	Your Internet address (e.g. home.duckdns.org).\nLeave empty to sync only at home.	Tu dirección de Internet (p. ej. casa.duckdns.org).\nDéjala vacía para sincronizar solo en casa.
+✓ Certificat Let's Encrypt de %s réutilisé	✓ Let's Encrypt certificate of %s reused	✓ Certificado Let's Encrypt de %s reutilizado
+C'est installé !\n\nDossier : %s\n%s\n\nPour relier un appareil : Console Pi › SyncMaison › « Relier un nouvel appareil »\n(ou : sudo syncmaison-serveur ajouter-appareil NOM).	It's installed!\n\nFolder: %s\n%s\n\nTo link a device: Pi Console › SyncMaison › “Link a new device”\n(or: sudo syncmaison-serveur ajouter-appareil NAME).	¡Instalado!\n\nCarpeta: %s\n%s\n\nPara vincular un dispositivo: Consola Pi › SyncMaison › «Vincular un dispositivo nuevo»\n(o: sudo syncmaison-serveur ajouter-appareil NOMBRE).
+Lance-moi avec sudo : sudo ./activer-https.sh	Run me with sudo: sudo ./activer-https.sh	Ejecútame con sudo: sudo ./activer-https.sh
+Installe d'abord le serveur : sudo ./installer-pi.sh	Install the server first: sudo ./installer-pi.sh	Primero instala el servidor: sudo ./installer-pi.sh
+=== HTTPS pour SyncMaison ===	=== HTTPS for SyncMaison ===	=== HTTPS para SyncMaison ===
+Ton adresse DuckDNS (ex. maison.duckdns.org) [%s] : 	Your DuckDNS address (e.g. home.duckdns.org) [%s]: 	Tu dirección DuckDNS (p. ej. casa.duckdns.org) [%s]: 
+Adresse obligatoire.	Address required.	Dirección obligatoria.
+Ton jeton DuckDNS est affiché en haut de la page https://www.duckdns.org quand tu es connecté.	Your DuckDNS token is shown at the top of https://www.duckdns.org when you're signed in.	Tu token de DuckDNS aparece arriba en https://www.duckdns.org cuando has iniciado sesión.
+Jeton DuckDNS (« token ») : 	DuckDNS token: 	Token de DuckDNS: 
+✗ Le certificat n'a pas pu être obtenu (voir les messages ci-dessus). Tu peux relancer ce script sans risque.	✗ The certificate could not be obtained (see the messages above). You can safely run this script again.	✗ No se pudo obtener el certificado (ver los mensajes de arriba). Puedes volver a ejecutar este script sin riesgo.
+✓ HTTPS actif et certificat valide	✓ HTTPS active and certificate valid	✓ HTTPS activo y certificado válido
+Lance-moi sans sudo : ./installer-pc.sh	Run me without sudo: ./installer-pc.sh	Ejecútame sin sudo: ./installer-pc.sh
+=== Installation de SyncMaison sur ce PC ===	=== Installing SyncMaison on this PC ===	=== Instalación de SyncMaison en este PC ===
+=== SyncMaison %s est installé ! ===	=== SyncMaison %s is installed! ===	=== ¡SyncMaison %s está instalado! ===
+Ouvre « SyncMaison » dans la liste de tes applications.	Open “SyncMaison” from your applications list.	Abre «SyncMaison» en la lista de tus aplicaciones.
+La première fois, entre le code de jumelage affiché par la Console Pi (SyncMaison › Relier un nouvel appareil › Linux).	The first time, enter the pairing code shown by the Pi Console (SyncMaison › Link a new device › Linux).	La primera vez, introduce el código de vinculación que muestra la Consola Pi (SyncMaison › Vincular un dispositivo nuevo › Linux).
+Ensuite, la synchronisation démarre toute seule en arrière-plan.	Then syncing starts by itself in the background.	Después, la sincronización arranca sola en segundo plano.
+Tuile « Internet mobile » : déconnecte-toi puis reconnecte-toi une fois pour la voir.	“Mobile internet” tile: log out and back in once to see it.	Mosaico «Internet móvil»: cierra sesión y vuelve a entrar una vez para verlo.
+Lance-moi avec sudo : sudo ./installer-console.sh	Run me with sudo: sudo ./installer-console.sh	Ejecútame con sudo: sudo ./installer-console.sh
+Il faut Python 3.11 ou plus.	Python 3.11 or later is required.	Se necesita Python 3.11 o posterior.
+Ton adresse Internet (ex. maison.duckdns.org, vide = console seulement à la maison) : 	Your Internet address (e.g. home.duckdns.org, empty = console only at home): 	Tu dirección de Internet (p. ej. casa.duckdns.org, vacía = consola solo en casa): 
+→ Copie des fichiers dans /opt/piadmin	→ Copying files to /opt/piadmin	→ Copiando los archivos a /opt/piadmin
+→ Choisis le mot de passe de la console (différent de celui du Pi, c'est mieux).	→ Choose the console password (better if different from the Pi's).	→ Elige la contraseña de la consola (mejor si es distinta de la de la Pi).
+→ Service systemd	→ systemd service	→ Servicio systemd
+→ Pas de Caddy ou pas d'adresse Internet : console sur http://%s:8780 (à la maison seulement).	→ No Caddy or no Internet address: console on http://%s:8780 (at home only).	→ Sin Caddy o sin dirección de Internet: consola en http://%s:8780 (solo en casa).
+→ Caddy : %s déjà présent dans %s, je n'y touche pas.	→ Caddy: %s already in %s, leaving it alone.	→ Caddy: %s ya está en %s, no lo toco.
+→ Caddy : https://%s (réservé au réseau de la maison et à Tailscale)	→ Caddy: https://%s (limited to the home network and Tailscale)	→ Caddy: https://%s (reservado a la red de casa y a Tailscale)
+  ⚠ Caddy refuse le nouveau fichier : je remets l'ancien (%s.avant-console).	  ⚠ Caddy refuses the new file: putting the old one back (%s.avant-console).	  ⚠ Caddy rechaza el archivo nuevo: restauro el anterior (%s.avant-console).
+✓ C'est prêt. Ouvre https://%s (la 1re fois, Caddy prend ~30 s pour le certificat).	✓ Ready. Open https://%s (the first time, Caddy takes ~30 s for the certificate).	✓ Listo. Abre https://%s (la primera vez, Caddy tarda ~30 s en obtener el certificado).
+✓ C'est prêt. Ouvre http://%s:8780 depuis un appareil de la maison.	✓ Ready. Open http://%s:8780 from a device at home.	✓ Listo. Abre http://%s:8780 desde un dispositivo de casa.
+⚠ Le service ne démarre pas. Regarde : journalctl -u piadmin -n 30	⚠ The service doesn't start. Look at: journalctl -u piadmin -n 30	⚠ El servicio no arranca. Mira: journalctl -u piadmin -n 30
+Lance-moi avec sudo : sudo ./ouvrir-internet.sh	Run me with sudo: sudo ./ouvrir-internet.sh	Ejecútame con sudo: sudo ./ouvrir-internet.sh
+== 1/5 Mise à jour de la console	== 1/5 Updating the console	== 1/5 Actualizando la consola
+== 2/5 Double authentification (code à 6 chiffres sur ton téléphone)	== 2/5 Two-factor authentication (6-digit code on your phone)	== 2/5 Autenticación en dos pasos (código de 6 dígitos en tu teléfono)
+Tape le code à 6 chiffres affiché dans ton app : 	Type the 6-digit code shown in your app: 	Escribe el código de 6 dígitos que muestra tu app: 
+   ✓ Code bon.	   ✓ Code correct.	   ✓ Código correcto.
+   Code refusé (vérifie l'heure du téléphone).	   Code refused (check the phone's time).	   Código rechazado (comprueba la hora del teléfono).
+Rien n'a été ouvert. Relance le script pour recommencer.	Nothing was opened. Run the script again to start over.	No se abrió nada. Vuelve a ejecutar el script para empezar de nuevo.
+   déjà active	   already active	   ya activa
+== 3/5 La console accepte maintenant Internet	== 3/5 The console now accepts the Internet	== 3/5 La consola ahora acepta Internet
+== 4/5 Caddy laisse passer Internet	== 4/5 Caddy lets the Internet through	== 4/5 Caddy deja pasar Internet
+   ⚠ Caddy refuse le fichier : je remets l'ancien, et la console reste « maison seulement ».	   ⚠ Caddy refuses the file: putting the old one back, and the console stays “home only”.	   ⚠ Caddy rechaza el archivo: restauro el anterior y la consola sigue «solo en casa».
+== 5/5 fail2ban (bloque 1 jour une adresse après 5 essais ratés)	== 5/5 fail2ban (blocks an address for 1 day after 5 failed attempts)	== 5/5 fail2ban (bloquea una dirección 1 día tras 5 intentos fallidos)
+   ⚠ fail2ban refuse la règle, je l'enlève (la console bloque quand même elle-même après 5 essais).	   ⚠ fail2ban refuses the rule, removing it (the console still blocks by itself after 5 attempts).	   ⚠ fail2ban rechaza la regla, la quito (la consola bloquea igualmente por sí misma tras 5 intentos).
+  Connexion = mot de passe + code à 6 chiffres de ton app.	  Sign-in = password + 6-digit code from your app.	  Inicio de sesión = contraseña + código de 6 dígitos de tu app.
+⚠ La console ne démarre pas : journalctl -u piadmin -n 20	⚠ The console doesn't start: journalctl -u piadmin -n 20	⚠ La consola no arranca: journalctl -u piadmin -n 20
+Lance-moi avec sudo : sudo ./installer.sh	Run me with sudo: sudo ./installer.sh	Ejecútame con sudo: sudo ./installer.sh
+=== 1/2 : serveur SyncMaison ===	=== 1/2: SyncMaison server ===	=== 1/2: servidor SyncMaison ===
+=== 2/2 : Console Pi (page web pour tout gérer) ===	=== 2/2: Pi Console (web page to manage everything) ===	=== 2/2: Consola Pi (página web para gestionarlo todo) ===

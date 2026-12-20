@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibilite_description">Après un redémarrage, touche à ta place « Autoriser l\'accès unique » quand Android demande l\'accès au journal pour SyncMaison (presse-papier automatique). Ne regarde que cette fenêtre du système, rien d\'autre.</string>
+</resources>

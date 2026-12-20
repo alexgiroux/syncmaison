@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Console Pi</title>
+<link rel="icon" href="/icone.svg">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<div id="connexion" class="ecran-connexion" hidden>
+  <form id="form-connexion" class="carte connexion">
+    <img src="/icone.svg" alt="" width="64" height="64">
+    <h1>Console Pi</h1>
+    <p class="discret">Ton Raspberry Pi 5 à la maison</p>
+    <input type="password" id="mdp" placeholder="Mot de passe" autocomplete="current-password" required autofocus>
+    <input type="text" id="code" placeholder="Code à 6 chiffres" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]{6,7}" hidden>
+    <button class="suggere" type="submit">Se connecter</button>
+    <p id="erreur-connexion" class="erreur"></p>
+    <select id="langue-connexion" class="langue" aria-label="Langue"></select>
+  </form>
+</div>
+
+<div id="app" class="app" hidden>
+  <nav class="barre">
+    <div class="titre-barre"><img src="/icone.svg" alt="" width="28" height="28"> Console Pi</div>
+    <a href="#accueil" data-page="accueil">🏠 Accueil</a>
+    <a href="#syncmaison" data-page="syncmaison">🔄 SyncMaison</a>
+    <a href="#plex" data-page="plex">🎬 Plex</a>
+    <a href="#tmm" data-page="tmm">🎞️ tinyMediaManager</a>
+    <a href="#radicale" data-page="radicale">📇 Contacts et calendriers</a>
+    <a href="#obsidian" data-page="obsidian">📝 Notes Obsidian</a>
+    <a href="#conteneurs" data-page="conteneurs">📦 Conteneurs Docker</a>
+    <a href="#services" data-page="services">⚙️ Services du Pi</a>
+    <a href="#memoire" data-page="memoire">🧠 Mémoire</a>
+    <a href="#fichiers" data-page="fichiers">📁 Fichiers du Pi</a>
+    <a href="#majs" data-page="majs">⬆️ Mises à jour <span id="badge-maj" class="pastille attente" hidden>!</span></a>
+    <select id="langue" class="langue" aria-label="Langue"></select>
+    <button id="deconnexion" class="plat">Se déconnecter</button>
+    <span id="version" class="discret version"></span>
+  </nav>
+  <main id="contenu"></main>
+</div>
+
+<dialog id="dialogue">
+  <div class="entete-dialogue"><h2 id="dialogue-titre"></h2><button class="plat rond" id="dialogue-fermer" aria-label="Fermer">✕</button></div>
+  <div id="dialogue-corps"></div>
+</dialog>
+<div id="toasts"></div>
+</body>
+</html>

@@ -1,0 +1,3402 @@
+{
+ "ADB n'est pas installé. Installe-le avec :\n  sudo apt install adb\npuis relance cette commande.": {
+  "en": "ADB is not installed. Install it with:\n  sudo apt install adb\nthen run this command again.",
+  "es": "ADB no está instalado. Instálalo con:\n  sudo apt install adb\ny vuelve a ejecutar este comando."
+ },
+ "Aucun appareil trouvé. Branche le téléphone (ou la tablette) en USB et active :\n  Paramètres > À propos du téléphone > Informations sur le logiciel > touche 7 fois « Numéro de version »\n  puis Paramètres > Options de développement > Débogage USB.": {
+  "en": "No device found. Connect the phone (or tablet) by USB and enable:\n  Settings > About phone > Software information > tap “Build number” 7 times\n  then Settings > Developer options > USB debugging.",
+  "es": "No se encontró ningún dispositivo. Conecta el teléfono (o la tableta) por USB y activa:\n  Ajustes > Acerca del teléfono > Información de software > toca 7 veces «Número de compilación»\n  y luego Ajustes > Opciones de desarrollador > Depuración USB."
+ },
+ "Sur l'appareil, accepte la fenêtre « Autoriser le débogage USB ? », puis relance la commande.": {
+  "en": "On the device, accept the “Allow USB debugging?” window, then run the command again.",
+  "es": "En el dispositivo, acepta la ventana «¿Permitir depuración USB?» y vuelve a ejecutar el comando."
+ },
+ "Tu peux débrancher et désactiver le débogage USB : la permission reste.": {
+  "en": "You can unplug the device and turn off USB debugging: the permission stays.",
+  "es": "Puedes desconectar el dispositivo y desactivar la depuración USB: el permiso se mantiene."
+ },
+ "  ✓ Permission donnée.": {
+  "en": "  ✓ Permission granted.",
+  "es": "  ✓ Permiso concedido."
+ },
+ "  Ouvre SyncMaison sur l'appareil une fois.": {
+  "en": "  Open SyncMaison on the device once.",
+  "es": "  Abre SyncMaison en el dispositivo una vez."
+ },
+ "  ✓ Accès au journal accepté tout seul après un redémarrage (Accessibilité > SyncMaison : autoriser le journal).": {
+  "en": "  ✓ Log access accepted automatically after a restart (Accessibility > SyncMaison: allow the log).",
+  "es": "  ✓ Acceso al registro aceptado automáticamente tras reiniciar (Accesibilidad > SyncMaison: permitir el registro)."
+ },
+ "    Installe d'abord SyncMaison 1.11 ou plus sur cet appareil.": {
+  "en": "    First install SyncMaison 1.11 or later on this device.",
+  "es": "    Primero instala SyncMaison 1.11 o posterior en este dispositivo."
+ },
+ "maison ({}) : {} | DuckDNS ({}) : {}": {
+  "en": "home ({}): {} | DuckDNS ({}): {}",
+  "es": "casa ({}): {} | DuckDNS ({}): {}"
+ },
+ "{} est absent : relance ./installer-pc.sh.": {
+  "en": "{} is missing: run ./installer-pc.sh again.",
+  "es": "Falta {}: vuelve a ejecutar ./installer-pc.sh."
+ },
+ "« {} » demande d'ajouter le dépôt {} : ouvre SyncMaison et clique sur « Installer » pour le confirmer.": {
+  "en": "“{}” asks to add the repository {}: open SyncMaison and click “Install” to confirm.",
+  "es": "«{}» pide añadir el repositorio {}: abre SyncMaison y haz clic en «Instalar» para confirmarlo."
+ },
+ "La demande de mot de passe a été annulée.": {
+  "en": "The password request was cancelled.",
+  "es": "Se canceló la solicitud de contraseña."
+ },
+ "Ubuntu a refusé l'autorisation (mot de passe incorrect ou pas de fenêtre de mot de passe).": {
+  "en": "Ubuntu refused the authorization (wrong password or no password window).",
+  "es": "Ubuntu rechazó la autorización (contraseña incorrecta o sin ventana de contraseña)."
+ },
+ "pkexec introuvable : {}": {
+  "en": "pkexec not found: {}",
+  "es": "pkexec no encontrado: {}"
+ },
+ "code d'erreur {}": {
+  "en": "error code {}",
+  "es": "código de error {}"
+ },
+ "Applications installées": {
+  "en": "Applications installed",
+  "es": "Aplicaciones instaladas"
+ },
+ "Installation incomplète": {
+  "en": "Installation incomplete",
+  "es": "Instalación incompleta"
+ },
+ "Certaines apps n'ont pas pu être installées.": {
+  "en": "Some apps could not be installed.",
+  "es": "Algunas apps no se pudieron instalar."
+ },
+ "Jumelé": {
+  "en": "Paired",
+  "es": "Vinculado"
+ },
+ "phrase secrète vide": {
+  "en": "empty passphrase",
+  "es": "frase secreta vacía"
+ },
+ "Appareil Bluetooth à jumeler": {
+  "en": "Bluetooth device to pair",
+  "es": "Dispositivo Bluetooth para vincular"
+ },
+ "{} : déjà jumelé sur ton autre PC. Ouvre SyncMaison pour le jumeler ici.": {
+  "en": "{}: already paired on your other PC. Open SyncMaison to pair it here.",
+  "es": "{}: ya vinculado en tu otro PC. Abre SyncMaison para vincularlo aquí."
+ },
+ "Appareil introuvable. Est-il allumé et en mode jumelage ?": {
+  "en": "Device not found. Is it on and in pairing mode?",
+  "es": "Dispositivo no encontrado. ¿Está encendido y en modo de vinculación?"
+ },
+ "Liste Bluetooth illisible : la phrase secrète est-elle la même sur tous les PC ?": {
+  "en": "Unreadable Bluetooth list: is the passphrase the same on all PCs?",
+  "es": "Lista Bluetooth ilegible: ¿la frase secreta es la misma en todos los PC?"
+ },
+ "Échec du jumelage": {
+  "en": "Pairing failed",
+  "es": "Error de vinculación"
+ },
+ "Paquet Ubuntu": {
+  "en": "Ubuntu package",
+  "es": "Paquete de Ubuntu"
+ },
+ "Application Ubuntu": {
+  "en": "Ubuntu application",
+  "es": "Aplicación de Ubuntu"
+ },
+ "Vérifie l'adresse et que le serveur tourne sur le Pi.\n\nDétail : {}": {
+  "en": "Check the address and that the server is running on the Pi.\n\nDetails: {}",
+  "es": "Comprueba la dirección y que el servidor funcione en la Pi.\n\nDetalle: {}"
+ },
+ "Vidéos": {
+  "en": "Videos",
+  "es": "Vídeos"
+ },
+ "Téléchargements": {
+  "en": "Downloads",
+  "es": "Descargas"
+ },
+ "Ce code ne marche pas ou il a expiré (15 minutes, une seule fois). Crée-en un nouveau dans la Console Pi.": {
+  "en": "This code doesn't work or has expired (15 minutes, one time only). Create a new one in the Pi Console.",
+  "es": "Este código no funciona o ha caducado (15 minutos, un solo uso). Crea uno nuevo en la Consola Pi."
+ },
+ "Trop d'essais ratés : attends 10 minutes, puis crée un nouveau code dans la Console Pi.": {
+  "en": "Too many failed attempts: wait 10 minutes, then create a new code in the Pi Console.",
+  "es": "Demasiados intentos fallidos: espera 10 minutos y crea un código nuevo en la Consola Pi."
+ },
+ "Le serveur répond, mais refuse ce jeton. Vérifie-le, ou crée-en un nouveau sur le Pi.": {
+  "en": "The server answers but refuses this token. Check it, or create a new one on the Pi.",
+  "es": "El servidor responde pero rechaza este token. Compruébalo o crea uno nuevo en la Pi."
+ },
+ "Réglage enregistré": {
+  "en": "Setting saved",
+  "es": "Ajuste guardado"
+ },
+ "Le serveur répond, mais il n'a pas encore le HTTPS.\n\nMets « http://{} » comme adresse publique pour l'instant, puis lance « sudo ./activer-https.sh » sur le Pi pour la synchro hors de la maison.": {
+  "en": "The server answers, but it doesn't have HTTPS yet.\n\nUse “http://{}” as the public address for now, then run “sudo ./activer-https.sh” on the Pi to sync away from home.",
+  "es": "El servidor responde, pero aún no tiene HTTPS.\n\nUsa «http://{}» como dirección pública por ahora y luego ejecuta «sudo ./activer-https.sh» en la Pi para sincronizar fuera de casa."
+ },
+ "Connexion…": {
+  "en": "Connecting…",
+  "es": "Conectando…"
+ },
+ "Se connecter": {
+  "en": "Connect",
+  "es": "Conectar"
+ },
+ "Reconfigurer ce PC": {
+  "en": "Set up this PC again",
+  "es": "Volver a configurar este PC"
+ },
+ "À propos de SyncMaison": {
+  "en": "About SyncMaison",
+  "es": "Acerca de SyncMaison"
+ },
+ "Recherche…": {
+  "en": "Searching…",
+  "es": "Buscando…"
+ },
+ "Redémarrer": {
+  "en": "Restart",
+  "es": "Reiniciar"
+ },
+ "Phrase secrète enregistrée, Wi-Fi activé": {
+  "en": "Passphrase saved, Wi-Fi enabled",
+  "es": "Frase secreta guardada, Wi-Fi activado"
+ },
+ "Adresse enregistrée": {
+  "en": "Address saved",
+  "es": "Dirección guardada"
+ },
+ "Sans les dépôts": {
+  "en": "Without the repositories",
+  "es": "Sin los repositorios"
+ },
+ "Ajouter et installer": {
+  "en": "Add and install",
+  "es": "Añadir e instalar"
+ },
+ "Bienvenue dans SyncMaison": {
+  "en": "Welcome to SyncMaison",
+  "es": "Bienvenido a SyncMaison"
+ },
+ "Tes dossiers, tes applications, tes réglages et tes Wi-Fi, pareils sur tous tes ordinateurs, et gardés en sécurité sur ton NAS.": {
+  "en": "Your folders, apps, settings and Wi-Fi, the same on all your computers, and kept safe on your NAS.",
+  "es": "Tus carpetas, apps, ajustes y redes Wi-Fi, iguales en todos tus ordenadores y guardados de forma segura en tu NAS."
+ },
+ "Commencer": {
+  "en": "Get started",
+  "es": "Empezar"
+ },
+ "Bienvenue": {
+  "en": "Welcome",
+  "es": "Bienvenida"
+ },
+ "Ton serveur": {
+  "en": "Your server",
+  "es": "Tu servidor"
+ },
+ "Dans la Console Pi › SyncMaison › « Relier un nouvel appareil », choisis « PC Ubuntu ». Entre le code affiché (15 minutes, une seule fois) ou colle l'adresse de la page ouverte par le code QR.": {
+  "en": "In the Pi Console › SyncMaison › “Link a new device”, choose “Linux”. Enter the code shown (15 minutes, one time only) or paste the address of the page opened by the QR code.",
+  "es": "En la Consola Pi › SyncMaison › «Vincular un dispositivo nuevo», elige «Linux». Introduce el código mostrado (15 minutos, un solo uso) o pega la dirección de la página abierta por el código QR."
+ },
+ "Code de jumelage (ex. ABCD-EFGH) ou lien": {
+  "en": "Pairing code (e.g. ABCD-EFGH) or link",
+  "es": "Código de vinculación (p. ej. ABCD-EFGH) o enlace"
+ },
+ "Adresse publique (ex. https://maison.duckdns.org:8770)": {
+  "en": "Public address (e.g. https://home.duckdns.org:8770)",
+  "es": "Dirección pública (p. ej. https://casa.duckdns.org:8770)"
+ },
+ "Adresse du Pi à la maison": {
+  "en": "Pi address at home",
+  "es": "Dirección de la Pi en casa"
+ },
+ "Phrase secrète": {
+  "en": "Passphrase",
+  "es": "Frase secreta"
+ },
+ "Elle chiffre tes mots de passe Wi-Fi et ton presse-papier. Mets la même sur tous tes appareils (chaque utilisateur a la sienne). Le Pi et le NAS ne la connaissent jamais.": {
+  "en": "It encrypts your Wi-Fi passwords and your clipboard. Use the same one on all your devices (each user has their own). The Pi and the NAS never know it.",
+  "es": "Cifra tus contraseñas Wi-Fi y tu portapapeles. Usa la misma en todos tus dispositivos (cada usuario tiene la suya). La Pi y el NAS nunca la conocen."
+ },
+ "Connexion": {
+  "en": "Connection",
+  "es": "Conexión"
+ },
+ "Connexion impossible": {
+  "en": "Unable to connect",
+  "es": "No se puede conectar"
+ },
+ "Synchroniser maintenant": {
+  "en": "Sync now",
+  "es": "Sincronizar ahora"
+ },
+ "Le serveur est injoignable. Nouvel essai bientôt.": {
+  "en": "The server can't be reached. Trying again soon.",
+  "es": "No se puede contactar con el servidor. Nuevo intento pronto."
+ },
+ "Chargement…": {
+  "en": "Loading…",
+  "es": "Cargando…"
+ },
+ "Activité récente": {
+  "en": "Recent activity",
+  "es": "Actividad reciente"
+ },
+ "Rien pour l'instant": {
+  "en": "Nothing yet",
+  "es": "Nada por ahora"
+ },
+ "Applications proposées": {
+  "en": "Suggested applications",
+  "es": "Aplicaciones sugeridas"
+ },
+ "Installées sur tes autres ordinateurs. Rien ne s'installe sans ton accord.": {
+  "en": "Installed on your other computers. Nothing is installed without your approval.",
+  "es": "Instaladas en tus otros ordenadores. Nada se instala sin tu permiso."
+ },
+ "Tout ignorer": {
+  "en": "Ignore all",
+  "es": "Ignorar todo"
+ },
+ "Tout installer": {
+  "en": "Install all",
+  "es": "Instalar todo"
+ },
+ "Appareils Bluetooth à jumeler": {
+  "en": "Bluetooth devices to pair",
+  "es": "Dispositivos Bluetooth para vincular"
+ },
+ "Déjà jumelés sur ton autre PC. Mets l'appareil en mode jumelage, puis clique « Jumeler ».": {
+  "en": "Already paired on your other PC. Put the device in pairing mode, then click “Pair”.",
+  "es": "Ya vinculados en tu otro PC. Pon el dispositivo en modo de vinculación y haz clic en «Vincular»."
+ },
+ "Réessayer": {
+  "en": "Try again",
+  "es": "Reintentar"
+ },
+ "Dossiers synchronisés": {
+  "en": "Synced folders",
+  "es": "Carpetas sincronizadas"
+ },
+ "Synchroniser aussi": {
+  "en": "Also sync",
+  "es": "Sincronizar también"
+ },
+ "Te proposer les apps installées sur tes autres PC": {
+  "en": "Suggest apps installed on your other PCs",
+  "es": "Sugerirte las apps instaladas en tus otros PC"
+ },
+ "Réglages GNOME": {
+  "en": "GNOME settings",
+  "es": "Ajustes de GNOME"
+ },
+ "Thème, fond d'écran, dock, raccourcis…": {
+  "en": "Theme, wallpaper, dock, shortcuts…",
+  "es": "Tema, fondo de pantalla, dock, atajos…"
+ },
+ "Réseaux Wi-Fi": {
+  "en": "Wi-Fi networks",
+  "es": "Redes Wi-Fi"
+ },
+ "Mots de passe chiffrés avec ta phrase secrète": {
+  "en": "Passwords encrypted with your passphrase",
+  "es": "Contraseñas cifradas con tu frase secreta"
+ },
+ "Appareils Bluetooth": {
+  "en": "Bluetooth devices",
+  "es": "Dispositivos Bluetooth"
+ },
+ "Te proposer de jumeler ceux de tes autres PC": {
+  "en": "Offer to pair the ones from your other PCs",
+  "es": "Ofrecer vincular los de tus otros PC"
+ },
+ "Copier ici, coller sur tes autres appareils (chiffré)": {
+  "en": "Copy here, paste on your other devices (encrypted)",
+  "es": "Copia aquí, pega en tus otros dispositivos (cifrado)"
+ },
+ "Contacts et calendriers": {
+  "en": "Contacts and calendars",
+  "es": "Contactos y calendarios"
+ },
+ "Dans Agenda et Contacts de GNOME (gardés sur ton NAS)": {
+  "en": "In GNOME Calendar and Contacts (kept on your NAS)",
+  "es": "En Calendario y Contactos de GNOME (guardados en tu NAS)"
+ },
+ "Garder les touches F1 à F12 propres à ce PC": {
+  "en": "Keep the F1 to F12 keys specific to this PC",
+  "es": "Mantener las teclas F1 a F12 propias de este PC"
+ },
+ "Les raccourcis avec F1…F12 ne sont pas copiés entre tes PC": {
+  "en": "Shortcuts with F1…F12 are not copied between your PCs",
+  "es": "Los atajos con F1…F12 no se copian entre tus PC"
+ },
+ "Mises à jour": {
+  "en": "Updates",
+  "es": "Actualizaciones"
+ },
+ "Version {} installée": {
+  "en": "Version {} installed",
+  "es": "Versión {} instalada"
+ },
+ "Vérifier": {
+  "en": "Check",
+  "es": "Comprobar"
+ },
+ "Internet mobile": {
+  "en": "Mobile internet",
+  "es": "Internet móvil"
+ },
+ "Allume le partage du téléphone par Bluetooth et s'y connecte": {
+  "en": "Turns on the phone's hotspot over Bluetooth and connects to it",
+  "es": "Activa el punto de acceso del teléfono por Bluetooth y se conecta"
+ },
+ "Connecter": {
+  "en": "Connect",
+  "es": "Conectar"
+ },
+ "Phrase secrète Wi-Fi (la même sur tous tes PC)": {
+  "en": "Wi-Fi passphrase (the same on all your PCs)",
+  "es": "Frase secreta Wi-Fi (la misma en todos tus PC)"
+ },
+ "Version {} disponible (tu as la {})": {
+  "en": "Version {} available (you have {})",
+  "es": "Versión {} disponible (tienes la {})"
+ },
+ "Version {} installée · à jour": {
+  "en": "Version {} installed · up to date",
+  "es": "Versión {} instalada · al día"
+ },
+ "Installation…": {
+  "en": "Installing…",
+  "es": "Instalando…"
+ },
+ "Vérification…": {
+  "en": "Checking…",
+  "es": "Comprobando…"
+ },
+ "Mise à jour impossible": {
+  "en": "Update failed",
+  "es": "No se pudo actualizar"
+ },
+ "SyncMaison {} est installé": {
+  "en": "SyncMaison {} is installed",
+  "es": "SyncMaison {} está instalado"
+ },
+ "L'application va redémarrer.": {
+  "en": "The application will restart.",
+  "es": "La aplicación se reiniciará."
+ },
+ "Phrase secrète Wi-Fi : enregistrée (tape-la pour la changer)": {
+  "en": "Wi-Fi passphrase: saved (type it to change it)",
+  "es": "Frase secreta Wi-Fi: guardada (escríbela para cambiarla)"
+ },
+ "⚠ Inactif : entre ta phrase secrète ci-dessous": {
+  "en": "⚠ Inactive: enter your passphrase below",
+  "es": "⚠ Inactivo: introduce tu frase secreta abajo"
+ },
+ "Adresse publique": {
+  "en": "Public address",
+  "es": "Dirección pública"
+ },
+ "Nouvelle clé : code de jumelage (Console Pi › Nouvelle clé)": {
+  "en": "New key: pairing code (Pi Console › New key)",
+  "es": "Clave nueva: código de vinculación (Consola Pi › Clave nueva)"
+ },
+ "Ce PC": {
+  "en": "This PC",
+  "es": "Este PC"
+ },
+ "Anciennes versions": {
+  "en": "Old versions",
+  "es": "Versiones anteriores"
+ },
+ "Gardées 60 jours sur le NAS, dans « versions »": {
+  "en": "Kept 60 days on the NAS, in “versions”",
+  "es": "Guardadas 60 días en el NAS, en «versions»"
+ },
+ "Nouvelle clé enregistrée": {
+  "en": "New key saved",
+  "es": "Clave nueva guardada"
+ },
+ "Ajouter des dépôts de logiciels ?": {
+  "en": "Add software repositories?",
+  "es": "¿Añadir repositorios de software?"
+ },
+ "Ces apps viennent de dépôts qui ne sont pas ceux d'Ubuntu. Pour les installer, ces dépôts seront ajoutés à ce PC (comme sur ton autre PC) :\n\n{}\n\nN'accepte que si tu reconnais ces adresses.": {
+  "en": "These apps come from repositories that are not Ubuntu's. To install them, these repositories will be added to this PC (as on your other PC):\n\n{}\n\nOnly accept if you recognize these addresses.",
+  "es": "Estas apps vienen de repositorios que no son de Ubuntu. Para instalarlas, se añadirán estos repositorios a este PC (como en tu otro PC):\n\n{}\n\nAcepta solo si reconoces estas direcciones."
+ },
+ "Tout est à jour": {
+  "en": "Everything is up to date",
+  "es": "Todo está al día"
+ },
+ "Dernière synchro à {} · {}": {
+  "en": "Last sync at {} · {}",
+  "es": "Última sincronización a las {} · {}"
+ },
+ "Nouvelles applications": {
+  "en": "New applications",
+  "es": "Aplicaciones nuevas"
+ },
+ "Installer ici aussi ?": {
+  "en": "Install here too?",
+  "es": "¿Instalar aquí también?"
+ },
+ "Ces applications ont été installées sur tes autres ordinateurs. Celles que tu décoches ne seront plus proposées.": {
+  "en": "These applications were installed on your other computers. The ones you uncheck won't be suggested again.",
+  "es": "Estas aplicaciones se instalaron en tus otros ordenadores. Las que desmarques ya no se sugerirán."
+ },
+ "Plus tard": {
+  "en": "Later",
+  "es": "Más tarde"
+ },
+ "Installer": {
+  "en": "Install",
+  "es": "Instalar"
+ },
+ "Menu": {
+  "en": "Menu",
+  "es": "Menú"
+ },
+ "Jumelage de {} impossible": {
+  "en": "Unable to pair {}",
+  "es": "No se puede vincular {}"
+ },
+ "Jumelé sur {}": {
+  "en": "Paired on {}",
+  "es": "Vinculado en {}"
+ },
+ "Ignorer": {
+  "en": "Ignore",
+  "es": "Ignorar"
+ },
+ "Jumeler": {
+  "en": "Pair",
+  "es": "Vincular"
+ },
+ "Synchronisation lancée": {
+  "en": "Sync started",
+  "es": "Sincronización iniciada"
+ },
+ "Préparation de l'installation…": {
+  "en": "Preparing the installation…",
+  "es": "Preparando la instalación…"
+ },
+ "Installation : {}… (ça peut prendre quelques minutes)": {
+  "en": "Installing: {}… (this may take a few minutes)",
+  "es": "Instalando: {}… (puede tardar unos minutos)"
+ },
+ "à la maison": {
+  "en": "at home",
+  "es": "en casa"
+ },
+ "à distance (DuckDNS)": {
+  "en": "remote (DuckDNS)",
+  "es": "a distancia (DuckDNS)"
+ },
+ "connecté": {
+  "en": "connected",
+  "es": "conectado"
+ },
+ "Synchronisation en cours…": {
+  "en": "Syncing…",
+  "es": "Sincronizando…"
+ },
+ "Le service tourne encore en version {}. Tape « systemctl --user restart syncmaison ».": {
+  "en": "The service is still running version {}. Type “systemctl --user restart syncmaison”.",
+  "es": "El servicio sigue en la versión {}. Escribe «systemctl --user restart syncmaison»."
+ },
+ "Il manque le code ou l'adresse (https://…)": {
+  "en": "The code or the address (https://…) is missing",
+  "es": "Falta el código o la dirección (https://…)"
+ },
+ "Entre la phrase secrète (la même que sur tes autres appareils)": {
+  "en": "Enter the passphrase (the same as on your other devices)",
+  "es": "Introduce la frase secreta (la misma que en tus otros dispositivos)"
+ },
+ "{} est jumelé": {
+  "en": "{} is paired",
+  "es": "{} está vinculado"
+ },
+ "Entre le code à 8 caractères de la Console Pi": {
+  "en": "Enter the 8-character code from the Pi Console",
+  "es": "Introduce el código de 8 caracteres de la Consola Pi"
+ },
+ "L'adresse doit commencer par https://": {
+  "en": "The address must start with https://",
+  "es": "La dirección debe empezar por https://"
+ },
+ "Serveur injoignable : {}": {
+  "en": "Server unreachable: {}",
+  "es": "Servidor inaccesible: {}"
+ },
+ "Installation terminée": {
+  "en": "Installation complete",
+  "es": "Instalación terminada"
+ },
+ "Pas installée(s) : {}\n\n": {
+  "en": "Not installed: {}\n\n",
+  "es": "No instaladas: {}\n\n"
+ },
+ "Recherche du serveur": {
+  "en": "Looking for the server",
+  "es": "Buscando el servidor"
+ },
+ "Hors ligne": {
+  "en": "Offline",
+  "es": "Sin conexión"
+ },
+ "Tes fichiers seront envoyés dès le retour de la connexion": {
+  "en": "Your files will be sent as soon as the connection is back",
+  "es": "Tus archivos se enviarán en cuanto vuelva la conexión"
+ },
+ "En attente du service": {
+  "en": "Waiting for the service",
+  "es": "Esperando al servicio"
+ },
+ "SyncMaison démarre…": {
+  "en": "SyncMaison is starting…",
+  "es": "SyncMaison se está iniciando…"
+ },
+ "introuvable sur ce PC": {
+  "en": "not found on this PC",
+  "es": "no encontrado en este PC"
+ },
+ "le zip n'a pas l'app PC": {
+  "en": "the zip doesn't contain the PC app",
+  "es": "el zip no contiene la app de PC"
+ },
+ "usage : python3 -m syncmaison.majs installer DOSSIER_CLIENT": {
+  "en": "usage: python3 -m syncmaison.majs installer CLIENT_FOLDER",
+  "es": "uso: python3 -m syncmaison.majs installer CARPETA_CLIENTE"
+ },
+ "zip de mise à jour invalide": {
+  "en": "invalid update zip",
+  "es": "zip de actualización no válido"
+ },
+ "installation échouée": {
+  "en": "installation failed",
+  "es": "la instalación falló"
+ },
+ "Connecté à Internet par « {} ».": {
+  "en": "Connected to the Internet through “{}”.",
+  "es": "Conectado a Internet mediante «{}»."
+ },
+ "Aucun téléphone avec le partage SyncMaison trouvé. Vérifie que le Bluetooth est allumé des deux côtés, que le téléphone est jumelé à ce PC et que « Partager la connexion de cet appareil » est activé dans SyncMaison sur le téléphone.": {
+  "en": "No phone with SyncMaison sharing found. Check that Bluetooth is on on both sides, that the phone is paired with this PC and that “Share this device's connection” is enabled in SyncMaison on the phone.",
+  "es": "No se encontró ningún teléfono con el uso compartido de SyncMaison. Comprueba que el Bluetooth esté activado en ambos lados, que el teléfono esté vinculado a este PC y que «Compartir la conexión de este dispositivo» esté activado en SyncMaison en el teléfono."
+ },
+ "Le réseau « {} » du téléphone n'est pas apparu. {}": {
+  "en": "The phone's network “{}” did not appear. {}",
+  "es": "La red «{}» del teléfono no apareció. {}"
+ },
+ "Recherche du téléphone…": {
+  "en": "Looking for the phone…",
+  "es": "Buscando el teléfono…"
+ },
+ "Demande à « {} »…": {
+  "en": "Asking “{}”…",
+  "es": "Preguntando a «{}»…"
+ },
+ "{} : point d'accès « {} »": {
+  "en": "{}: hotspot “{}”",
+  "es": "{}: punto de acceso «{}»"
+ },
+ "Connexion à « {} »…": {
+  "en": "Connecting to “{}”…",
+  "es": "Conectando a «{}»…"
+ },
+ "Ce n'est pas SyncMaison au bout du fil.": {
+  "en": "This is not SyncMaison on the other end.",
+  "es": "No es SyncMaison al otro lado."
+ },
+ "Réponse inattendue du téléphone.": {
+  "en": "Unexpected answer from the phone.",
+  "es": "Respuesta inesperada del teléfono."
+ },
+ "Pas de phrase secrète sur ce PC.": {
+  "en": "No passphrase on this PC.",
+  "es": "No hay frase secreta en este PC."
+ },
+ "Ce Python n'a pas le Bluetooth.": {
+  "en": "This Python has no Bluetooth support.",
+  "es": "Este Python no tiene Bluetooth."
+ },
+ "Signal envoyé : « {} » allume son point d'accès.": {
+  "en": "Signal sent: “{}” is turning on its hotspot.",
+  "es": "Señal enviada: «{}» activa su punto de acceso."
+ },
+ "Signal envoyé : « {} » éteint son point d'accès.": {
+  "en": "Signal sent: “{}” is turning off its hotspot.",
+  "es": "Señal enviada: «{}» desactiva su punto de acceso."
+ },
+ "Le partage de « {} » est arrêté.": {
+  "en": "Sharing from “{}” is stopped.",
+  "es": "El uso compartido de «{}» se detuvo."
+ },
+ "Le téléphone a coupé la connexion.": {
+  "en": "The phone closed the connection.",
+  "es": "El teléfono cortó la conexión."
+ },
+ "Réponse trop longue.": {
+  "en": "Answer too long.",
+  "es": "Respuesta demasiado larga."
+ },
+ "SDP : taille inconnue": {
+  "en": "SDP: unknown size",
+  "es": "SDP: tamaño desconocido"
+ },
+ "NetworkManager refuse le réseau du téléphone : ": {
+  "en": "NetworkManager refuses the phone's network: ",
+  "es": "NetworkManager rechaza la red del teléfono: "
+ },
+ "Allume le partage sur le téléphone.": {
+  "en": "Turn on sharing on the phone.",
+  "es": "Activa el uso compartido en el teléfono."
+ },
+ "Presse-papier illisible : la phrase secrète est-elle la même partout ?": {
+  "en": "Unreadable clipboard: is the passphrase the same everywhere?",
+  "es": "Portapapeles ilegible: ¿la frase secreta es la misma en todas partes?"
+ },
+ "Configuration de SyncMaison\n": {
+  "en": "SyncMaison setup\n",
+  "es": "Configuración de SyncMaison\n"
+ },
+ "\nC'est bon ! Le serveur te connaît comme « {} » (connexion : {}).": {
+  "en": "\nAll set! The server knows you as “{}” (connection: {}).",
+  "es": "\n¡Listo! El servidor te conoce como «{}» (conexión: {})."
+ },
+ "Configuration enregistrée dans {}": {
+  "en": "Settings saved in {}",
+  "es": "Configuración guardada en {}"
+ },
+ "Synchronise ce PC avec ton Raspberry Pi.": {
+  "en": "Syncs this PC with your Raspberry Pi.",
+  "es": "Sincroniza este PC con tu Raspberry Pi."
+ },
+ "Serveur : {} (à la maison : {})\nCe PC : {}": {
+  "en": "Server: {} (at home: {})\nThis PC: {}",
+  "es": "Servidor: {} (en casa: {})\nEste PC: {}"
+ },
+ "Apps : {}  Paramètres : {}  Wi-Fi : {}": {
+  "en": "Apps: {}  Settings: {}  Wi-Fi: {}",
+  "es": "Apps: {}  Ajustes: {}  Wi-Fi: {}"
+ },
+ "Adresse publique du serveur (ex. https://maison.duckdns.org:8770) : ": {
+  "en": "Public server address (e.g. https://home.duckdns.org:8770): ",
+  "es": "Dirección pública del servidor (p. ej. https://casa.duckdns.org:8770): "
+ },
+ "Code de jumelage (Console Pi ou « ajouter-appareil ») : ": {
+  "en": "Pairing code (Pi Console or “ajouter-appareil”): ",
+  "es": "Código de vinculación (Consola Pi o «ajouter-appareil»): "
+ },
+ "Phrase secrète (la même sur tous tes appareils) : ": {
+  "en": "Passphrase (the same on all your devices): ",
+  "es": "Frase secreta (la misma en todos tus dispositivos): "
+ },
+ "Impossible de joindre le serveur : {}": {
+  "en": "Unable to reach the server: {}",
+  "es": "No se puede contactar con el servidor: {}"
+ },
+ "paramètres": {
+  "en": "settings",
+  "es": "ajustes"
+ },
+ "Mise à jour de SyncMaison": {
+  "en": "SyncMaison update",
+  "es": "Actualización de SyncMaison"
+ },
+ "La version {} est prête. Ouvre SyncMaison pour l'installer.": {
+  "en": "Version {} is ready. Open SyncMaison to install it.",
+  "es": "La versión {} está lista. Abre SyncMaison para instalarla."
+ },
+ "Connexion automatique au point d'accès :": {
+  "en": "Automatic connection to the hotspot:",
+  "es": "Conexión automática al punto de acceso:"
+ },
+ "Adresse du Pi à la maison [{}] : ": {
+  "en": "Pi address at home [{}]: ",
+  "es": "Dirección de la Pi en casa [{}]: "
+ },
+ "Compte « SyncMaison » ajouté : ouvre Agenda ou Contacts.": {
+  "en": "“SyncMaison” account added: open Calendar or Contacts.",
+  "es": "Cuenta «SyncMaison» añadida: abre Calendario o Contactos."
+ },
+ "Compte « SyncMaison » retiré de GNOME.": {
+  "en": "“SyncMaison” account removed from GNOME.",
+  "es": "Cuenta «SyncMaison» eliminada de GNOME."
+ },
+ "Comptes en ligne de GNOME introuvables (es-tu dans ta session ?).": {
+  "en": "GNOME Online Accounts not found (are you in your session?).",
+  "es": "No se encontraron las Cuentas en línea de GNOME (¿estás en tu sesión?)."
+ },
+ "Déjà en place.": {
+  "en": "Already set up.",
+  "es": "Ya está configurado."
+ },
+ "Option désactivée.": {
+  "en": "Option turned off.",
+  "es": "Opción desactivada."
+ },
+ "« {} » : l'autre PC a partagé le dépôt {} sans sa clé de sécurité. Mets SyncMaison à jour sur l'autre PC, attends 5 minutes, puis réessaie.": {
+  "en": "“{}”: the other PC shared the repository {} without its security key. Update SyncMaison on the other PC, wait 5 minutes, then try again.",
+  "es": "«{}»: el otro PC compartió el repositorio {} sin su clave de seguridad. Actualiza SyncMaison en el otro PC, espera 5 minutos y vuelve a intentarlo."
+ },
+ "« {} » n'est pas dans les dépôts de ce PC, et l'autre PC n'a pas encore partagé sa source. Réessaie dans quelques minutes.": {
+  "en": "“{}” is not in this PC's repositories, and the other PC hasn't shared its source yet. Try again in a few minutes.",
+  "es": "«{}» no está en los repositorios de este PC y el otro PC aún no ha compartido su origen. Vuelve a intentarlo en unos minutos."
+ },
+ "« {} » : téléchargement du .deb impossible ({}).": {
+  "en": "“{}”: unable to download the .deb ({}).",
+  "es": "«{}»: no se puede descargar el .deb ({})."
+ },
+ "phrase_wifi vide dans la configuration": {
+  "en": "phrase_wifi is empty in the configuration",
+  "es": "phrase_wifi vacía en la configuración"
+ },
+ "Impossible de déchiffrer un Wi-Fi : la phrase secrète est-elle la même sur tous les PC ?": {
+  "en": "Unable to decrypt a Wi-Fi network: is the passphrase the same on all PCs?",
+  "es": "No se puede descifrar una red Wi-Fi: ¿la frase secreta es la misma en todos los PC?"
+ },
+ "Relie d'abord cet appareil dans SyncMaison.": {
+  "en": "First link this device in SyncMaison.",
+  "es": "Primero vincula este dispositivo en SyncMaison."
+ },
+ "Entre ta phrase secrète dans SyncMaison (carte Wi-Fi).": {
+  "en": "Enter your passphrase in SyncMaison (Wi-Fi card).",
+  "es": "Introduce tu frase secreta en SyncMaison (tarjeta Wi-Fi)."
+ },
+ "Rien à envoyer.": {
+  "en": "Nothing to send.",
+  "es": "Nada que enviar."
+ },
+ "Copié sur tes autres appareils : « ": {
+  "en": "Copied to your other devices: “",
+  "es": "Copiado en tus otros dispositivos: «"
+ },
+ "Rien de nouveau dans le presse-papier partagé.": {
+  "en": "Nothing new in the shared clipboard.",
+  "es": "Nada nuevo en el portapapeles compartido."
+ },
+ "Déjà à jour : « ": {
+  "en": "Already up to date: “",
+  "es": "Ya al día: «"
+ },
+ "Prêt à coller": {
+  "en": "Ready to paste",
+  "es": "Listo para pegar"
+ },
+ "Réponse illisible du serveur": {
+  "en": "Unreadable answer from the server",
+  "es": "Respuesta ilegible del servidor"
+ },
+ "Cet appareil n'a pas de Bluetooth.": {
+  "en": "This device has no Bluetooth.",
+  "es": "Este dispositivo no tiene Bluetooth."
+ },
+ "Active d'abord le Bluetooth.": {
+  "en": "Turn on Bluetooth first.",
+  "es": "Primero activa el Bluetooth."
+ },
+ "Le jumelage a été refusé ou a échoué. Réessaie avec l'appareil en mode jumelage.": {
+  "en": "Pairing was refused or failed. Try again with the device in pairing mode.",
+  "es": "La vinculación fue rechazada o falló. Vuelve a intentarlo con el dispositivo en modo de vinculación."
+ },
+ "Entre d'abord ta phrase secrète dans SyncMaison.": {
+  "en": "First enter your passphrase in SyncMaison.",
+  "es": "Primero introduce tu frase secreta en SyncMaison."
+ },
+ "Le Bluetooth de cet appareil est éteint.": {
+  "en": "This device's Bluetooth is off.",
+  "es": "El Bluetooth de este dispositivo está apagado."
+ },
+ "Signal envoyé au téléphone.": {
+  "en": "Signal sent to the phone.",
+  "es": "Señal enviada al teléfono."
+ },
+ "Demande envoyée au téléphone.": {
+  "en": "Request sent to the phone.",
+  "es": "Solicitud enviada al teléfono."
+ },
+ "Le téléphone ne répond pas par Bluetooth. Est-il proche, avec le ": {
+  "en": "The phone doesn't answer over Bluetooth. Is it nearby, with ",
+  "es": "El teléfono no responde por Bluetooth. ¿Está cerca, con el "
+ },
+ "partage activé dans SyncMaison ? (": {
+  "en": "sharing enabled in SyncMaison? (",
+  "es": "uso compartido activado en SyncMaison? ("
+ },
+ "Choisis ton téléphone dans SyncMaison (carte « Internet mobile »).": {
+  "en": "Choose your phone in SyncMaison (“Mobile internet” card).",
+  "es": "Elige tu teléfono en SyncMaison (tarjeta «Internet móvil»)."
+ },
+ "Demande au téléphone…": {
+  "en": "Asking the phone…",
+  "es": "Preguntando al teléfono…"
+ },
+ "Signal envoyé : le téléphone allume son point d'accès.": {
+  "en": "Signal sent: the phone is turning on its hotspot.",
+  "es": "Señal enviada: el teléfono activa su punto de acceso."
+ },
+ "Partage allumé, connexion à « ": {
+  "en": "Sharing on, connecting to “",
+  "es": "Uso compartido activado, conectando a «"
+ },
+ "En attente du téléphone…": {
+  "en": "Waiting for the phone…",
+  "es": "Esperando al teléfono…"
+ },
+ "Android a refusé le réseau du téléphone (code ": {
+  "en": "Android refused the phone's network (code ",
+  "es": "Android rechazó la red del teléfono (código "
+ },
+ "Allume le Wi-Fi de la tablette : elle se connectera au téléphone.": {
+  "en": "Turn on the tablet's Wi-Fi: it will connect to the phone.",
+  "es": "Activa el Wi-Fi de la tableta: se conectará al teléfono."
+ },
+ "Le téléphone partage sa connexion. La tablette se connecte à « ": {
+  "en": "The phone is sharing its connection. The tablet is connecting to “",
+  "es": "El teléfono comparte su conexión. La tableta se conecta a «"
+ },
+ "Signal envoyé : le téléphone éteint son point d'accès.": {
+  "en": "Signal sent: the phone is turning off its hotspot.",
+  "es": "Señal enviada: el teléfono desactiva su punto de acceso."
+ },
+ "Partage de connexion arrêté.": {
+  "en": "Connection sharing stopped.",
+  "es": "Uso compartido de conexión detenido."
+ },
+ "Erreur Bluetooth : ": {
+  "en": "Bluetooth error: ",
+  "es": "Error de Bluetooth: "
+ },
+ "Erreur Wi-Fi : ": {
+  "en": "Wi-Fi error: ",
+  "es": "Error de Wi-Fi: "
+ },
+ "Erreur sur ": {
+  "en": "Error on ",
+  "es": "Error en "
+ },
+ "connexion coupée": {
+  "en": "connection lost",
+  "es": "conexión cortada"
+ },
+ "ligne trop longue": {
+  "en": "line too long",
+  "es": "línea demasiado larga"
+ },
+ "demande invalide": {
+  "en": "invalid request",
+  "es": "solicitud no válida"
+ },
+ "commande inconnue": {
+  "en": "unknown command",
+  "es": "comando desconocido"
+ },
+ " paramètres": {
+  "en": " parameters",
+  "es": " parámetros"
+ },
+ "erreur de partage ": {
+  "en": "sharing error ",
+  "es": "error de uso compartido "
+ },
+ "Texte vide ou trop long.": {
+  "en": "Text empty or too long.",
+  "es": "Texto vacío o demasiado largo."
+ },
+ "Nouvelle clé ?": {
+  "en": "New key?",
+  "es": "¿Clave nueva?"
+ },
+ "Remplacer la clé de « ": {
+  "en": "Replace the key of “",
+  "es": "¿Reemplazar la clave de «"
+ },
+ " » avec ce code ?\n\n": {
+  "en": "” with this code?\n\n",
+  "es": "» con este código?\n\n"
+ },
+ "Annuler": {
+  "en": "Cancel",
+  "es": "Cancelar"
+ },
+ "Remplacer": {
+  "en": "Replace",
+  "es": "Reemplazar"
+ },
+ "Échec": {
+  "en": "Failed",
+  "es": "Error"
+ },
+ "L'ancienne clé ne marche plus.": {
+  "en": "The old key no longer works.",
+  "es": "La clave anterior ya no funciona."
+ },
+ "Relie ce téléphone ou cette tablette à ton Raspberry Pi": {
+  "en": "Link this phone or tablet to your Raspberry Pi",
+  "es": "Vincula este teléfono o tableta a tu Raspberry Pi"
+ },
+ "Code reçu du Pi": {
+  "en": "Code received from the Pi",
+  "es": "Código recibido de la Pi"
+ },
+ "1. Dans la Console Pi › SyncMaison": {
+  "en": "1. In the Pi Console › SyncMaison",
+  "es": "1. En la Consola Pi › SyncMaison"
+ },
+ "Vérifie l'adresse du serveur ci-dessous, puis touche « Relier ».": {
+  "en": "Check the server address below, then tap “Link”.",
+  "es": "Comprueba la dirección del servidor abajo y toca «Vincular»."
+ },
+ "« Relier un nouvel appareil », choisis « Téléphone ou tablette Android », puis scanne ": {
+  "en": "“Link a new device”, choose “Android phone or tablet”, then scan ",
+  "es": "«Vincular un dispositivo nuevo», elige «Teléfono o tableta Android» y escanea "
+ },
+ "le code QR avec l'appareil photo. Le code est valide 15 minutes, une seule fois.": {
+  "en": "the QR code with the camera. The code is valid for 15 minutes, one time only.",
+  "es": "el código QR con la cámara. El código es válido 15 minutos, un solo uso."
+ },
+ "2. Ou entre le code ici": {
+  "en": "2. Or enter the code here",
+  "es": "2. O introduce el código aquí"
+ },
+ "Code de jumelage": {
+  "en": "Pairing code",
+  "es": "Código de vinculación"
+ },
+ "Relier": {
+  "en": "Link",
+  "es": "Vincular"
+ },
+ "Entre le code affiché par le Pi": {
+  "en": "Enter the code shown by the Pi",
+  "es": "Introduce el código mostrado por la Pi"
+ },
+ "Le serveur du Pi doit d'abord être mis à jour (version 1.5).": {
+  "en": "The Pi server must be updated first (version 1.5).",
+  "es": "Primero hay que actualizar el servidor de la Pi (versión 1.5)."
+ },
+ "Serveur injoignable.\n\n": {
+  "en": "Server unreachable.\n\n",
+  "es": "Servidor inaccesible.\n\n"
+ },
+ "Jumelage impossible": {
+  "en": "Pairing failed",
+  "es": "No se pudo vincular"
+ },
+ "Permission nécessaire": {
+  "en": "Permission needed",
+  "es": "Permiso necesario"
+ },
+ "SyncMaison doit pouvoir lire et écrire tes dossiers Documents, Musique, Images, ": {
+  "en": "SyncMaison must be able to read and write your Documents, Music, Pictures, ",
+  "es": "SyncMaison debe poder leer y escribir tus carpetas Documentos, Música, Imágenes, "
+ },
+ "Vidéos et Téléchargements.": {
+  "en": "Videos and Downloads folders.",
+  "es": "Vídeos y Descargas."
+ },
+ "Autoriser l'accès aux fichiers": {
+  "en": "Allow access to files",
+  "es": "Permitir el acceso a los archivos"
+ },
+ "Appareil photo (tout DCIM)": {
+  "en": "Camera (all of DCIM)",
+  "es": "Cámara (todo DCIM)"
+ },
+ "\nDCIM/Autre → Images/Appareil photo ": {
+  "en": "\nDCIM/Autre → Images/Appareil photo ",
+  "es": "\nDCIM/Autre → Images/Appareil photo "
+ },
+ "Options": {
+  "en": "Options",
+  "es": "Opciones"
+ },
+ "Seulement en Wi-Fi": {
+  "en": "Wi-Fi only",
+  "es": "Solo con Wi-Fi"
+ },
+ "Ne pas utiliser tes données cellulaires en arrière-plan": {
+  "en": "Don't use your mobile data in the background",
+  "es": "No usar tus datos móviles en segundo plano"
+ },
+ " installée": {
+  "en": " installed",
+  "es": " instalada"
+ },
+ "Délier cet appareil": {
+  "en": "Unlink this device",
+  "es": "Desvincular este dispositivo"
+ },
+ "Délier cet appareil ?": {
+  "en": "Unlink this device?",
+  "es": "¿Desvincular este dispositivo?"
+ },
+ "La synchronisation s'arrête. Tes fichiers restent sur ce téléphone et sur le NAS.": {
+  "en": "Syncing stops. Your files stay on this phone and on the NAS.",
+  "es": "La sincronización se detiene. Tus archivos se quedan en este teléfono y en el NAS."
+ },
+ "Délier": {
+  "en": "Unlink",
+  "es": "Desvincular"
+ },
+ "Wi-Fi et Bluetooth de tes PC": {
+  "en": "Wi-Fi and Bluetooth from your PCs",
+  "es": "Wi-Fi y Bluetooth de tus PC"
+ },
+ "Entre ta phrase secrète, la même que sur tes PC. Elle sert à déchiffrer tes réseaux ": {
+  "en": "Enter your passphrase, the same as on your PCs. It decrypts your ",
+  "es": "Introduce tu frase secreta, la misma que en tus PC. Sirve para descifrar tus redes "
+ },
+ "Wi-Fi et ta liste d'appareils Bluetooth.": {
+  "en": "Wi-Fi networks and your list of Bluetooth devices.",
+  "es": "Wi-Fi y tu lista de dispositivos Bluetooth."
+ },
+ "Enregistrer": {
+  "en": "Save",
+  "es": "Guardar"
+ },
+ "Cette phrase ne correspond pas à celle de tes PC.": {
+  "en": "This passphrase doesn't match the one on your PCs.",
+  "es": "Esta frase no coincide con la de tus PC."
+ },
+ "Partager ceux de cet appareil et jumeler ceux des PC": {
+  "en": "Share this device's ones and pair the PCs' ones",
+  "es": "Compartir los de este dispositivo y vincular los de los PC"
+ },
+ "Ajouter ici les réseaux enregistrés sur tes PC": {
+  "en": "Add here the networks saved on your PCs",
+  "es": "Añadir aquí las redes guardadas en tus PC"
+ },
+ "Autoriser le Bluetooth": {
+  "en": "Allow Bluetooth",
+  "es": "Permitir Bluetooth"
+ },
+ "Presse-papier": {
+  "en": "Clipboard",
+  "es": "Portapapeles"
+ },
+ "Entre d'abord ta phrase secrète (carte « Wi-Fi et Bluetooth de tes PC »).": {
+  "en": "First enter your passphrase (“Wi-Fi and Bluetooth from your PCs” card).",
+  "es": "Primero introduce tu frase secreta (tarjeta «Wi-Fi y Bluetooth de tus PC»)."
+ },
+ "Presse-papier automatique": {
+  "en": "Automatic clipboard",
+  "es": "Portapapeles automático"
+ },
+ "Ce que tu copies sur tes PC arrive ici tout seul (chiffré).": {
+  "en": "What you copy on your PCs arrives here by itself (encrypted).",
+  "es": "Lo que copias en tus PC llega aquí solo (cifrado)."
+ },
+ "✓ Ce que tu copies ici part aussi tout seul vers tes PC. ": {
+  "en": "✓ What you copy here is also sent to your PCs by itself. ",
+  "es": "✓ Lo que copias aquí también se envía solo a tus PC. "
+ },
+ "Après un redémarrage, l'accès au journal est accepté tout seul. ": {
+  "en": "After a restart, log access is accepted automatically. ",
+  "es": "Tras un reinicio, el acceso al registro se acepta automáticamente. "
+ },
+ "Après un redémarrage, touche « Autoriser l'accès unique » au déverrouillage ": {
+  "en": "After a restart, tap “Allow one-time access” when unlocking ",
+  "es": "Tras un reinicio, toca «Permitir acceso único» al desbloquear "
+ },
+ "(ou relance « syncmaison android-presse-papier » pour que ce soit automatique). ": {
+  "en": "(or run “syncmaison android-presse-papier” again to make it automatic). ",
+  "es": "(o vuelve a ejecutar «syncmaison android-presse-papier» para que sea automático). "
+ },
+ "Les mots de passe copiés ne sont jamais envoyés.": {
+  "en": "Copied passwords are never sent.",
+  "es": "Las contraseñas copiadas nunca se envían."
+ },
+ "Dernier envoi : ": {
+  "en": "Last sent: ",
+  "es": "Último envío: "
+ },
+ "Pour que ce que tu copies ici parte tout seul vers tes PC, Android exige une ": {
+  "en": "For what you copy here to be sent to your PCs by itself, Android requires a ",
+  "es": "Para que lo que copias aquí se envíe solo a tus PC, Android exige un "
+ },
+ "permission spéciale, donnée une seule fois depuis ton PC. Branche cet appareil au PC en USB ": {
+  "en": "special permission, given only once from your PC. Connect this device to the PC by USB ",
+  "es": "permiso especial, concedido una sola vez desde tu PC. Conecta este dispositivo al PC por USB "
+ },
+ "(débogage USB activé), puis dans un terminal :\n\nsyncmaison android-presse-papier": {
+  "en": "(USB debugging on), then in a terminal:\n\nsyncmaison android-presse-papier",
+  "es": "(depuración USB activada) y luego, en un terminal:\n\nsyncmaison android-presse-papier"
+ },
+ "\n\nEn attendant : tuile « Presse-papier » ou Partager > Presse-papier de mes appareils.": {
+  "en": "\n\nMeanwhile: “Clipboard” tile or Share > My devices' clipboard.",
+  "es": "\n\nMientras tanto: mosaico «Portapapeles» o Compartir > Portapapeles de mis dispositivos."
+ },
+ " Lecture du journal   ": {
+  "en": " Log reading   ",
+  "es": " Lectura del registro   "
+ },
+ " Afficher par-dessus les apps": {
+  "en": " Display over other apps",
+  "es": " Mostrar sobre otras apps"
+ },
+ "Tes contacts et tes calendriers, gardés par SyncMaison sur ton NAS (plus besoin de ": {
+  "en": "Your contacts and calendars, kept by SyncMaison on your NAS (no need for ",
+  "es": "Tus contactos y calendarios, guardados por SyncMaison en tu NAS (sin necesidad de "
+ },
+ "Radicale ni de DAVx5). Ils apparaissent dans tes apps Contacts et Agenda.": {
+  "en": "Radicale or DAVx5 anymore). They show up in your Contacts and Calendar apps.",
+  "es": "Radicale ni DAVx5). Aparecen en tus apps de Contactos y Calendario."
+ },
+ "Activer": {
+  "en": "Enable",
+  "es": "Activar"
+ },
+ "Autorise l'accès aux contacts et à l'agenda, puis touche « Activer » encore.": {
+  "en": "Allow access to contacts and calendar, then tap “Enable” again.",
+  "es": "Permite el acceso a contactos y calendario y vuelve a tocar «Activar»."
+ },
+ "Le serveur du Pi doit d'abord passer à la version 1.11.": {
+  "en": "The Pi server must first be upgraded to version 1.11.",
+  "es": "Primero hay que actualizar el servidor de la Pi a la versión 1.11."
+ },
+ "Autoriser": {
+  "en": "Allow",
+  "es": "Permitir"
+ },
+ "Accès aux contacts et à l'agenda.": {
+  "en": "Access to contacts and calendar.",
+  "es": "Acceso a contactos y calendario."
+ },
+ "pas encore synchronisés": {
+  "en": "not synced yet",
+  "es": "aún no sincronizados"
+ },
+ "Synchroniser": {
+  "en": "Sync",
+  "es": "Sincronizar"
+ },
+ "Retirer": {
+  "en": "Remove",
+  "es": "Quitar"
+ },
+ "Serveur SyncMaison": {
+  "en": "SyncMaison server",
+  "es": "Servidor SyncMaison"
+ },
+ "Contacts et calendriers sur ton NAS": {
+  "en": "Contacts and calendars on your NAS",
+  "es": "Contactos y calendarios en tu NAS"
+ },
+ "Synchro des contacts et agendas lancée": {
+  "en": "Contacts and calendars sync started",
+  "es": "Sincronización de contactos y calendarios iniciada"
+ },
+ "Copier": {
+  "en": "Copy",
+  "es": "Copiar"
+ },
+ "Contacts et agendas déjà sur cet appareil": {
+  "en": "Contacts and calendars already on this device",
+  "es": "Contactos y calendarios que ya están en este dispositivo"
+ },
+ "Les copier dans SyncMaison (Samsung, Google, téléphone, SIM). Les originaux restent.": {
+  "en": "Copy them into SyncMaison (Samsung, Google, phone, SIM). The originals stay.",
+  "es": "Cópialos en SyncMaison (Samsung, Google, teléfono, SIM). Los originales se quedan."
+ },
+ "Retirer contacts et calendriers ?": {
+  "en": "Remove contacts and calendars?",
+  "es": "¿Quitar contactos y calendarios?"
+ },
+ "Les copies sur cet appareil disparaissent. Rien n'est effacé sur le NAS.": {
+  "en": "The copies on this device disappear. Nothing is deleted on the NAS.",
+  "es": "Las copias en este dispositivo desaparecen. No se borra nada en el NAS."
+ },
+ "Tri automatique des photos": {
+  "en": "Automatic photo sorting",
+  "es": "Clasificación automática de fotos"
+ },
+ "Le Pi range tes photos qui ont une position GPS, et met les vidéos dans Vidéos. ": {
+  "en": "The Pi sorts your photos that have a GPS location, and moves videos to Videos. ",
+  "es": "La Pi ordena tus fotos que tienen ubicación GPS y pone los vídeos en Vídeos. "
+ },
+ "Tes propres dossiers ne bougent jamais.": {
+  "en": "Your own folders never move.",
+  "es": "Tus propias carpetas nunca se mueven."
+ },
+ "Par pays (Images/Canada)": {
+  "en": "By country (Images/Canada)",
+  "es": "Por país (Images/Canada)"
+ },
+ "Par pays et région (Images/Canada/Québec)": {
+  "en": "By country and region (Images/Canada/Québec)",
+  "es": "Por país y región (Images/Canada/Québec)"
+ },
+ "Ne rien trier": {
+  "en": "Don't sort",
+  "es": "No ordenar nada"
+ },
+ "Lecture du réglage…": {
+  "en": "Reading the setting…",
+  "es": "Leyendo el ajuste…"
+ },
+ "Enregistrement…": {
+  "en": "Saving…",
+  "es": "Guardando…"
+ },
+ "Enregistré : rien ne sera trié.": {
+  "en": "Saved: nothing will be sorted.",
+  "es": "Guardado: no se ordenará nada."
+ },
+ "Enregistré. Les photos déjà rangées par le tri suivront ce choix (dans les 5 minutes).": {
+  "en": "Saved. Photos already sorted will follow this choice (within 5 minutes).",
+  "es": "Guardado. Las fotos ya ordenadas seguirán esta elección (en 5 minutos)."
+ },
+ "Le serveur du Pi doit d'abord passer à la version 1.15.": {
+  "en": "The Pi server must first be upgraded to version 1.15.",
+  "es": "Primero hay que actualizar el servidor de la Pi a la versión 1.15."
+ },
+ "Pi injoignable : ": {
+  "en": "Pi unreachable: ",
+  "es": "Pi inaccesible: "
+ },
+ "Pi injoignable pour l'instant.": {
+  "en": "Pi unreachable for now.",
+  "es": "Pi inaccesible por ahora."
+ },
+ "Le tri est arrêté pour tout le monde dans la Console Pi.": {
+  "en": "Sorting is turned off for everyone in the Pi Console.",
+  "es": "La clasificación está desactivada para todos en la Consola Pi."
+ },
+ "Copie impossible": {
+  "en": "Copy failed",
+  "es": "No se pudo copiar"
+ },
+ "\n\nAucun agenda SyncMaison encore : touche « Synchroniser », attends un peu, puis recommence pour les événements.": {
+  "en": "\n\nNo SyncMaison calendar yet: tap “Sync”, wait a bit, then try again for the events.",
+  "es": "\n\nAún no hay calendario SyncMaison: toca «Sincronizar», espera un poco y vuelve a intentarlo para los eventos."
+ },
+ " changement(s) d'une seule date dans des événements répétés ne seront pas copiés.": {
+  "en": " single-date change(s) in repeating events will not be copied.",
+  "es": " cambio(s) de una sola fecha en eventos repetidos no se copiarán."
+ },
+ "C'est copié": {
+  "en": "Copied",
+  "es": "Copiado"
+ },
+ " événement(s) copiés. Ils partent vers le NAS avec la synchro.": {
+  "en": " event(s) copied. They go to the NAS with the sync.",
+  "es": " evento(s) copiados. Se envían al NAS con la sincronización."
+ },
+ "Rien à copier": {
+  "en": "Nothing to copy",
+  "es": "Nada que copiar"
+ },
+ "Tout est déjà dans SyncMaison.": {
+  "en": "Everything is already in SyncMaison.",
+  "es": "Todo ya está en SyncMaison."
+ },
+ "Copier dans SyncMaison ?": {
+  "en": "Copy into SyncMaison?",
+  "es": "¿Copiar en SyncMaison?"
+ },
+ " événement(s)": {
+  "en": " event(s)",
+  "es": " evento(s)"
+ },
+ " (dans l'agenda « ": {
+  "en": " (in the calendar “",
+  "es": " (en el calendario «"
+ },
+ " seront copiés dans SyncMaison et envoyés sur le NAS.\n\n": {
+  "en": " will be copied into SyncMaison and sent to the NAS.\n\n",
+  "es": " se copiarán en SyncMaison y se enviarán al NAS.\n\n"
+ },
+ "Les originaux ne sont pas touchés. Android relie la copie à l'original : ": {
+  "en": "The originals are not touched. Android links the copy to the original: ",
+  "es": "Los originales no se tocan. Android vincula la copia con el original: "
+ },
+ "pas de contact en double à l'écran.": {
+  "en": "no duplicate contacts on screen.",
+  "es": "no hay contactos duplicados en pantalla."
+ },
+ "Bluetooth nécessaire": {
+  "en": "Bluetooth needed",
+  "es": "Bluetooth necesario"
+ },
+ "Pour parler à ton téléphone, ta tablette et tes PC.": {
+  "en": "To talk to your phone, tablet and PCs.",
+  "es": "Para comunicarse con tu teléfono, tu tableta y tus PC."
+ },
+ "Partager la connexion de cet appareil": {
+  "en": "Share this device's connection",
+  "es": "Compartir la conexión de este dispositivo"
+ },
+ "Ta tablette et tes PC pourront l'allumer par Bluetooth, sans que tu touches le téléphone.": {
+  "en": "Your tablet and PCs will be able to turn it on over Bluetooth, without touching the phone.",
+  "es": "Tu tableta y tus PC podrán activarla por Bluetooth, sin tocar el teléfono."
+ },
+ "Une routine Samsung allume le point d'accès": {
+  "en": "A Samsung routine turns on the hotspot",
+  "es": "Una rutina de Samsung activa el punto de acceso"
+ },
+ "Modes et routines : notification « Internet demandé » de SyncMaison -> Point d'accès mobile Activé ; ": {
+  "en": "Modes and Routines: notification “Internet requested” from SyncMaison -> Mobile Hotspot On; ",
+  "es": "Modos y rutinas: notificación «Internet solicitado» de SyncMaison -> Zona Wi-Fi móvil activada; "
+ },
+ "notification « Internet terminé » -> Désactivé. Pas besoin de Shizuku.": {
+  "en": "notification “Internet finished” -> Off. No need for Shizuku.",
+  "es": "notificación «Internet terminado» -> desactivada. No hace falta Shizuku."
+ },
+ "Shizuku manquant": {
+  "en": "Shizuku missing",
+  "es": "Falta Shizuku"
+ },
+ "Shizuku permet d'allumer le point d'accès tout seul. ": {
+  "en": "Shizuku lets the hotspot turn on by itself. ",
+  "es": "Shizuku permite activar el punto de acceso automáticamente. "
+ },
+ "Sans lui, le téléphone te demandera de toucher une notification.": {
+  "en": "Without it, the phone will ask you to tap a notification.",
+  "es": "Sin él, el teléfono te pedirá tocar una notificación."
+ },
+ "Ouvrir": {
+  "en": "Open",
+  "es": "Abrir"
+ },
+ "Shizuku est arrêté": {
+  "en": "Shizuku is stopped",
+  "es": "Shizuku está detenido"
+ },
+ "Ouvre Shizuku et touche « Démarrer » (à refaire après ": {
+  "en": "Open Shizuku and tap “Start” (to redo after ",
+  "es": "Abre Shizuku y toca «Iniciar» (hay que repetirlo tras "
+ },
+ "chaque redémarrage du téléphone).": {
+  "en": "each phone restart).",
+  "es": "cada reinicio del teléfono)."
+ },
+ "Autorisation de Shizuku": {
+  "en": "Shizuku permission",
+  "es": "Permiso de Shizuku"
+ },
+ "Une seule fois.": {
+  "en": "Only once.",
+  "es": "Solo una vez."
+ },
+ "✓ Shizuku est prêt : le partage s'allume tout seul.": {
+  "en": "✓ Shizuku is ready: sharing turns on by itself.",
+  "es": "✓ Shizuku está listo: el uso compartido se activa solo."
+ },
+ "Modifier": {
+  "en": "Edit",
+  "es": "Modificar"
+ },
+ "Point d'accès": {
+  "en": "Hotspot",
+  "es": "Punto de acceso"
+ },
+ "Lu automatiquement avec Shizuku, ou entre-le à la main.": {
+  "en": "Read automatically with Shizuku, or enter it by hand.",
+  "es": "Se lee automáticamente con Shizuku, o introdúcelo a mano."
+ },
+ "Téléphone qui partage": {
+  "en": "Phone that shares",
+  "es": "Teléfono que comparte"
+ },
+ "Aucun choisi": {
+  "en": "None chosen",
+  "es": "Ninguno elegido"
+ },
+ "Seulement envoyer le signal": {
+  "en": "Only send the signal",
+  "es": "Solo enviar la señal"
+ },
+ "La tuile envoie juste le signal au téléphone (sa routine allume ou éteint le point d'accès). ": {
+  "en": "The tile just sends the signal to the phone (its routine turns the hotspot on or off). ",
+  "es": "El mosaico solo envía la señal al teléfono (su rutina activa o desactiva el punto de acceso). "
+ },
+ "Cet appareil ne s'y connecte pas tout seul.": {
+  "en": "This device doesn't connect to it by itself.",
+  "es": "Este dispositivo no se conecta solo."
+ },
+ "Internet mobile par le téléphone": {
+  "en": "Mobile internet through the phone",
+  "es": "Internet móvil a través del teléfono"
+ },
+ "Ajoute aussi la tuile « Internet mobile » dans ton panneau rapide.": {
+  "en": "Also add the “Mobile internet” tile to your quick settings panel.",
+  "es": "Añade también el mosaico «Internet móvil» a tu panel de ajustes rápidos."
+ },
+ "Jumelle d'abord ton téléphone en Bluetooth avec cet appareil.": {
+  "en": "First pair your phone with this device over Bluetooth.",
+  "es": "Primero vincula tu teléfono con este dispositivo por Bluetooth."
+ },
+ "Quel téléphone partage sa connexion ?": {
+  "en": "Which phone shares its connection?",
+  "es": "¿Qué teléfono comparte su conexión?"
+ },
+ "Nom du point d'accès": {
+  "en": "Hotspot name",
+  "es": "Nombre del punto de acceso"
+ },
+ "Mot de passe": {
+  "en": "Password",
+  "es": "Contraseña"
+ },
+ "Point d'accès de ce téléphone": {
+  "en": "This phone's hotspot",
+  "es": "Punto de acceso de este teléfono"
+ },
+ "Tu le trouves dans Réglages > Point d'accès Wi-Fi. Avec Shizuku, c'est lu tout seul.": {
+  "en": "You'll find it in Settings > Mobile Hotspot. With Shizuku, it's read automatically.",
+  "es": "Lo encuentras en Ajustes > Zona Wi-Fi. Con Shizuku se lee automáticamente."
+ },
+ "À jumeler (mets l'appareil en mode jumelage)": {
+  "en": "To pair (put the device in pairing mode)",
+  "es": "Para vincular (pon el dispositivo en modo de vinculación)"
+ },
+ "Jumelé sur ": {
+  "en": "Paired on ",
+  "es": "Vinculado en "
+ },
+ "Réseaux Wi-Fi à ajouter": {
+  "en": "Wi-Fi networks to add",
+  "es": "Redes Wi-Fi para añadir"
+ },
+ "Tout ajouter": {
+  "en": "Add all",
+  "es": "Añadir todas"
+ },
+ "Ajouter": {
+  "en": "Add",
+  "es": "Añadir"
+ },
+ "Réseau ouvert": {
+  "en": "Open network",
+  "es": "Red abierta"
+ },
+ "Accepte la notification d'Android pour autoriser ces réseaux.": {
+  "en": "Accept Android's notification to allow these networks.",
+  "es": "Acepta la notificación de Android para permitir estas redes."
+ },
+ " disponible (tu as la ": {
+  "en": " available (you have ",
+  "es": " disponible (tienes la "
+ },
+ " installée · à jour": {
+  "en": " installed · up to date",
+  "es": " instalada · al día"
+ },
+ "Le serveur du Pi doit d'abord être mis à jour (version 1.8).": {
+  "en": "The Pi server must be updated first (version 1.8).",
+  "es": "Primero hay que actualizar el servidor de la Pi (versión 1.8)."
+ },
+ "Une permission à donner": {
+  "en": "A permission to give",
+  "es": "Un permiso que dar"
+ },
+ "Active « Autoriser depuis cette source » pour SyncMaison, puis reviens et touche ": {
+  "en": "Turn on “Allow from this source” for SyncMaison, then come back and tap ",
+  "es": "Activa «Permitir de esta fuente» para SyncMaison, vuelve y toca "
+ },
+ "« Installer » de nouveau.": {
+  "en": "“Install” again.",
+  "es": "«Instalar» de nuevo."
+ },
+ "Ouvrir les réglages": {
+  "en": "Open settings",
+  "es": "Abrir ajustes"
+ },
+ "Téléchargement…": {
+  "en": "Downloading…",
+  "es": "Descargando…"
+ },
+ "Confirme l'installation…": {
+  "en": "Confirm the installation…",
+  "es": "Confirma la instalación…"
+ },
+ "Mise à jour annulée": {
+  "en": "Update cancelled",
+  "es": "Actualización cancelada"
+ },
+ "L'installation n'a pas été faite.": {
+  "en": "The installation was not done.",
+  "es": "La instalación no se realizó."
+ },
+ "Dernière synchro à ": {
+  "en": "Last sync at ",
+  "es": "Última sincronización a las "
+ },
+ "Tes fichiers seront envoyés dès le retour de la connexion.\n": {
+  "en": "Your files will be sent as soon as the connection is back.\n",
+  "es": "Tus archivos se enviarán en cuanto vuelva la conexión.\n"
+ },
+ "Autorise l'accès aux fichiers ci-dessous.": {
+  "en": "Allow access to files below.",
+  "es": "Permite el acceso a los archivos abajo."
+ },
+ "En pause": {
+  "en": "Paused",
+  "es": "En pausa"
+ },
+ "La synchro reprendra toute seule bientôt.": {
+  "en": "Sync will resume by itself soon.",
+  "es": "La sincronización se reanudará sola pronto."
+ },
+ "Prêt": {
+  "en": "Ready",
+  "es": "Listo"
+ },
+ "Première synchro bientôt": {
+  "en": "First sync soon",
+  "es": "Primera sincronización pronto"
+ },
+ "Arrêt du partage…": {
+  "en": "Stopping sharing…",
+  "es": "Deteniendo el uso compartido…"
+ },
+ "Partage de connexion": {
+  "en": "Connection sharing",
+  "es": "Conexión compartida"
+ },
+ "Partage : action nécessaire": {
+  "en": "Sharing: action needed",
+  "es": "Uso compartido: acción necesaria"
+ },
+ "Partage de connexion prêt": {
+  "en": "Connection sharing ready",
+  "es": "Conexión compartida lista"
+ },
+ "Ta tablette et tes PC peuvent te demander Internet.": {
+  "en": "Your tablet and PCs can ask you for Internet.",
+  "es": "Tu tableta y tus PC pueden pedirte Internet."
+ },
+ "Le téléphone ne connaît pas le nom de son point d'accès : ": {
+  "en": "The phone doesn't know its hotspot name: ",
+  "es": "El teléfono no conoce el nombre de su punto de acceso: "
+ },
+ "entre-le dans SyncMaison sur le téléphone.": {
+  "en": "enter it in SyncMaison on the phone.",
+  "es": "introdúcelo en SyncMaison en el teléfono."
+ },
+ "Internet terminé": {
+  "en": "Internet finished",
+  "es": "Internet terminado"
+ },
+ "SyncMaison : éteindre le point d'accès mobile": {
+  "en": "SyncMaison: turn off the mobile hotspot",
+  "es": "SyncMaison: desactivar el punto de acceso móvil"
+ },
+ "La routine du téléphone éteint le point d'accès.": {
+  "en": "The phone's routine turns off the hotspot.",
+  "es": "La rutina del teléfono desactiva el punto de acceso."
+ },
+ "Internet demandé": {
+  "en": "Internet requested",
+  "es": "Internet solicitado"
+ },
+ "SyncMaison : allumer le point d'accès mobile": {
+  "en": "SyncMaison: turn on the mobile hotspot",
+  "es": "SyncMaison: activar el punto de acceso móvil"
+ },
+ "La routine du téléphone allume le point d'accès…": {
+  "en": "The phone's routine is turning on the hotspot…",
+  "es": "La rutina del teléfono está activando el punto de acceso…"
+ },
+ "Le téléphone n'a pas pu arrêter le partage : ": {
+  "en": "The phone couldn't stop sharing: ",
+  "es": "El teléfono no pudo detener el uso compartido: "
+ },
+ "Touche la notification sur le téléphone pour allumer le partage.": {
+  "en": "Tap the notification on the phone to turn on sharing.",
+  "es": "Toca la notificación en el teléfono para activar el uso compartido."
+ },
+ "Le téléphone n'a pas pu allumer le partage tout seul (": {
+  "en": "The phone couldn't turn on sharing by itself (",
+  "es": "El teléfono no pudo activar el uso compartido solo ("
+ },
+ "). Touche la notification sur le téléphone.": {
+  "en": "). Tap the notification on the phone.",
+  "es": "). Toca la notificación en el teléfono."
+ },
+ "Allumer le partage de connexion ?": {
+  "en": "Turn on connection sharing?",
+  "es": "¿Activar la conexión compartida?"
+ },
+ "Ta tablette ou ton PC demande Internet. Touche ici.": {
+  "en": "Your tablet or PC is asking for Internet. Tap here.",
+  "es": "Tu tableta o tu PC pide Internet. Toca aquí."
+ },
+ "Ta tablette ou ton PC demande Internet. Touche ici, puis allume « Point d'accès Wi-Fi ».\n": {
+  "en": "Your tablet or PC is asking for Internet. Tap here, then turn on “Wi-Fi hotspot”.\n",
+  "es": "Tu tableta o tu PC pide Internet. Toca aquí y activa «Zona Wi-Fi».\n"
+ },
+ "Presse-papier partagé": {
+  "en": "Shared clipboard",
+  "es": "Portapapeles compartido"
+ },
+ "Copie ici, colle sur tes PC (et l'inverse).": {
+  "en": "Copy here, paste on your PCs (and the other way around).",
+  "es": "Copia aquí, pega en tus PC (y al revés)."
+ },
+ "Reçoit ce que tu copies sur tes PC.": {
+  "en": "Receives what you copy on your PCs.",
+  "es": "Recibe lo que copias en tus PC."
+ },
+ "Shizuku n'est pas installé sur ce téléphone.": {
+  "en": "Shizuku is not installed on this phone.",
+  "es": "Shizuku no está instalado en este teléfono."
+ },
+ "Shizuku n'est pas démarré sur le téléphone (ouvre Shizuku et touche « Démarrer »).": {
+  "en": "Shizuku is not started on the phone (open Shizuku and tap “Start”).",
+  "es": "Shizuku no está iniciado en el teléfono (abre Shizuku y toca «Iniciar»)."
+ },
+ "SyncMaison n'a pas encore l'autorisation de Shizuku (ouvre SyncMaison sur le téléphone).": {
+  "en": "SyncMaison doesn't have Shizuku's permission yet (open SyncMaison on the phone).",
+  "es": "SyncMaison aún no tiene el permiso de Shizuku (abre SyncMaison en el teléfono)."
+ },
+ "Shizuku n'a pas lancé l'aide de SyncMaison.": {
+  "en": "Shizuku didn't start the SyncMaison helper.",
+  "es": "Shizuku no inició el asistente de SyncMaison."
+ },
+ " rangé dans ": {
+  "en": " moved to ",
+  "es": " colocado en "
+ },
+ "impossible de créer ": {
+  "en": "unable to create ",
+  "es": "no se puede crear "
+ },
+ "Espace insuffisant pour ": {
+  "en": "Not enough space for ",
+  "es": "Espacio insuficiente para "
+ },
+ "Téléchargement de ": {
+  "en": "Downloading ",
+  "es": "Descargando "
+ },
+ " abîmé, on réessaiera.": {
+  "en": " damaged, will retry.",
+  "es": " dañado, se reintentará."
+ },
+ "impossible d'écrire ": {
+  "en": "unable to write ",
+  "es": "no se puede escribir "
+ },
+ " (supprimé ailleurs)": {
+  "en": " (deleted elsewhere)",
+  "es": " (borrado en otro lugar)"
+ },
+ "impossible de renommer ": {
+  "en": "unable to rename ",
+  "es": "no se puede renombrar "
+ },
+ "Conflit sur ": {
+  "en": "Conflict on ",
+  "es": "Conflicto en "
+ },
+ " : ta version est gardée sous « ": {
+  "en": ": your version is kept as “",
+  "es": ": tu versión se guarda como «"
+ },
+ " introuvable, ignoré.": {
+  "en": " not found, skipped.",
+  "es": " no encontrado, ignorado."
+ },
+ " (envoyé au serveur)": {
+  "en": " (sent to the server)",
+  "es": " (enviado al servidor)"
+ },
+ " à reprendre au prochain tour.": {
+  "en": " to retry next round.",
+  "es": " para reintentar en la próxima vuelta."
+ },
+ "SyncMaison n'a pas la permission Bluetooth sur cet appareil.": {
+  "en": "SyncMaison doesn't have the Bluetooth permission on this device.",
+  "es": "SyncMaison no tiene el permiso de Bluetooth en este dispositivo."
+ },
+ "Entre ta phrase secrète dans SyncMaison sur cet appareil.": {
+  "en": "Enter your passphrase in SyncMaison on this device.",
+  "es": "Introduce tu frase secreta en SyncMaison en este dispositivo."
+ },
+ "Choisis ton téléphone : carte « Internet mobile » > Téléphone qui partage > Choisir.": {
+  "en": "Choose your phone: “Mobile internet” card > Phone that shares > Choose.",
+  "es": "Elige tu teléfono: tarjeta «Internet móvil» > Teléfono que comparte > Elegir."
+ },
+ "Activation…": {
+  "en": "Turning on…",
+  "es": "Activando…"
+ },
+ "Arrêt…": {
+  "en": "Stopping…",
+  "es": "Deteniendo…"
+ },
+ "Mes appareils": {
+  "en": "My devices",
+  "es": "Mis dispositivos"
+ },
+ "Photo d'origine introuvable (": {
+  "en": "Original photo not found (",
+  "es": "Foto original no encontrada ("
+ },
+ " reçues, ": {
+  "en": " received, ",
+  "es": " recibidas, "
+ },
+ " envoyées, ": {
+  "en": " sent, ",
+  "es": " enviadas, "
+ },
+ " effacées": {
+  "en": " deleted",
+  "es": " borradas"
+ },
+ " conflits (serveur gagnant)": {
+  "en": " conflicts (server wins)",
+  "es": " conflictos (gana el servidor)"
+ },
+ "use strict": {
+  "en": "",
+  "es": ""
+ },
+ "Français": {
+  "en": "",
+  "es": ""
+ },
+ "English": {
+  "en": "",
+  "es": ""
+ },
+ "Español": {
+  "en": "",
+  "es": ""
+ },
+ "🌐 Auto": {
+  "en": "",
+  "es": ""
+ },
+ "à l'instant": {
+  "en": "just now",
+  "es": "ahora mismo"
+ },
+ "il y a {} min": {
+  "en": "{} min ago",
+  "es": "hace {} min"
+ },
+ "il y a {} h": {
+  "en": "{} h ago",
+  "es": "hace {} h"
+ },
+ "il y a {} jours": {
+  "en": "{} days ago",
+  "es": "hace {} días"
+ },
+ "{} h {} min": {
+  "en": "",
+  "es": ""
+ },
+ "{} min": {
+  "en": "",
+  "es": ""
+ },
+ "connexion requise": {
+  "en": "sign-in required",
+  "es": "inicio de sesión requerido"
+ },
+ "erreur {}": {
+  "en": "error {}",
+  "es": "error {}"
+ },
+ "Console Pi": {
+  "en": "Pi Console",
+  "es": "Consola Pi"
+ },
+ ".barre a": {
+  "en": "",
+  "es": ""
+ },
+ "Oups": {
+  "en": "Oops",
+  "es": "Uy"
+ },
+ "En marche": {
+  "en": "Running",
+  "es": "En marcha"
+ },
+ "Change…": {
+  "en": "Changing…",
+  "es": "Cambiando…"
+ },
+ "En panne": {
+  "en": "Failed",
+  "es": "Averiado"
+ },
+ "Arrêté": {
+  "en": "Stopped",
+  "es": "Detenido"
+ },
+ "Arrêter": {
+  "en": "Stop",
+  "es": "Detener"
+ },
+ "Démarrer": {
+  "en": "Start",
+  "es": "Iniciar"
+ },
+ "Journal": {
+  "en": "Log",
+  "es": "Registro"
+ },
+ "· version": {
+  "en": "· version",
+  "es": "· versión"
+ },
+ "· démarre avec le Pi": {
+  "en": "· starts with the Pi",
+  "es": "· arranca con la Pi"
+ },
+ "⬆️ Mettre à jour vers {}": {
+  "en": "⬆️ Update to {}",
+  "es": "⬆️ Actualizar a {}"
+ },
+ "version {}": {
+  "en": "version {}",
+  "es": "versión {}"
+ },
+ "· ports": {
+  "en": "· ports",
+  "es": "· puertos"
+ },
+ "Nouvelle version": {
+  "en": "New version",
+  "es": "Nueva versión"
+ },
+ "À jour": {
+  "en": "Up to date",
+  "es": "Al día"
+ },
+ "Ouvrir ↗": {
+  "en": "Open ↗",
+  "es": "Abrir ↗"
+ },
+ "Immich": {
+  "en": "",
+  "es": ""
+ },
+ "Tes photos": {
+  "en": "Your photos",
+  "es": "Tus fotos"
+ },
+ "Nextcloud": {
+  "en": "",
+  "es": ""
+ },
+ "Fichiers en ligne": {
+  "en": "Online files",
+  "es": "Archivos en línea"
+ },
+ "Netdata": {
+  "en": "",
+  "es": ""
+ },
+ "Surveillance détaillée": {
+  "en": "Detailed monitoring",
+  "es": "Supervisión detallada"
+ },
+ "Films et séries": {
+  "en": "Movies and shows",
+  "es": "Películas y series"
+ },
+ "Allumé depuis": {
+  "en": "Up since",
+  "es": "Encendido desde"
+ },
+ "depuis le {}": {
+  "en": "since {}",
+  "es": "desde el {}"
+ },
+ "Température": {
+  "en": "Temperature",
+  "es": "Temperatura"
+ },
+ "Processeur": {
+  "en": "Processor",
+  "es": "Procesador"
+ },
+ "utilisé sur {} cœurs · charge {}": {
+  "en": "used on {} cores · load {}",
+  "es": "usado en {} núcleos · carga {}"
+ },
+ "depuis le démarrage : ↓ {} · ↑ {}": {
+  "en": "since startup: ↓ {} · ↑ {}",
+  "es": "desde el arranque: ↓ {} · ↑ {}"
+ },
+ "Mémoire": {
+  "en": "Memory",
+  "es": "Memoria"
+ },
+ "sur {}": {
+  "en": "of {}",
+  "es": "de {}"
+ },
+ "Carte du Pi": {
+  "en": "Pi's card",
+  "es": "Tarjeta de la Pi"
+ },
+ "· ⚠ pas monté": {
+  "en": "· ⚠ not mounted",
+  "es": "· ⚠ no montado"
+ },
+ "libres sur {}{}": {
+  "en": "free of {}{}",
+  "es": "libres de {}{}"
+ },
+ "Pas monté": {
+  "en": "Not mounted",
+  "es": "No montado"
+ },
+ "Plex": {
+  "en": "",
+  "es": ""
+ },
+ "Films et musique": {
+  "en": "Movies and music",
+  "es": "Películas y música"
+ },
+ "Glances": {
+  "en": "",
+  "es": ""
+ },
+ "Surveillance simple": {
+  "en": "Simple monitoring",
+  "es": "Supervisión sencilla"
+ },
+ "⚠ Arrêté ou en panne :": {
+  "en": "⚠ Stopped or failed:",
+  "es": "⚠ Detenido o averiado:"
+ },
+ ". Va dans « Services du Pi » ou « Conteneurs Docker » pour le relancer.": {
+  "en": ". Go to “Pi services” or “Docker containers” to restart it.",
+  "es": ". Ve a «Servicios de la Pi» o «Contenedores Docker» para reiniciarlo."
+ },
+ "⬆️ Une mise à jour est prête.": {
+  "en": "⬆️ An update is ready.",
+  "es": "⬆️ Hay una actualización lista."
+ },
+ "Voir les mises à jour": {
+  "en": "See updates",
+  "es": "Ver actualizaciones"
+ },
+ "Bonjour 👋": {
+  "en": "Hello 👋",
+  "es": "Hola 👋"
+ },
+ "{} · Console {}": {
+  "en": "{} · Console {}",
+  "es": "{} · Consola {}"
+ },
+ "Mes applications": {
+  "en": "My applications",
+  "es": "Mis aplicaciones"
+ },
+ "· trouvée sur le NAS :": {
+  "en": "· found on the NAS:",
+  "es": "· encontrada en el NAS:"
+ },
+ "· aucun zip trouvé": {
+  "en": "· no zip found",
+  "es": "· ningún zip encontrado"
+ },
+ "Mettre à jour vers {}": {
+  "en": "Update to {}",
+  "es": "Actualizar a {}"
+ },
+ "Installée :": {
+  "en": "Installed:",
+  "es": "Instalada:"
+ },
+ "Dans ce zip : app PC {}, app Android {}. Ces deux-là se mettent à jour sur chaque appareil (voir plus bas).": {
+  "en": "In this zip: PC app {}, Android app {}. Those two update on each device (see below).",
+  "es": "En este zip: app de PC {}, app de Android {}. Esas dos se actualizan en cada dispositivo (ver abajo)."
+ },
+ "Mise à jour en cours…": {
+  "en": "Update in progress…",
+  "es": "Actualización en curso…"
+ },
+ "{} mise(s) à jour disponible(s)": {
+  "en": "{} update(s) available",
+  "es": "{} actualización(es) disponible(s)"
+ },
+ "Le Pi est à jour": {
+  "en": "The Pi is up to date",
+  "es": "La Pi está al día"
+ },
+ "En cours": {
+  "en": "In progress",
+  "es": "En curso"
+ },
+ "Voir la liste": {
+  "en": "See the list",
+  "es": "Ver la lista"
+ },
+ "Journal de l'installation": {
+  "en": "Installation log",
+  "es": "Registro de la instalación"
+ },
+ "⚠ Nécessaire pour finir la mise à jour.": {
+  "en": "⚠ Needed to finish the update.",
+  "es": "⚠ Necesario para terminar la actualización."
+ },
+ "Utile après une mise à jour du noyau. Tout s'arrête environ 1 minute.": {
+  "en": "Useful after a kernel update. Everything stops for about 1 minute.",
+  "es": "Útil tras una actualización del núcleo. Todo se detiene durante 1 minuto aprox."
+ },
+ "Le Raspberry Pi (système et programmes)": {
+  "en": "The Raspberry Pi (system and programs)",
+  "es": "La Raspberry Pi (sistema y programas)"
+ },
+ "Dernière vérification : {}{}": {
+  "en": "Last check: {}{}",
+  "es": "Última comprobación: {}{}"
+ },
+ "Redémarrer le Pi": {
+  "en": "Restart the Pi",
+  "es": "Reiniciar la Pi"
+ },
+ "Nettoyage rapide": {
+  "en": "Quick cleanup",
+  "es": "Limpieza rápida"
+ },
+ "Vide le cache des paquets, efface les journaux de plus de 30 jours et les images Docker inutilisées.": {
+  "en": "Empties the package cache, deletes logs older than 30 days and unused Docker images.",
+  "es": "Vacía la caché de paquetes, borra los registros de más de 30 días y las imágenes Docker sin uso."
+ },
+ "Nettoyer": {
+  "en": "Clean up",
+  "es": "Limpiar"
+ },
+ "Console Pi (cette page)": {
+  "en": "Pi Console (this page)",
+  "es": "Consola Pi (esta página)"
+ },
+ "Serveur SyncMaison (sur le Pi)": {
+  "en": "SyncMaison server (on the Pi)",
+  "es": "Servidor SyncMaison (en la Pi)"
+ },
+ "Sur ton PC : Documents › Mises à jour Pi": {
+  "en": "On your PC: Documents › Mises à jour Pi",
+  "es": "En tu PC: Documentos › Mises à jour Pi"
+ },
+ "Sur ton PC : Téléchargements": {
+  "en": "On your PC: Downloads",
+  "es": "En tu PC: Descargas"
+ },
+ "(introuvable)": {
+  "en": "(not found)",
+  "es": "(no encontrado)"
+ },
+ "Dépose le zip d'une nouvelle version dans un de ces dossiers du NAS, puis clique « Vérifier ».": {
+  "en": "Drop the zip of a new version in one of these NAS folders, then click “Check”.",
+  "es": "Deja el zip de una nueva versión en una de estas carpetas del NAS y haz clic en «Comprobar»."
+ },
+ "Avant chaque mise à jour, l'ancienne version est gardée. Si la nouvelle ne démarre pas, l'ancienne revient toute seule.": {
+  "en": "Before each update, the old version is kept. If the new one doesn't start, the old one comes back by itself.",
+  "es": "Antes de cada actualización se guarda la versión anterior. Si la nueva no arranca, la anterior vuelve sola."
+ },
+ "Où déposer les zips": {
+  "en": "Where to drop the zips",
+  "es": "Dónde dejar los zips"
+ },
+ "Ces dossiers sont synchronisés par SyncMaison : un zip téléchargé ou copié sur ton PC arrive sur le NAS en moins d'une minute.": {
+  "en": "These folders are synced by SyncMaison: a zip downloaded or copied on your PC reaches the NAS in less than a minute.",
+  "es": "Estas carpetas las sincroniza SyncMaison: un zip descargado o copiado en tu PC llega al NAS en menos de un minuto."
+ },
+ "Apps des PC et des téléphones": {
+  "en": "PC and phone apps",
+  "es": "Apps de PC y teléfonos"
+ },
+ "PC Linux": {
+  "en": "Linux PC",
+  "es": "PC Linux"
+ },
+ ": dans le dossier": {
+  "en": ": in the folder",
+  "es": ": en la carpeta"
+ },
+ "du zip SyncMaison, lance": {
+  "en": "of the SyncMaison zip, run",
+  "es": "del zip de SyncMaison, ejecuta"
+ },
+ ", puis": {
+  "en": ", then",
+  "es": ", luego"
+ },
+ "systemctl --user restart syncmaison": {
+  "en": "",
+  "es": ""
+ },
+ ". Vérifie avec": {
+  "en": ". Check with",
+  "es": ". Comprueba con"
+ },
+ "~/.local/bin/syncmaison version": {
+  "en": "",
+  "es": ""
+ },
+ "Android": {
+  "en": "",
+  "es": ""
+ },
+ ": ouvre le nouveau": {
+  "en": ": open the new",
+  "es": ": abre el nuevo"
+ },
+ "sur le téléphone et installe-le par-dessus (tes réglages sont gardés).": {
+  "en": "on the phone and install it over the old one (your settings are kept).",
+  "es": "en el teléfono e instálalo encima (tus ajustes se conservan)."
+ },
+ "· swap {} sur {}": {
+  "en": "· swap {} of {}",
+  "es": "· swap {} de {}"
+ },
+ "· swap {}": {
+  "en": "",
+  "es": ""
+ },
+ "{} utilisés sur {} · {} disponibles{}": {
+  "en": "{} used of {} · {} available{}",
+  "es": "{} usados de {} · {} disponibles{}"
+ },
+ "Linux garde aussi {} de fichiers en cache : c'est normal, il les libère dès qu'une app en a besoin.": {
+  "en": "Linux also keeps {} of files in cache: this is normal, it frees them as soon as an app needs them.",
+  "es": "Linux también guarda {} de archivos en caché: es normal, los libera en cuanto una app los necesita."
+ },
+ "Par application": {
+  "en": "By application",
+  "es": "Por aplicación"
+ },
+ "🐳 = conteneur Docker. Les autres noms sont des services du Pi. Pour libérer de la mémoire, redémarre l'app dans « Services du Pi » ou « Conteneurs Docker ».": {
+  "en": "🐳 = Docker container. The other names are Pi services. To free memory, restart the app in “Pi services” or “Docker containers”.",
+  "es": "🐳 = contenedor Docker. Los demás nombres son servicios de la Pi. Para liberar memoria, reinicia la app en «Servicios de la Pi» o «Contenedores Docker»."
+ },
+ "🏠 Dossiers personnels": {
+  "en": "🏠 Home folders",
+  "es": "🏠 Carpetas personales"
+ },
+ "📜 Journaux": {
+  "en": "📜 Logs",
+  "es": "📜 Registros"
+ },
+ "🗑️ Temporaires": {
+  "en": "🗑️ Temporary files",
+  "es": "🗑️ Temporales"
+ },
+ "💾 Disques montés": {
+  "en": "💾 Mounted disks",
+  "es": "💾 Discos montados"
+ },
+ "📦 Stockage interne": {
+  "en": "📦 Internal storage",
+  "es": "📦 Almacenamiento interno"
+ },
+ "{} libres": {
+  "en": "{} free",
+  "es": "{} libres"
+ },
+ "disabled title=\"{}\"": {
+  "en": "",
+  "es": ""
+ },
+ "Dossier vide.": {
+  "en": "Empty folder.",
+  "es": "Carpeta vacía."
+ },
+ "Fichiers du Pi": {
+  "en": "Pi files",
+  "es": "Archivos de la Pi"
+ },
+ "Tu peux effacer seulement dans {}. Les fichiers de SyncMaison se gèrent depuis tes appareils.": {
+  "en": "You can delete only in {}. SyncMaison files are managed from your devices.",
+  "es": "Solo puedes borrar en {}. Los archivos de SyncMaison se gestionan desde tus dispositivos."
+ },
+ "Par nom": {
+  "en": "By name",
+  "es": "Por nombre"
+ },
+ "Les plus gros": {
+  "en": "Largest",
+  "es": "Los más grandes"
+ },
+ "Les plus vieux": {
+  "en": "Oldest",
+  "es": "Los más antiguos"
+ },
+ "Calculer la taille des dossiers": {
+  "en": "Calculate folder sizes",
+  "es": "Calcular el tamaño de las carpetas"
+ },
+ "Nom": {
+  "en": "Name",
+  "es": "Nombre"
+ },
+ "Taille": {
+  "en": "Size",
+  "es": "Tamaño"
+ },
+ "Modifié": {
+  "en": "Modified",
+  "es": "Modificado"
+ },
+ "Aucun service trouvé.": {
+  "en": "No service found.",
+  "es": "No se encontró ningún servicio."
+ },
+ "Services du Pi": {
+  "en": "Pi services",
+  "es": "Servicios de la Pi"
+ },
+ "Les programmes installés directement sur le Pi (pas dans Docker).": {
+  "en": "Programs installed directly on the Pi (not in Docker).",
+  "es": "Programas instalados directamente en la Pi (no en Docker)."
+ },
+ "Une nouvelle version est publiée. La console la télécharge et recrée le conteneur avec les mêmes réglages (l'ancien est remis si ça ne démarre pas).": {
+  "en": "A new version is published. The console downloads it and recreates the container with the same settings (the old one is put back if it doesn't start).",
+  "es": "Hay una nueva versión publicada. La consola la descarga y recrea el contenedor con los mismos ajustes (se restaura el anterior si no arranca)."
+ },
+ "Tout le groupe se met à jour ensemble (les versions doivent rester pareilles).": {
+  "en": "The whole group updates together (versions must stay the same).",
+  "es": "Todo el grupo se actualiza junto (las versiones deben coincidir)."
+ },
+ "Télécharge la nouvelle version et redémarre le conteneur. Tes réglages sont gardés.": {
+  "en": "Downloads the new version and restarts the container. Your settings are kept.",
+  "es": "Descarga la nueva versión y reinicia el contenedor. Tus ajustes se conservan."
+ },
+ "Mise à jour…": {
+  "en": "Updating…",
+  "es": "Actualizando…"
+ },
+ "⬆️ Mettre à jour": {
+  "en": "⬆️ Update",
+  "es": "⬆️ Actualizar"
+ },
+ "Autres": {
+  "en": "Others",
+  "es": "Otros"
+ },
+ "{} nouvelle(s) version(s)": {
+  "en": "{} new version(s)",
+  "es": "{} versión(es) nueva(s)"
+ },
+ "tout est à jour": {
+  "en": "everything is up to date",
+  "es": "todo está al día"
+ },
+ "vérification des versions en cours…": {
+  "en": "checking versions…",
+  "es": "comprobando versiones…"
+ },
+ "· vérifié {} (toutes les 6 h)": {
+  "en": "· checked {} (every 6 h)",
+  "es": "· comprobado {} (cada 6 h)"
+ },
+ "Conteneurs Docker": {
+  "en": "Docker containers",
+  "es": "Contenedores Docker"
+ },
+ "{} en marche sur {} · {}{}": {
+  "en": "{} running of {} · {}{}",
+  "es": "{} en marcha de {} · {}{}"
+ },
+ "Vérifier maintenant": {
+  "en": "Check now",
+  "es": "Comprobar ahora"
+ },
+ "{} · version {}": {
+  "en": "{} · version {}",
+  "es": "{} · versión {}"
+ },
+ "Ouvrir Plex ↗": {
+  "en": "Open Plex ↗",
+  "es": "Abrir Plex ↗"
+ },
+ "Lecture": {
+  "en": "Playing",
+  "es": "Reproduciendo"
+ },
+ "Pause": {
+  "en": "Paused",
+  "es": "En pausa"
+ },
+ "{} sur {}": {
+  "en": "{} of {}",
+  "es": "{} de {}"
+ },
+ "Rien en ce moment.": {
+  "en": "Nothing right now.",
+  "es": "Nada en este momento."
+ },
+ "Films": {
+  "en": "Movies",
+  "es": "Películas"
+ },
+ "Séries": {
+  "en": "Shows",
+  "es": "Series"
+ },
+ "Musique": {
+  "en": "Music",
+  "es": "Música"
+ },
+ "Photos": {
+  "en": "Photos",
+  "es": "Fotos"
+ },
+ "Analyse…": {
+  "en": "Scanning…",
+  "es": "Analizando…"
+ },
+ "Chercher les nouveautés": {
+  "en": "Look for new content",
+  "es": "Buscar novedades"
+ },
+ "En train de jouer": {
+  "en": "Now playing",
+  "es": "Reproduciendo ahora"
+ },
+ "Bibliothèques": {
+  "en": "Libraries",
+  "es": "Bibliotecas"
+ },
+ "Après avoir ajouté des films sur le NAS": {
+  "en": "After adding movies to the NAS",
+  "es": "Después de añadir películas al NAS"
+ },
+ "Tout actualiser": {
+  "en": "Refresh all",
+  "es": "Actualizar todo"
+ },
+ "Pas de conteneur tinyMediaManager trouvé.": {
+  "en": "No tinyMediaManager container found.",
+  "es": "No se encontró ningún contenedor de tinyMediaManager."
+ },
+ "Ouvrir tinyMediaManager ↗": {
+  "en": "Open tinyMediaManager ↗",
+  "es": "Abrir tinyMediaManager ↗"
+ },
+ "Range tes films et séries (titres, affiches, résumés) avant que Plex les affiche.": {
+  "en": "Organizes your movies and shows (titles, posters, summaries) before Plex shows them.",
+  "es": "Ordena tus películas y series (títulos, carteles, resúmenes) antes de que Plex las muestre."
+ },
+ "Son propre bouton « Mettre à jour » reste grisé dans Docker : c'est normal, utilise celui d'ici. Les réglages de tinyMediaManager (dossiers, langue, sources d'infos) se font dans sa propre interface. Après un gros classement, va dans Plex et clique « Tout actualiser ».": {
+  "en": "Its own “Update” button stays greyed out in Docker: that's normal, use the one here. tinyMediaManager settings (folders, language, info sources) are made in its own interface. After a big sort, go to Plex and click “Refresh all”.",
+  "es": "Su propio botón «Actualizar» aparece en gris en Docker: es normal, usa el de aquí. Los ajustes de tinyMediaManager (carpetas, idioma, fuentes de información) se hacen en su propia interfaz. Tras una gran clasificación, ve a Plex y haz clic en «Actualizar todo»."
+ },
+ "Utilisateur": {
+  "en": "User",
+  "es": "Usuario"
+ },
+ "📅 Calendrier": {
+  "en": "📅 Calendar",
+  "es": "📅 Calendario"
+ },
+ "📇 Contacts": {
+  "en": "📇 Contacts",
+  "es": "📇 Contactos"
+ },
+ "Aucun pour l'instant.": {
+  "en": "None yet.",
+  "es": "Ninguno por ahora."
+ },
+ "Ancien serveur Radicale": {
+  "en": "Old Radicale server",
+  "es": "Antiguo servidor Radicale"
+ },
+ "Tu ne t'en sers plus. Pour l'enlever :": {
+  "en": "You don't use it anymore. To remove it:",
+  "es": "Ya no lo usas. Para quitarlo:"
+ },
+ "sudo systemctl disable --now radicale": {
+  "en": "",
+  "es": ""
+ },
+ "sudo apt remove radicale": {
+  "en": "",
+  "es": ""
+ },
+ ". Ses anciennes données restent sur le NAS.": {
+  "en": ". Its old data stays on the NAS.",
+  "es": ". Sus datos antiguos se quedan en el NAS."
+ },
+ "Serveur intégré à SyncMaison · adresse :": {
+  "en": "Server built into SyncMaison · address:",
+  "es": "Servidor integrado en SyncMaison · dirección:"
+ },
+ "Carnets d'adresses et calendriers": {
+  "en": "Address books and calendars",
+  "es": "Libretas de direcciones y calendarios"
+ },
+ "Type": {
+  "en": "Type",
+  "es": "Tipo"
+ },
+ "Éléments": {
+  "en": "Items",
+  "es": "Elementos"
+ },
+ "Relier un appareil": {
+  "en": "Link a device",
+  "es": "Vincular un dispositivo"
+ },
+ ": app SyncMaison › carte « Contacts et calendriers » ›": {
+  "en": ": SyncMaison app › “Contacts and calendars” card ›",
+  "es": ": app SyncMaison › tarjeta «Contactos y calendarios» ›"
+ },
+ ". Aucun mot de passe : la clé de l'appareil sert.": {
+  "en": ". No password: the device key is used.",
+  "es": ". Sin contraseña: se usa la clave del dispositivo."
+ },
+ ": app SyncMaison › active l'option « Contacts et calendriers ». Le compte apparaît dans GNOME Contacts et Agenda.": {
+  "en": ": SyncMaison app › turn on the “Contacts and calendars” option. The account appears in GNOME Contacts and Calendar.",
+  "es": ": app SyncMaison › activa la opción «Contactos y calendarios». La cuenta aparece en Contactos y Calendario de GNOME."
+ },
+ "Chaque appareil voit seulement les contacts et calendriers de son utilisateur (page": {
+  "en": "Each device only sees its user's contacts and calendars (page",
+  "es": "Cada dispositivo solo ve los contactos y calendarios de su usuario (página"
+ },
+ "Compactage…": {
+  "en": "Compacting…",
+  "es": "Compactando…"
+ },
+ "Compacter": {
+  "en": "Compact",
+  "es": "Compactar"
+ },
+ "({} utiles)": {
+  "en": "({} useful)",
+  "es": "({} útiles)"
+ },
+ "Aucune base pour l'instant.": {
+  "en": "No database yet.",
+  "es": "Ninguna base de datos por ahora."
+ },
+ "celui de CouchDB": {
+  "en": "the CouchDB one",
+  "es": "la de CouchDB"
+ },
+ "celui de ton coffre": {
+  "en": "your vault's one",
+  "es": "la de tu bóveda"
+ },
+ "Coffres (bases de données)": {
+  "en": "Vaults (databases)",
+  "es": "Bóvedas (bases de datos)"
+ },
+ "Base": {
+  "en": "Database",
+  "es": "Base de datos"
+ },
+ "Documents": {
+  "en": "Documents",
+  "es": "Documentos"
+ },
+ "Taille sur le disque": {
+  "en": "Size on disk",
+  "es": "Tamaño en disco"
+ },
+ "« Compacter » libère la place prise par les vieilles versions des notes. Sans risque pour tes notes.": {
+  "en": "“Compact” frees the space used by old versions of notes. No risk for your notes.",
+  "es": "«Compactar» libera el espacio ocupado por versiones antiguas de las notas. Sin riesgo para tus notas."
+ },
+ "Relier Obsidian sur un nouvel appareil": {
+  "en": "Link Obsidian on a new device",
+  "es": "Vincular Obsidian en un dispositivo nuevo"
+ },
+ "Dans Obsidian : Paramètres › Modules complémentaires › installe": {
+  "en": "In Obsidian: Settings › Community plugins › install",
+  "es": "En Obsidian: Ajustes › Complementos de la comunidad › instala"
+ },
+ "Self-hosted LiveSync": {
+  "en": "",
+  "es": ""
+ },
+ "Adresse du serveur (URI) : {}": {
+  "en": "Server address (URI): {}",
+  "es": "Dirección del servidor (URI): {}"
+ },
+ "Nom d'utilisateur : {}": {
+  "en": "Username: {}",
+  "es": "Nombre de usuario: {}"
+ },
+ "Mot de passe : celui de CouchDB (variable": {
+  "en": "Password: the CouchDB one (variable",
+  "es": "Contraseña: la de CouchDB (variable"
+ },
+ "du conteneur).": {
+  "en": "of the container).",
+  "es": "del contenedor)."
+ },
+ "Nom de la base : {}, puis la même phrase de chiffrement que sur tes autres appareils.": {
+  "en": "Database name: {}, then the same encryption passphrase as on your other devices.",
+  "es": "Nombre de la base: {}, y la misma frase de cifrado que en tus otros dispositivos."
+ },
+ "Notes Obsidian": {
+  "en": "Obsidian notes",
+  "es": "Notas de Obsidian"
+ },
+ "Serveur CouchDB du module « Self-hosted LiveSync »{}": {
+  "en": "CouchDB server for the “Self-hosted LiveSync” plugin{}",
+  "es": "Servidor CouchDB del complemento «Self-hosted LiveSync»{}"
+ },
+ "Bureau": {
+  "en": "Desktop",
+  "es": "Escritorio"
+ },
+ "Images": {
+  "en": "Pictures",
+  "es": "Imágenes"
+ },
+ "Paquets .deb": {
+  "en": ".deb packages",
+  "es": "Paquetes .deb"
+ },
+ "version inconnue": {
+  "en": "unknown version",
+  "es": "versión desconocida"
+ },
+ "(toi)": {
+  "en": "(you)",
+  "es": "(tú)"
+ },
+ "{} · {} appareil(s) · {} fichiers · {}": {
+  "en": "{} · {} device(s) · {} files · {}",
+  "es": "{} · {} dispositivo(s) · {} archivos · {}"
+ },
+ "Ton dossier n'est pas encore dans {}": {
+  "en": "Your folder is not in {} yet",
+  "es": "Tu carpeta aún no está en {}"
+ },
+ "{} → {} (simple renommage sur le NAS, rien n'est copié ni effacé)": {
+  "en": "{} → {} (simple rename on the NAS, nothing is copied or deleted)",
+  "es": "{} → {} (simple cambio de nombre en el NAS, no se copia ni se borra nada)"
+ },
+ "Déplacer": {
+  "en": "Move",
+  "es": "Mover"
+ },
+ "Nouvel utilisateur (ex. marie)": {
+  "en": "New user (e.g. marie)",
+  "es": "Usuario nuevo (p. ej. maria)"
+ },
+ "Utilisateurs": {
+  "en": "Users",
+  "es": "Usuarios"
+ },
+ "Chacun a son propre dossier dans {} : fichiers, contacts, calendriers et presse-papier séparés.": {
+  "en": "Everyone has their own folder in {}: separate files, contacts, calendars and clipboard.",
+  "es": "Cada uno tiene su propia carpeta en {}: archivos, contactos, calendarios y portapapeles separados."
+ },
+ "Afficher :": {
+  "en": "Show:",
+  "es": "Mostrar:"
+ },
+ "Actif": {
+  "en": "Active",
+  "es": "Activo"
+ },
+ "Inactif": {
+  "en": "Inactive",
+  "es": "Inactivo"
+ },
+ "{}Dernière synchro : {}": {
+  "en": "{}Last sync: {}",
+  "es": "{}Última sincronización: {}"
+ },
+ "Renommer": {
+  "en": "Rename",
+  "es": "Renombrar"
+ },
+ "Nouvelle clé": {
+  "en": "New key",
+  "es": "Clave nueva"
+ },
+ "Aucun appareil.": {
+  "en": "No devices.",
+  "es": "Ningún dispositivo."
+ },
+ "{}Code de jumelage en attente · expire {} min": {
+  "en": "{}Pairing code waiting · expires in {} min",
+  "es": "{}Código de vinculación pendiente · caduca en {} min"
+ },
+ "En attente": {
+  "en": "Waiting",
+  "es": "Pendiente"
+ },
+ "Nom (ex. téléphone de papa)": {
+  "en": "Name (e.g. dad's phone)",
+  "es": "Nombre (p. ej. teléfono de papá)"
+ },
+ "Serveur {} · stockage : {} · adresse : {}": {
+  "en": "Server {} · storage: {} · address: {}",
+  "es": "Servidor {} · almacenamiento: {} · dirección: {}"
+ },
+ "Appareils reliés (clés d'accès)": {
+  "en": "Linked devices (access keys)",
+  "es": "Dispositivos vinculados (claves de acceso)"
+ },
+ "Relier un nouvel appareil": {
+  "en": "Link a new device",
+  "es": "Vincular un dispositivo nuevo"
+ },
+ "Linux": {
+  "en": "",
+  "es": ""
+ },
+ "Téléphone ou tablette Android": {
+  "en": "Android phone or tablet",
+  "es": "Teléfono o tableta Android"
+ },
+ "Créer": {
+  "en": "Create",
+  "es": "Crear"
+ },
+ "Réglages du serveur": {
+  "en": "Server settings",
+  "es": "Ajustes del servidor"
+ },
+ "Tri automatique": {
+  "en": "Automatic sorting",
+  "es": "Clasificación automática"
+ },
+ "Pour tout le monde. Chacun choisit dans l’app du téléphone : par pays, par pays et région, ou rien": {
+  "en": "For everyone. Each person chooses in the phone app: by country, by country and region, or nothing",
+  "es": "Para todos. Cada persona elige en la app del teléfono: por país, por país y región, o nada"
+ },
+ "Garder les anciennes versions": {
+  "en": "Keep old versions",
+  "es": "Guardar versiones anteriores"
+ },
+ "La « sauvegarde » : nombre de jours avant d'effacer une vieille version": {
+  "en": "The “backup”: number of days before an old version is deleted",
+  "es": "La «copia de seguridad»: número de días antes de borrar una versión antigua"
+ },
+ "Enregistrer redémarre le serveur SyncMaison (quelques secondes).": {
+  "en": "Saving restarts the SyncMaison server (a few seconds).",
+  "es": "Guardar reinicia el servidor SyncMaison (unos segundos)."
+ },
+ "Sur le NAS": {
+  "en": "On the NAS",
+  "es": "En el NAS"
+ },
+ "Dossier": {
+  "en": "Folder",
+  "es": "Carpeta"
+ },
+ "Fichiers": {
+  "en": "Files",
+  "es": "Archivos"
+ },
+ "Nouvelle clé pour {}": {
+  "en": "New key for {}",
+  "es": "Clave nueva para {}"
+ },
+ "{} est prêt": {
+  "en": "{} is ready",
+  "es": "{} está listo"
+ },
+ "Sur le PC, installe SyncMaison : dans le dossier": {
+  "en": "On the PC, install SyncMaison: in the folder",
+  "es": "En el PC, instala SyncMaison: en la carpeta"
+ },
+ ", lance": {
+  "en": ", run",
+  "es": ", ejecuta"
+ },
+ "Mets la même phrase secrète que sur les autres appareils de cette personne (chaque utilisateur a la sienne).": {
+  "en": "Use the same passphrase as on this person's other devices (each user has their own).",
+  "es": "Usa la misma frase secreta que en los otros dispositivos de esta persona (cada usuario tiene la suya)."
+ },
+ "{}Copie ces infos maintenant :": {
+  "en": "{}Copy this information now:",
+  "es": "{}Copia esta información ahora:"
+ },
+ "la clé ne sera plus jamais affichée": {
+  "en": "the key will never be shown again",
+  "es": "la clave no se volverá a mostrar"
+ },
+ "Clé (jeton) de ce PC": {
+  "en": "Key (token) of this PC",
+  "es": "Clave (token) de este PC"
+ },
+ "Ouvre l'app": {
+  "en": "Open the app",
+  "es": "Abre la app"
+ },
+ "› section « Connexion ».": {
+  "en": "› “Connection” section.",
+  "es": "› sección «Conexión»."
+ },
+ "Colle l'adresse publique, l'adresse du Pi et la clé, puis clique ✓.": {
+  "en": "Paste the public address, the Pi address and the key, then click ✓.",
+  "es": "Pega la dirección pública, la dirección de la Pi y la clave, y haz clic en ✓."
+ },
+ "Relier {}": {
+  "en": "Link {}",
+  "es": "Vincular {}"
+ },
+ "app SyncMaison › Connexion › « Nouvelle clé »": {
+  "en": "SyncMaison app › Connection › “New key”",
+  "es": "app SyncMaison › Conexión › «Clave nueva»"
+ },
+ "ouvre l'app SyncMaison": {
+  "en": "open the SyncMaison app",
+  "es": "abre la app SyncMaison"
+ },
+ "L'ancienne clé arrête de marcher dès que le code est utilisé.": {
+  "en": "The old key stops working as soon as the code is used.",
+  "es": "La clave anterior deja de funcionar en cuanto se usa el código."
+ },
+ "Valide {} minutes, une seule fois. La clé va directement dans l'app : personne n'a à la voir ni à la copier.": {
+  "en": "Valid for {} minutes, one time only. The key goes straight into the app: nobody has to see or copy it.",
+  "es": "Válido {} minutos, un solo uso. La clave va directamente a la app: nadie tiene que verla ni copiarla."
+ },
+ "Téléphone ou tablette": {
+  "en": "Phone or tablet",
+  "es": "Teléfono o tableta"
+ },
+ ": scanne le code QR avec l'appareil photo, touche « Ouvrir dans l'app SyncMaison », puis « {} ».": {
+  "en": ": scan the QR code with the camera, tap “Open in the SyncMaison app”, then “{}”.",
+  "es": ": escanea el código QR con la cámara, toca «Abrir en la app SyncMaison» y luego «{}»."
+ },
+ ": {}, entre le code ci-dessus (ou colle ce lien) :": {
+  "en": ": {}, enter the code above (or paste this link):",
+  "es": ": {}, introduce el código de arriba (o pega este enlace):"
+ },
+ "Code pour {}": {
+  "en": "Code for {}",
+  "es": "Código para {}"
+ },
+ "Dans l'app SyncMaison du téléphone ou de la tablette, entre ce code puis touche « Relier ».": {
+  "en": "In the SyncMaison app on the phone or tablet, enter this code then tap “Link”.",
+  "es": "En la app SyncMaison del teléfono o la tableta, introduce este código y toca «Vincular»."
+ },
+ "Valide {} minutes, une seule fois. Si tu n'as pas encore l'app : installe": {
+  "en": "Valid for {} minutes, one time only. If you don't have the app yet: install",
+  "es": "Válido {} minutos, un solo uso. Si aún no tienes la app: instala"
+ },
+ "(il est dans tes Téléchargements synchronisés).": {
+  "en": "(it's in your synced Downloads).",
+  "es": "(está en tus Descargas sincronizadas)."
+ },
+ "Confirmer": {
+  "en": "Confirm",
+  "es": "Confirmar"
+ },
+ "Copié": {
+  "en": "Copied",
+  "es": "Copiado"
+ },
+ "Arrêter {} ?": {
+  "en": "Stop {}?",
+  "es": "¿Detener {}?"
+ },
+ "Démarrage": {
+  "en": "Starting",
+  "es": "Arranque"
+ },
+ "Arrêt": {
+  "en": "Stopping",
+  "es": "Parada"
+ },
+ "Redémarrage": {
+  "en": "Restarting",
+  "es": "Reinicio"
+ },
+ "C'est fait": {
+  "en": "Done",
+  "es": "Hecho"
+ },
+ "Journal de {}": {
+  "en": "Log of {}",
+  "es": "Registro de {}"
+ },
+ "(vide)": {
+  "en": "(empty)",
+  "es": "(vacío)"
+ },
+ "Plex cherche les nouveautés": {
+  "en": "Plex is looking for new content",
+  "es": "Plex busca novedades"
+ },
+ "Mot de passe de {}": {
+  "en": "Password for {}",
+  "es": "Contraseña de {}"
+ },
+ "Nouveau mot de passe (8 car. min.)": {
+  "en": "New password (8 characters min.)",
+  "es": "Contraseña nueva (8 caracteres mín.)"
+ },
+ "Changer": {
+  "en": "Change",
+  "es": "Cambiar"
+ },
+ "Pense à le changer aussi dans DAVx⁵ et tes autres appareils.": {
+  "en": "Remember to change it in DAVx⁵ and on your other devices too.",
+  "es": "Recuerda cambiarla también en DAVx⁵ y en tus otros dispositivos."
+ },
+ "Supprimer le compte « {} » ? Ses contacts et calendriers restent sur le disque, mais plus personne ne pourra s'y connecter.": {
+  "en": "Delete the account “{}”? Its contacts and calendars stay on the disk, but nobody will be able to connect to it.",
+  "es": "¿Eliminar la cuenta «{}»? Sus contactos y calendarios se quedan en el disco, pero nadie podrá conectarse."
+ },
+ "Compte supprimé": {
+  "en": "Account deleted",
+  "es": "Cuenta eliminada"
+ },
+ "Compactage lancé": {
+  "en": "Compacting started",
+  "es": "Compactación iniciada"
+ },
+ "Retirer « {} » ? Sa clé ne marchera plus et il arrêtera de se synchroniser. Ses fichiers restent sur l'appareil et sur le NAS.": {
+  "en": "Remove “{}”? Its key will stop working and it will stop syncing. Its files stay on the device and on the NAS.",
+  "es": "¿Quitar «{}»? Su clave dejará de funcionar y dejará de sincronizarse. Sus archivos se quedan en el dispositivo y en el NAS."
+ },
+ "{} retiré": {
+  "en": "{} removed",
+  "es": "{} quitado"
+ },
+ "Renommer {}": {
+  "en": "Rename {}",
+  "es": "Renombrar {}"
+ },
+ "La clé ne change pas : l'appareil continue de se synchroniser sans rien faire. L'app garde son propre nom (pour ne rien déplacer, comme le dossier « Appareil photo »).": {
+  "en": "The key doesn't change: the device keeps syncing without doing anything. The app keeps its own name (so nothing moves, like the “Appareil photo” folder).",
+  "es": "La clave no cambia: el dispositivo sigue sincronizándose sin hacer nada. La app mantiene su propio nombre (para no mover nada, como la carpeta «Appareil photo»)."
+ },
+ "Déplacer ton dossier SyncMaison dans le dossier des utilisateurs ? C'est un simple renommage sur le NAS : rien n'est copié ni effacé. La synchro s'arrête quelques secondes, et la console cherchera ensuite les mises à jour dans le nouveau dossier.": {
+  "en": "Move your SyncMaison folder into the users folder?\n\nIt's a simple rename on the NAS: nothing is copied or deleted. Sync stops for a few seconds, and the console will then look for updates in the new folder.",
+  "es": "¿Mover tu carpeta SyncMaison a la carpeta de usuarios?\n\nEs un simple cambio de nombre en el NAS: no se copia ni se borra nada. La sincronización se detiene unos segundos y luego la consola buscará las actualizaciones en la carpeta nueva."
+ },
+ "Déplacement…": {
+  "en": "Moving…",
+  "es": "Moviendo…"
+ },
+ "Dossier déplacé : {}": {
+  "en": "Folder moved: {}",
+  "es": "Carpeta movida: {}"
+ },
+ "Donner une nouvelle clé à « {} » ? Un code s'affichera : entre-le (ou scanne-le) sur cet appareil.": {
+  "en": "Give a new key to “{}”? A code will appear: enter it (or scan it) on that device.",
+  "es": "¿Dar una clave nueva a «{}»? Aparecerá un código: introdúcelo (o escanéalo) en ese dispositivo."
+ },
+ "Calcul…": {
+  "en": "Calculating…",
+  "es": "Calculando…"
+ },
+ "Trop long : certaines tailles manquent": {
+  "en": "Too long: some sizes are missing",
+  "es": "Demasiado largo: faltan algunos tamaños"
+ },
+ "Supprimer définitivement {} élément(s) ? {}{} Il n'y a pas de corbeille sur le Pi.": {
+  "en": "Permanently delete {} item(s)?\n\n{}{}\n\nThere is no trash on the Pi.",
+  "es": "¿Borrar definitivamente {} elemento(s)?\n\n{}{}\n\nNo hay papelera en la Pi."
+ },
+ "{} supprimé(s), {} libérés": {
+  "en": "{} deleted, {} freed",
+  "es": "{} borrado(s), {} liberados"
+ },
+ "· {} erreur(s)": {
+  "en": "· {} error(s)",
+  "es": "· {} error(es)"
+ },
+ "Vérification (jusqu'à 1 min)…": {
+  "en": "Checking (up to 1 min)…",
+  "es": "Comprobando (hasta 1 min)…"
+ },
+ "Installer {} mise(s) à jour sur le Pi ? Ça peut prendre plusieurs minutes. Tes services restent en marche pendant ce temps (certains redémarrent tout seuls).": {
+  "en": "Install {} update(s) on the Pi?\n\nThis can take several minutes. Your services keep running meanwhile (some restart by themselves).",
+  "es": "¿Instalar {} actualización(es) en la Pi?\n\nPuede tardar varios minutos. Tus servicios siguen funcionando mientras tanto (algunos se reinician solos)."
+ },
+ "Mise à jour lancée, tu peux suivre le journal ici": {
+  "en": "Update started, you can follow the log here",
+  "es": "Actualización iniciada, puedes seguir el registro aquí"
+ },
+ "Redémarrer le Raspberry Pi maintenant ? Plex, la synchro, tes contacts et cette page seront coupés environ 1 minute.": {
+  "en": "Restart the Raspberry Pi now?\n\nPlex, sync, your contacts and this page will be down for about 1 minute.",
+  "es": "¿Reiniciar la Raspberry Pi ahora?\n\nPlex, la sincronización, tus contactos y esta página estarán cortados durante 1 minuto aprox."
+ },
+ "Le Pi redémarre. La page se rechargera dans 90 secondes.": {
+  "en": "The Pi is restarting. The page will reload in 90 seconds.",
+  "es": "La Pi se está reiniciando. La página se recargará en 90 segundos."
+ },
+ "Nettoyage…": {
+  "en": "Cleaning up…",
+  "es": "Limpiando…"
+ },
+ "{} libérés sur la carte": {
+  "en": "{} freed on the card",
+  "es": "{} liberados en la tarjeta"
+ },
+ "Nettoyage terminé": {
+  "en": "Cleanup done",
+  "es": "Limpieza terminada"
+ },
+ "libérés sur la carte du Pi.": {
+  "en": "freed on the Pi's card.",
+  "es": "liberados en la tarjeta de la Pi."
+ },
+ "Mettre à jour {} vers {} ? Le service redémarre tout seul après (coupure de quelques secondes). Tu peux suivre le journal dans « Mises à jour ».": {
+  "en": "Update {} to {}?\n\nThe service restarts by itself afterwards (a few seconds of downtime). You can follow the log in “Updates”.",
+  "es": "¿Actualizar {} a {}?\n\nEl servicio se reinicia solo después (corte de unos segundos). Puedes seguir el registro en «Actualizaciones»."
+ },
+ "Mise à jour lancée : journal dans « Mises à jour »": {
+  "en": "Update started: log in “Updates”",
+  "es": "Actualización iniciada: registro en «Actualizaciones»"
+ },
+ "Mettre à jour « {} » ? La console télécharge la nouvelle version, puis redémarre le ou les conteneurs (coupure de quelques secondes). Tes réglages et tes données sont gardés.": {
+  "en": "Update “{}”?\n\nThe console downloads the new version, then restarts the container(s) (a few seconds of downtime). Your settings and data are kept.",
+  "es": "¿Actualizar «{}»?\n\nLa consola descarga la nueva versión y reinicia el o los contenedores (corte de unos segundos). Tus ajustes y datos se conservan."
+ },
+ "Mise à jour lancée : le journal s'affiche ici": {
+  "en": "Update started: the log is shown here",
+  "es": "Actualización iniciada: el registro se muestra aquí"
+ },
+ "la Console Pi": {
+  "en": "the Pi Console",
+  "es": "la Consola Pi"
+ },
+ "le serveur SyncMaison": {
+  "en": "the SyncMaison server",
+  "es": "el servidor SyncMaison"
+ },
+ "Mettre à jour {} vers la version {} ? Fichier : {} N'installe que des zips que tu as toi-même déposés.": {
+  "en": "Update {} to version {}?\n\nFile: {}\n\nOnly install zips you dropped there yourself.",
+  "es": "¿Actualizar {} a la versión {}?\n\nArchivo: {}\n\nInstala solo los zips que tú mismo hayas dejado."
+ },
+ "Console mise à jour : elle redémarre, la page va se recharger…": {
+  "en": "Console updated: it is restarting, the page will reload…",
+  "es": "Consola actualizada: se reinicia, la página se recargará…"
+ },
+ "SyncMaison {} installé et redémarré": {
+  "en": "SyncMaison {} installed and restarted",
+  "es": "SyncMaison {} instalado y reiniciado"
+ },
+ "Code annulé": {
+  "en": "Code cancelled",
+  "es": "Código cancelado"
+ },
+ "Réglages enregistrés, SyncMaison redémarré": {
+  "en": "Settings saved, SyncMaison restarted",
+  "es": "Ajustes guardados, SyncMaison reiniciado"
+ },
+ "Enregistré, mais le redémarrage a échoué :": {
+  "en": "Saved, but the restart failed:",
+  "es": "Guardado, pero el reinicio falló:"
+ },
+ "Compte {} créé": {
+  "en": "Account {} created",
+  "es": "Cuenta {} creada"
+ },
+ "Mot de passe changé": {
+  "en": "Password changed",
+  "es": "Contraseña cambiada"
+ },
+ "Renommé en {}": {
+  "en": "Renamed to {}",
+  "es": "Renombrado a {}"
+ },
+ "Utilisateur {} créé : {}": {
+  "en": "User {} created: {}",
+  "es": "Usuario {} creado: {}"
+ },
+ "Code à 6 chiffres": {
+  "en": "6-digit code",
+  "es": "Código de 6 dígitos"
+ },
+ "Langue": {
+  "en": "Language",
+  "es": "Idioma"
+ },
+ "Fermer": {
+  "en": "Close",
+  "es": "Cerrar"
+ },
+ "Ton Raspberry Pi 5 à la maison": {
+  "en": "Your Raspberry Pi at home",
+  "es": "Tu Raspberry Pi en casa"
+ },
+ "🏠 Accueil": {
+  "en": "🏠 Home",
+  "es": "🏠 Inicio"
+ },
+ "🔄 SyncMaison": {
+  "en": "",
+  "es": ""
+ },
+ "🎬 Plex": {
+  "en": "",
+  "es": ""
+ },
+ "🎞️ tinyMediaManager": {
+  "en": "",
+  "es": ""
+ },
+ "📇 Contacts et calendriers": {
+  "en": "📇 Contacts and calendars",
+  "es": "📇 Contactos y calendarios"
+ },
+ "📝 Notes Obsidian": {
+  "en": "📝 Obsidian notes",
+  "es": "📝 Notas de Obsidian"
+ },
+ "📦 Conteneurs Docker": {
+  "en": "📦 Docker containers",
+  "es": "📦 Contenedores Docker"
+ },
+ "⚙️ Services du Pi": {
+  "en": "⚙️ Pi services",
+  "es": "⚙️ Servicios de la Pi"
+ },
+ "🧠 Mémoire": {
+  "en": "🧠 Memory",
+  "es": "🧠 Memoria"
+ },
+ "📁 Fichiers du Pi": {
+  "en": "📁 Pi files",
+  "es": "📁 Archivos de la Pi"
+ },
+ "⬆️ Mises à jour": {
+  "en": "⬆️ Updates",
+  "es": "⬆️ Actualizaciones"
+ },
+ "Se déconnecter": {
+  "en": "Sign out",
+  "es": "Cerrar sesión"
+ },
+ "dossier du système": {
+  "en": "system folder",
+  "es": "carpeta del sistema"
+ },
+ "Téléchargement de {}:{}…": {
+  "en": "Downloading {}:{}…",
+  "es": "Descargando {}:{}…"
+ },
+ "Arrêt de l'ancien conteneur (gardé de côté au cas où)…": {
+  "en": "Stopping the old container (kept aside just in case)…",
+  "es": "Deteniendo el contenedor anterior (se guarda por si acaso)…"
+ },
+ "conteneur inconnu": {
+  "en": "unknown container",
+  "es": "contenedor desconocido"
+ },
+ "mise à jour introuvable (le fichier a peut-être changé)": {
+  "en": "update not found (the file may have changed)",
+  "es": "actualización no encontrada (puede que el archivo haya cambiado)"
+ },
+ "service inconnu": {
+  "en": "unknown service",
+  "es": "servicio desconocido"
+ },
+ "action inconnue": {
+  "en": "unknown action",
+  "es": "acción desconocida"
+ },
+ "le téléchargement de la nouvelle image a échoué (rien n'a été changé)": {
+  "en": "downloading the new image failed (nothing was changed)",
+  "es": "la descarga de la nueva imagen falló (no se cambió nada)"
+ },
+ "Création du nouveau conteneur avec les mêmes réglages…": {
+  "en": "Creating the new container with the same settings…",
+  "es": "Creando el nuevo contenedor con los mismos ajustes…"
+ },
+ "une mise à jour est déjà en cours": {
+  "en": "an update is already running",
+  "es": "ya hay una actualización en curso"
+ },
+ "impossible de lancer la mise à jour : {}": {
+  "en": "unable to start the update: {}",
+  "es": "no se puede iniciar la actualización: {}"
+ },
+ "groupe inconnu": {
+  "en": "unknown group",
+  "es": "grupo desconocido"
+ },
+ "ce conteneur n'a pas été créé avec docker compose (ou son fichier a bougé) : la console ne sait pas le recréer": {
+  "en": "this container was not created with docker compose (or its file moved): the console can't recreate it",
+  "es": "este contenedor no se creó con docker compose (o su archivo se movió): la consola no sabe recrearlo"
+ },
+ "une mise à jour de ce groupe est déjà en cours": {
+  "en": "an update of this group is already running",
+  "es": "ya hay una actualización de este grupo en curso"
+ },
+ "bibliothèque inconnue": {
+  "en": "unknown library",
+  "es": "biblioteca desconocida"
+ },
+ "Radicale n'utilise pas de fichier de mots de passe (auth = {})": {
+  "en": "Radicale doesn't use a password file (auth = {})",
+  "es": "Radicale no usa un archivo de contraseñas (auth = {})"
+ },
+ "nom invalide (lettres, chiffres, . _ - seulement)": {
+  "en": "invalid name (letters, digits, . _ - only)",
+  "es": "nombre no válido (solo letras, números, . _ -)"
+ },
+ "mot de passe trop court (8 caractères minimum)": {
+  "en": "password too short (8 characters minimum)",
+  "es": "contraseña demasiado corta (8 caracteres mínimo)"
+ },
+ "utilisateur inconnu": {
+  "en": "unknown user",
+  "es": "usuario desconocido"
+ },
+ "base inconnue": {
+  "en": "unknown database",
+  "es": "base de datos desconocida"
+ },
+ "texte trop long pour le code QR": {
+  "en": "text too long for the QR code",
+  "es": "texto demasiado largo para el código QR"
+ },
+ "nom invalide (lettres, chiffres, espaces, . _ - seulement)": {
+  "en": "invalid name (letters, digits, spaces, . _ - only)",
+  "es": "nombre no válido (solo letras, números, espacios, . _ -)"
+ },
+ "mets d'abord le serveur SyncMaison à jour (1.13 ou plus)": {
+  "en": "update the SyncMaison server first (1.13 or later)",
+  "es": "primero actualiza el servidor SyncMaison (1.13 o posterior)"
+ },
+ "appareil inconnu": {
+  "en": "unknown device",
+  "es": "dispositivo desconocido"
+ },
+ "le nom « {} » est déjà pris": {
+  "en": "the name “{}” is already taken",
+  "es": "el nombre «{}» ya está en uso"
+ },
+ "attends la fin de la mise à jour avant de redémarrer": {
+  "en": "wait for the update to finish before restarting",
+  "es": "espera a que termine la actualización antes de reiniciar"
+ },
+ "Cache des paquets vidé": {
+  "en": "Package cache emptied",
+  "es": "Caché de paquetes vaciada"
+ },
+ "Cache des paquets : échec": {
+  "en": "Package cache: failed",
+  "es": "Caché de paquetes: error"
+ },
+ "Journaux de plus de 30 jours effacés": {
+  "en": "Logs older than 30 days deleted",
+  "es": "Registros de más de 30 días borrados"
+ },
+ "Journaux : échec": {
+  "en": "Logs: failed",
+  "es": "Registros: error"
+ },
+ "Session de l'utilisateur {}": {
+  "en": "Session of user {}",
+  "es": "Sesión del usuario {}"
+ },
+ "chemin invalide": {
+  "en": "invalid path",
+  "es": "ruta no válida"
+ },
+ "géré par SyncMaison ou Radicale (efface-le depuis un PC ou l'app)": {
+  "en": "managed by SyncMaison or Radicale (delete it from a PC or the app)",
+  "es": "gestionado por SyncMaison o Radicale (bórralo desde un PC o la app)"
+ },
+ "dossier introuvable": {
+  "en": "folder not found",
+  "es": "carpeta no encontrada"
+ },
+ "rien à supprimer": {
+  "en": "nothing to delete",
+  "es": "nada que borrar"
+ },
+ "fichiers copiés, mais redémarrage impossible : {}": {
+  "en": "files copied, but restart impossible: {}",
+  "es": "archivos copiados, pero no se puede reiniciar: {}"
+ },
+ "le zip n'a pas le serveur": {
+  "en": "the zip doesn't contain the server",
+  "es": "el zip no contiene el servidor"
+ },
+ "commande introuvable : {}": {
+  "en": "command not found: {}",
+  "es": "comando no encontrado: {}"
+ },
+ "trop long, abandonné": {
+  "en": "too long, given up",
+  "es": "demasiado largo, abandonado"
+ },
+ "échec de systemctl {}": {
+  "en": "systemctl {} failed",
+  "es": "falló systemctl {}"
+ },
+ "Docker ne répond pas ({})": {
+  "en": "Docker is not responding ({})",
+  "es": "Docker no responde ({})"
+ },
+ "version épinglée": {
+  "en": "pinned version",
+  "es": "versión fijada"
+ },
+ "⚠ {} : je remets l'ancien.": {
+  "en": "⚠ {}: putting the old one back.",
+  "es": "⚠ {}: restauro el anterior."
+ },
+ "Plex répond {}": {
+  "en": "Plex answers {}",
+  "es": "Plex responde {}"
+ },
+ "Plex ne répond pas ({})": {
+  "en": "Plex is not responding ({})",
+  "es": "Plex no responde ({})"
+ },
+ "htpasswd a échoué": {
+  "en": "htpasswd failed",
+  "es": "htpasswd falló"
+ },
+ "CouchDB ne répond pas ({})": {
+  "en": "CouchDB is not responding ({})",
+  "es": "CouchDB no responde ({})"
+ },
+ "SyncMaison n'est pas installé sur ce Pi": {
+  "en": "SyncMaison is not installed on this Pi",
+  "es": "SyncMaison no está instalado en esta Pi"
+ },
+ "impossible de créer le dossier : {}": {
+  "en": "unable to create the folder: {}",
+  "es": "no se puede crear la carpeta: {}"
+ },
+ "paquet inconnu": {
+  "en": "unknown package",
+  "es": "paquete desconocido"
+ },
+ "Images Docker inutilisées : {} Mo libérés": {
+  "en": "Unused Docker images: {} MB freed",
+  "es": "Imágenes Docker sin uso: {} MB liberados"
+ },
+ "c'est un disque monté": {
+  "en": "it's a mounted disk",
+  "es": "es un disco montado"
+ },
+ "dossier personnel d'un compte": {
+  "en": "an account's home folder",
+  "es": "carpeta personal de una cuenta"
+ },
+ "accès refusé": {
+  "en": "access denied",
+  "es": "acceso denegado"
+ },
+ "« {} » ne peut pas être supprimé : {}": {
+  "en": "“{}” can't be deleted: {}",
+  "es": "«{}» no se puede borrar: {}"
+ },
+ "« {} » n'existe plus": {
+  "en": "“{}” no longer exists",
+  "es": "«{}» ya no existe"
+ },
+ "piadmin.py abîmé dans le zip ({})": {
+  "en": "piadmin.py damaged in the zip ({})",
+  "es": "piadmin.py dañado en el zip ({})"
+ },
+ "la nouvelle version ne démarre pas, l'ancienne a été remise.\n": {
+  "en": "the new version doesn't start, the old one was put back.\n",
+  "es": "la nueva versión no arranca, se restauró la anterior.\n"
+ },
+ "trop gros": {
+  "en": "too big",
+  "es": "demasiado grande"
+ },
+ "requête invalide": {
+  "en": "invalid request",
+  "es": "solicitud no válida"
+ },
+ "type inconnu": {
+  "en": "unknown type",
+  "es": "tipo desconocido"
+ },
+ "vérification en cours": {
+  "en": "checking",
+  "es": "comprobando"
+ },
+ "le nouveau conteneur ne reste pas en marche": {
+  "en": "the new container doesn't stay running",
+  "es": "el nuevo contenedor no se mantiene en marcha"
+ },
+ "le zip n'a pas {}": {
+  "en": "the zip doesn't contain {}",
+  "es": "el zip no contiene {}"
+ },
+ "accès réservé au réseau de la maison": {
+  "en": "access limited to the home network",
+  "es": "acceso reservado a la red de casa"
+ },
+ "trop d'essais, attends 15 minutes": {
+  "en": "too many attempts, wait 15 minutes",
+  "es": "demasiados intentos, espera 15 minutos"
+ },
+ "{} abîmé dans le zip ({})": {
+  "en": "{} damaged in the zip ({})",
+  "es": "{} dañado en el zip ({})"
+ },
+ "mot de passe ou code incorrect": {
+  "en": "wrong password or code",
+  "es": "contraseña o código incorrecto"
+ },
+ "mot de passe incorrect": {
+  "en": "wrong password",
+  "es": "contraseña incorrecta"
+ },
+ " (Pi seulement)": {
+  "en": " (Pi only)",
+  "es": " (solo Pi)"
+ },
+ "registre injoignable": {
+  "en": "registry unreachable",
+  "es": "registro inaccesible"
+ },
+ "image construite sur le Pi": {
+  "en": "image built on the Pi",
+  "es": "imagen creada en la Pi"
+ },
+ "requête refusée (CSRF)": {
+  "en": "request refused (CSRF)",
+  "es": "solicitud rechazada (CSRF)"
+ },
+ "Langue du système": {
+  "en": "System language",
+  "es": "Idioma del sistema"
+ },
+ "Langue changée": {
+  "en": "Language changed",
+  "es": "Idioma cambiado"
+ },
+ "Langue du téléphone": {
+  "en": "Phone language",
+  "es": "Idioma del teléfono"
+ },
+ "Applications": {
+  "en": "Applications",
+  "es": "Aplicaciones"
+ },
+ "Couper": {
+  "en": "Disconnect",
+  "es": "Desconectar"
+ },
+ "{} · sur {}": {
+  "en": "{} · on {}",
+  "es": "{} · en {}"
+ },
+ "Synchronise tes PC Ubuntu avec ton Raspberry Pi et ton NAS.": {
+  "en": "Syncs your Linux PCs with your Raspberry Pi and your NAS.",
+  "es": "Sincroniza tus PC Linux con tu Raspberry Pi y tu NAS."
+ },
+ "Version ": {
+  "en": "Version ",
+  "es": "Versión "
+ }
+}

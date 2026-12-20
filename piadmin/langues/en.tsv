@@ -1,0 +1,28 @@
+Lance-moi avec sudo : sudo ./installer-console.sh	Run me with sudo: sudo ./installer-console.sh
+Il faut Python 3.11 ou plus.	Python 3.11 or later is required.
+Ton adresse Internet (ex. maison.duckdns.org, vide = console seulement à la maison) : 	Your Internet address (e.g. home.duckdns.org, empty = console only at home): 
+→ Copie des fichiers dans /opt/piadmin	→ Copying files to /opt/piadmin
+→ Choisis le mot de passe de la console (différent de celui du Pi, c'est mieux).	→ Choose the console password (better if different from the Pi's).
+→ Service systemd	→ systemd service
+→ Pas de Caddy ou pas d'adresse Internet : console sur http://%s:8780 (à la maison seulement).	→ No Caddy or no Internet address: console on http://%s:8780 (at home only).
+→ Caddy : %s déjà présent dans %s, je n'y touche pas.	→ Caddy: %s already in %s, leaving it alone.
+→ Caddy : https://%s (réservé au réseau de la maison et à Tailscale)	→ Caddy: https://%s (limited to the home network and Tailscale)
+  ⚠ Caddy refuse le nouveau fichier : je remets l'ancien (%s.avant-console).	  ⚠ Caddy refuses the new file: putting the old one back (%s.avant-console).
+✓ C'est prêt. Ouvre https://%s (la 1re fois, Caddy prend ~30 s pour le certificat).	✓ Ready. Open https://%s (the first time, Caddy takes ~30 s for the certificate).
+✓ C'est prêt. Ouvre http://%s:8780 depuis un appareil de la maison.	✓ Ready. Open http://%s:8780 from a device at home.
+⚠ Le service ne démarre pas. Regarde : journalctl -u piadmin -n 30	⚠ The service doesn't start. Look at: journalctl -u piadmin -n 30
+Lance-moi avec sudo : sudo ./ouvrir-internet.sh	Run me with sudo: sudo ./ouvrir-internet.sh
+== 1/5 Mise à jour de la console	== 1/5 Updating the console
+== 2/5 Double authentification (code à 6 chiffres sur ton téléphone)	== 2/5 Two-factor authentication (6-digit code on your phone)
+Tape le code à 6 chiffres affiché dans ton app : 	Type the 6-digit code shown in your app: 
+   ✓ Code bon.	   ✓ Code correct.
+   Code refusé (vérifie l'heure du téléphone).	   Code refused (check the phone's time).
+Rien n'a été ouvert. Relance le script pour recommencer.	Nothing was opened. Run the script again to start over.
+   déjà active	   already active
+== 3/5 La console accepte maintenant Internet	== 3/5 The console now accepts the Internet
+== 4/5 Caddy laisse passer Internet	== 4/5 Caddy lets the Internet through
+   ⚠ Caddy refuse le fichier : je remets l'ancien, et la console reste « maison seulement ».	   ⚠ Caddy refuses the file: putting the old one back, and the console stays “home only”.
+== 5/5 fail2ban (bloque 1 jour une adresse après 5 essais ratés)	== 5/5 fail2ban (blocks an address for 1 day after 5 failed attempts)
+   ⚠ fail2ban refuse la règle, je l'enlève (la console bloque quand même elle-même après 5 essais).	   ⚠ fail2ban refuses the rule, removing it (the console still blocks by itself after 5 attempts).
+  Connexion = mot de passe + code à 6 chiffres de ton app.	  Sign-in = password + 6-digit code from your app.
+⚠ La console ne démarre pas : journalctl -u piadmin -n 20	⚠ The console doesn't start: journalctl -u piadmin -n 20

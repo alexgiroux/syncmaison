@@ -1,0 +1,220 @@
+0	ADB is not installed. Install it with:\n  sudo apt install adb\nthen run this command again.	ADB no está instalado. Instálalo con:\n  sudo apt install adb\ny vuelve a ejecutar este comando.
+1	No device found. Connect the phone (or tablet) by USB and enable:\n  Settings > About phone > Software information > tap “Build number” 7 times\n  then Settings > Developer options > USB debugging.	No se encontró ningún dispositivo. Conecta el teléfono (o la tableta) por USB y activa:\n  Ajustes > Acerca del teléfono > Información de software > toca 7 veces «Número de compilación»\n  y luego Ajustes > Opciones de desarrollador > Depuración USB.
+2	On the device, accept the “Allow USB debugging?” window, then run the command again.	En el dispositivo, acepta la ventana «¿Permitir depuración USB?» y vuelve a ejecutar el comando.
+3	You can unplug the device and turn off USB debugging: the permission stays.	Puedes desconectar el dispositivo y desactivar la depuración USB: el permiso se mantiene.
+4	  ✓ Permission granted.	  ✓ Permiso concedido.
+5	  Open SyncMaison on the device once.	  Abre SyncMaison en el dispositivo una vez.
+6	  ✓ Log access accepted automatically after a restart (Accessibility > SyncMaison: allow the log).	  ✓ Acceso al registro aceptado automáticamente tras reiniciar (Accesibilidad > SyncMaison: permitir el registro).
+7	    First install SyncMaison 1.11 or later on this device.	    Primero instala SyncMaison 1.11 o posterior en este dispositivo.
+8	home ({}): {} | DuckDNS ({}): {}	casa ({}): {} | DuckDNS ({}): {}
+9	{} is missing: run ./installer-pc.sh again.	Falta {}: vuelve a ejecutar ./installer-pc.sh.
+10	“{}” asks to add the repository {}: open SyncMaison and click “Install” to confirm.	«{}» pide añadir el repositorio {}: abre SyncMaison y haz clic en «Instalar» para confirmarlo.
+11	The password request was cancelled.	Se canceló la solicitud de contraseña.
+12	Ubuntu refused the authorization (wrong password or no password window).	Ubuntu rechazó la autorización (contraseña incorrecta o sin ventana de contraseña).
+13	pkexec not found: {}	pkexec no encontrado: {}
+14	error code {}	código de error {}
+15	Applications installed	Aplicaciones instaladas
+16	Installation incomplete	Instalación incompleta
+17	Some apps could not be installed.	Algunas apps no se pudieron instalar.
+18	Paired	Vinculado
+19	empty passphrase	frase secreta vacía
+20	Bluetooth device to pair	Dispositivo Bluetooth para vincular
+21	{}: already paired on your other PC. Open SyncMaison to pair it here.	{}: ya vinculado en tu otro PC. Abre SyncMaison para vincularlo aquí.
+22	Device not found. Is it on and in pairing mode?	Dispositivo no encontrado. ¿Está encendido y en modo de vinculación?
+23	Unreadable Bluetooth list: is the passphrase the same on all PCs?	Lista Bluetooth ilegible: ¿la frase secreta es la misma en todos los PC?
+24	Pairing failed	Error de vinculación
+25	Ubuntu package	Paquete de Ubuntu
+26	Ubuntu application	Aplicación de Ubuntu
+27	Check the address and that the server is running on the Pi.\n\nDetails: {}	Comprueba la dirección y que el servidor funcione en la Pi.\n\nDetalle: {}
+28	Videos	Vídeos
+29	Downloads	Descargas
+30	This code doesn't work or has expired (15 minutes, one time only). Create a new one in the Pi Console.	Este código no funciona o ha caducado (15 minutos, un solo uso). Crea uno nuevo en la Consola Pi.
+31	Too many failed attempts: wait 10 minutes, then create a new code in the Pi Console.	Demasiados intentos fallidos: espera 10 minutos y crea un código nuevo en la Consola Pi.
+32	The server answers but refuses this token. Check it, or create a new one on the Pi.	El servidor responde pero rechaza este token. Compruébalo o crea uno nuevo en la Pi.
+33	Setting saved	Ajuste guardado
+34	The server answers, but it doesn't have HTTPS yet.\n\nUse “http://{}” as the public address for now, then run “sudo ./activer-https.sh” on the Pi to sync away from home.	El servidor responde, pero aún no tiene HTTPS.\n\nUsa «http://{}» como dirección pública por ahora y luego ejecuta «sudo ./activer-https.sh» en la Pi para sincronizar fuera de casa.
+35	Connecting…	Conectando…
+36	Connect	Conectar
+37	Set up this PC again	Volver a configurar este PC
+38	About SyncMaison	Acerca de SyncMaison
+39	Searching…	Buscando…
+40	Restart	Reiniciar
+41	Passphrase saved, Wi-Fi enabled	Frase secreta guardada, Wi-Fi activado
+42	Address saved	Dirección guardada
+43	Without the repositories	Sin los repositorios
+44	Add and install	Añadir e instalar
+45	Welcome to SyncMaison	Bienvenido a SyncMaison
+46	Your folders, apps, settings and Wi-Fi, the same on all your computers, and kept safe on your NAS.	Tus carpetas, apps, ajustes y redes Wi-Fi, iguales en todos tus ordenadores y guardados de forma segura en tu NAS.
+47	Get started	Empezar
+48	Welcome	Bienvenida
+49	Your server	Tu servidor
+50	In the Pi Console › SyncMaison › “Link a new device”, choose “Linux”. Enter the code shown (15 minutes, one time only) or paste the address of the page opened by the QR code.	En la Consola Pi › SyncMaison › «Vincular un dispositivo nuevo», elige «Linux». Introduce el código mostrado (15 minutos, un solo uso) o pega la dirección de la página abierta por el código QR.
+51	Pairing code (e.g. ABCD-EFGH) or link	Código de vinculación (p. ej. ABCD-EFGH) o enlace
+52	Public address (e.g. https://home.duckdns.org:8770)	Dirección pública (p. ej. https://casa.duckdns.org:8770)
+53	Pi address at home	Dirección de la Pi en casa
+54	Passphrase	Frase secreta
+55	It encrypts your Wi-Fi passwords and your clipboard. Use the same one on all your devices (each user has their own). The Pi and the NAS never know it.	Cifra tus contraseñas Wi-Fi y tu portapapeles. Usa la misma en todos tus dispositivos (cada usuario tiene la suya). La Pi y el NAS nunca la conocen.
+56	Connection	Conexión
+57	Unable to connect	No se puede conectar
+58	Sync now	Sincronizar ahora
+59	The server can't be reached. Trying again soon.	No se puede contactar con el servidor. Nuevo intento pronto.
+60	Loading…	Cargando…
+61	Recent activity	Actividad reciente
+62	Nothing yet	Nada por ahora
+63	Suggested applications	Aplicaciones sugeridas
+64	Installed on your other computers. Nothing is installed without your approval.	Instaladas en tus otros ordenadores. Nada se instala sin tu permiso.
+65	Ignore all	Ignorar todo
+66	Install all	Instalar todo
+67	Bluetooth devices to pair	Dispositivos Bluetooth para vincular
+68	Already paired on your other PC. Put the device in pairing mode, then click “Pair”.	Ya vinculados en tu otro PC. Pon el dispositivo en modo de vinculación y haz clic en «Vincular».
+69	Try again	Reintentar
+70	Synced folders	Carpetas sincronizadas
+71	Also sync	Sincronizar también
+72	Suggest apps installed on your other PCs	Sugerirte las apps instaladas en tus otros PC
+73	GNOME settings	Ajustes de GNOME
+74	Theme, wallpaper, dock, shortcuts…	Tema, fondo de pantalla, dock, atajos…
+75	Wi-Fi networks	Redes Wi-Fi
+76	Passwords encrypted with your passphrase	Contraseñas cifradas con tu frase secreta
+77	Bluetooth devices	Dispositivos Bluetooth
+78	Offer to pair the ones from your other PCs	Ofrecer vincular los de tus otros PC
+79	Copy here, paste on your other devices (encrypted)	Copia aquí, pega en tus otros dispositivos (cifrado)
+80	Contacts and calendars	Contactos y calendarios
+81	In GNOME Calendar and Contacts (kept on your NAS)	En Calendario y Contactos de GNOME (guardados en tu NAS)
+82	Keep the F1 to F12 keys specific to this PC	Mantener las teclas F1 a F12 propias de este PC
+83	Shortcuts with F1…F12 are not copied between your PCs	Los atajos con F1…F12 no se copian entre tus PC
+84	Updates	Actualizaciones
+85	Version {} installed	Versión {} instalada
+86	Check	Comprobar
+87	Mobile internet	Internet móvil
+88	Turns on the phone's hotspot over Bluetooth and connects to it	Activa el punto de acceso del teléfono por Bluetooth y se conecta
+89	Connect	Conectar
+90	Wi-Fi passphrase (the same on all your PCs)	Frase secreta Wi-Fi (la misma en todos tus PC)
+91	Version {} available (you have {})	Versión {} disponible (tienes la {})
+92	Version {} installed · up to date	Versión {} instalada · al día
+93	Installing…	Instalando…
+94	Checking…	Comprobando…
+95	Update failed	No se pudo actualizar
+96	SyncMaison {} is installed	SyncMaison {} está instalado
+97	The application will restart.	La aplicación se reiniciará.
+98	Wi-Fi passphrase: saved (type it to change it)	Frase secreta Wi-Fi: guardada (escríbela para cambiarla)
+99	⚠ Inactive: enter your passphrase below	⚠ Inactivo: introduce tu frase secreta abajo
+100	Public address	Dirección pública
+101	New key: pairing code (Pi Console › New key)	Clave nueva: código de vinculación (Consola Pi › Clave nueva)
+102	This PC	Este PC
+103	Old versions	Versiones anteriores
+104	Kept 60 days on the NAS, in “versions”	Guardadas 60 días en el NAS, en «versions»
+105	New key saved	Clave nueva guardada
+106	Add software repositories?	¿Añadir repositorios de software?
+107	These apps come from repositories that are not Ubuntu's. To install them, these repositories will be added to this PC (as on your other PC):\n\n{}\n\nOnly accept if you recognize these addresses.	Estas apps vienen de repositorios que no son de Ubuntu. Para instalarlas, se añadirán estos repositorios a este PC (como en tu otro PC):\n\n{}\n\nAcepta solo si reconoces estas direcciones.
+108	Everything is up to date	Todo está al día
+109	Last sync at {} · {}	Última sincronización a las {} · {}
+110	New applications	Aplicaciones nuevas
+111	Install here too?	¿Instalar aquí también?
+112	These applications were installed on your other computers. The ones you uncheck won't be suggested again.	Estas aplicaciones se instalaron en tus otros ordenadores. Las que desmarques ya no se sugerirán.
+113	Later	Más tarde
+114	Install	Instalar
+115	Menu	Menú
+116	Unable to pair {}	No se puede vincular {}
+117	Paired on {}	Vinculado en {}
+118	Ignore	Ignorar
+119	Pair	Vincular
+120	Sync started	Sincronización iniciada
+121	Preparing the installation…	Preparando la instalación…
+122	Installing: {}… (this may take a few minutes)	Instalando: {}… (puede tardar unos minutos)
+123	at home	en casa
+124	remote (DuckDNS)	a distancia (DuckDNS)
+125	connected	conectado
+126	Syncing…	Sincronizando…
+127	The service is still running version {}. Type “systemctl --user restart syncmaison”.	El servicio sigue en la versión {}. Escribe «systemctl --user restart syncmaison».
+128	The code or the address (https://…) is missing	Falta el código o la dirección (https://…)
+129	Enter the passphrase (the same as on your other devices)	Introduce la frase secreta (la misma que en tus otros dispositivos)
+130	{} is paired	{} está vinculado
+131	Enter the 8-character code from the Pi Console	Introduce el código de 8 caracteres de la Consola Pi
+132	The address must start with https://	La dirección debe empezar por https://
+133	Server unreachable: {}	Servidor inaccesible: {}
+134	Installation complete	Instalación terminada
+135	Not installed: {}\n\n	No instaladas: {}\n\n
+136	Looking for the server	Buscando el servidor
+137	Offline	Sin conexión
+138	Your files will be sent as soon as the connection is back	Tus archivos se enviarán en cuanto vuelva la conexión
+139	Waiting for the service	Esperando al servicio
+140	SyncMaison is starting…	SyncMaison se está iniciando…
+141	not found on this PC	no encontrado en este PC
+142	the zip doesn't contain the PC app	el zip no contiene la app de PC
+143	usage: python3 -m syncmaison.majs installer CLIENT_FOLDER	uso: python3 -m syncmaison.majs installer CARPETA_CLIENTE
+144	invalid update zip	zip de actualización no válido
+145	installation failed	la instalación falló
+146	Connected to the Internet through “{}”.	Conectado a Internet mediante «{}».
+147	No phone with SyncMaison sharing found. Check that Bluetooth is on on both sides, that the phone is paired with this PC and that “Share this device's connection” is enabled in SyncMaison on the phone.	No se encontró ningún teléfono con el uso compartido de SyncMaison. Comprueba que el Bluetooth esté activado en ambos lados, que el teléfono esté vinculado a este PC y que «Compartir la conexión de este dispositivo» esté activado en SyncMaison en el teléfono.
+148	The phone's network “{}” did not appear. {}	La red «{}» del teléfono no apareció. {}
+149	Looking for the phone…	Buscando el teléfono…
+150	Asking “{}”…	Preguntando a «{}»…
+151	{}: hotspot “{}”	{}: punto de acceso «{}»
+152	Connecting to “{}”…	Conectando a «{}»…
+153	This is not SyncMaison on the other end.	No es SyncMaison al otro lado.
+154	Unexpected answer from the phone.	Respuesta inesperada del teléfono.
+155	No passphrase on this PC.	No hay frase secreta en este PC.
+156	This Python has no Bluetooth support.	Este Python no tiene Bluetooth.
+157	Signal sent: “{}” is turning on its hotspot.	Señal enviada: «{}» activa su punto de acceso.
+158	Signal sent: “{}” is turning off its hotspot.	Señal enviada: «{}» desactiva su punto de acceso.
+159	Sharing from “{}” is stopped.	El uso compartido de «{}» se detuvo.
+160	The phone closed the connection.	El teléfono cortó la conexión.
+161	Answer too long.	Respuesta demasiado larga.
+162	SDP: unknown size	SDP: tamaño desconocido
+163	NetworkManager refuses the phone's network: 	NetworkManager rechaza la red del teléfono: 
+164	Turn on sharing on the phone.	Activa el uso compartido en el teléfono.
+165	Unreadable clipboard: is the passphrase the same everywhere?	Portapapeles ilegible: ¿la frase secreta es la misma en todas partes?
+166	SyncMaison setup\n	Configuración de SyncMaison\n
+167	\nAll set! The server knows you as “{}” (connection: {}).	\n¡Listo! El servidor te conoce como «{}» (conexión: {}).
+168	Settings saved in {}	Configuración guardada en {}
+169	Syncs this PC with your Raspberry Pi.	Sincroniza este PC con tu Raspberry Pi.
+170	Server: {} (at home: {})\nThis PC: {}	Servidor: {} (en casa: {})\nEste PC: {}
+171	Apps: {}  Settings: {}  Wi-Fi: {}	Apps: {}  Ajustes: {}  Wi-Fi: {}
+172	Public server address (e.g. https://home.duckdns.org:8770): 	Dirección pública del servidor (p. ej. https://casa.duckdns.org:8770): 
+173	Pairing code (Pi Console or “ajouter-appareil”): 	Código de vinculación (Consola Pi o «ajouter-appareil»): 
+174	Passphrase (the same on all your devices): 	Frase secreta (la misma en todos tus dispositivos): 
+175	Unable to reach the server: {}	No se puede contactar con el servidor: {}
+176	settings	ajustes
+177	SyncMaison update	Actualización de SyncMaison
+178	Version {} is ready. Open SyncMaison to install it.	La versión {} está lista. Abre SyncMaison para instalarla.
+179	Automatic connection to the hotspot:	Conexión automática al punto de acceso:
+180	Pi address at home [{}]: 	Dirección de la Pi en casa [{}]: 
+181	“SyncMaison” account added: open Calendar or Contacts.	Cuenta «SyncMaison» añadida: abre Calendario o Contactos.
+182	“SyncMaison” account removed from GNOME.	Cuenta «SyncMaison» eliminada de GNOME.
+183	GNOME Online Accounts not found (are you in your session?).	No se encontraron las Cuentas en línea de GNOME (¿estás en tu sesión?).
+184	Already set up.	Ya está configurado.
+185	Option turned off.	Opción desactivada.
+186	“{}”: the other PC shared the repository {} without its security key. Update SyncMaison on the other PC, wait 5 minutes, then try again.	«{}»: el otro PC compartió el repositorio {} sin su clave de seguridad. Actualiza SyncMaison en el otro PC, espera 5 minutos y vuelve a intentarlo.
+187	“{}” is not in this PC's repositories, and the other PC hasn't shared its source yet. Try again in a few minutes.	«{}» no está en los repositorios de este PC y el otro PC aún no ha compartido su origen. Vuelve a intentarlo en unos minutos.
+188	“{}”: unable to download the .deb ({}).	«{}»: no se puede descargar el .deb ({}).
+189	phrase_wifi is empty in the configuration	phrase_wifi vacía en la configuración
+190	Unable to decrypt a Wi-Fi network: is the passphrase the same on all PCs?	No se puede descifrar una red Wi-Fi: ¿la frase secreta es la misma en todos los PC?
+191	First link this device in SyncMaison.	Primero vincula este dispositivo en SyncMaison.
+192	Enter your passphrase in SyncMaison (Wi-Fi card).	Introduce tu frase secreta en SyncMaison (tarjeta Wi-Fi).
+193	Nothing to send.	Nada que enviar.
+194	Copied to your other devices: “	Copiado en tus otros dispositivos: «
+195	Nothing new in the shared clipboard.	Nada nuevo en el portapapeles compartido.
+196	Already up to date: “	Ya al día: «
+197	Ready to paste	Listo para pegar
+198	Unreadable answer from the server	Respuesta ilegible del servidor
+199	This device has no Bluetooth.	Este dispositivo no tiene Bluetooth.
+200	Turn on Bluetooth first.	Primero activa el Bluetooth.
+201	Pairing was refused or failed. Try again with the device in pairing mode.	La vinculación fue rechazada o falló. Vuelve a intentarlo con el dispositivo en modo de vinculación.
+202	First enter your passphrase in SyncMaison.	Primero introduce tu frase secreta en SyncMaison.
+203	This device's Bluetooth is off.	El Bluetooth de este dispositivo está apagado.
+204	Signal sent to the phone.	Señal enviada al teléfono.
+205	Request sent to the phone.	Solicitud enviada al teléfono.
+206	The phone doesn't answer over Bluetooth. Is it nearby, with 	El teléfono no responde por Bluetooth. ¿Está cerca, con el 
+207	sharing enabled in SyncMaison? (	uso compartido activado en SyncMaison? (
+208	Choose your phone in SyncMaison (“Mobile internet” card).	Elige tu teléfono en SyncMaison (tarjeta «Internet móvil»).
+209	Asking the phone…	Preguntando al teléfono…
+210	Signal sent: the phone is turning on its hotspot.	Señal enviada: el teléfono activa su punto de acceso.
+211	Sharing on, connecting to “	Uso compartido activado, conectando a «
+212	Waiting for the phone…	Esperando al teléfono…
+213	Android refused the phone's network (code 	Android rechazó la red del teléfono (código 
+214	Turn on the tablet's Wi-Fi: it will connect to the phone.	Activa el Wi-Fi de la tableta: se conectará al teléfono.
+215	The phone is sharing its connection. The tablet is connecting to “	El teléfono comparte su conexión. La tableta se conecta a «
+216	Signal sent: the phone is turning off its hotspot.	Señal enviada: el teléfono desactiva su punto de acceso.
+217	Connection sharing stopped.	Uso compartido de conexión detenido.
+218	Bluetooth error: 	Error de Bluetooth: 
+219	Wi-Fi error: 	Error de Wi-Fi: 

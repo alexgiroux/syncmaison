@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SyncMaison</title>
+<meta name="description" content="SyncMaison: home sync for Linux and Android">
+<link rel="icon" href="icone.svg">
+<style>
+:root { --fond:#fafafb; --carte:#fff; --texte:#1e1e22; --discret:#6e6e76; --accent:#3584e4; --bord:rgba(0,0,0,.08); }
+@media (prefers-color-scheme: dark) { :root { --fond:#1e1e20; --carte:#2a2a2e; --texte:#f2f2f4; --discret:#a0a0a8; --accent:#78aeed; --bord:rgba(255,255,255,.1); } }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.6 system-ui, "Cantarell", sans-serif; background:var(--fond); color:var(--texte); }
+header { position:sticky; top:0; display:flex; gap:12px; align-items:center; justify-content:space-between; padding:10px 20px;
+         background:var(--carte); border-bottom:1px solid var(--bord); z-index:1; }
+header b { display:flex; gap:10px; align-items:center; font-size:18px; }
+header button { font:inherit; border:1px solid var(--bord); background:none; color:inherit; padding:4px 12px; border-radius:20px; cursor:pointer; }
+header a.don { margin-left:8px; text-decoration:none; background:#ff5e5b; color:#fff; padding:5px 12px; border-radius:20px; }
+header button.actif { background:var(--accent); color:#fff; border-color:var(--accent); }
+main { max-width:960px; margin:0 auto; padding:10px 20px 60px; }
+h1 { font-size:40px; margin:30px 0 10px; } h2 { margin-top:48px; border-bottom:1px solid var(--bord); padding-bottom:6px; }
+a { color:var(--accent); }
+table { border-collapse:collapse; width:100%; background:var(--carte); border-radius:12px; overflow:hidden; box-shadow:0 0 0 1px var(--bord); }
+td, th { padding:8px 12px; border-bottom:1px solid var(--bord); text-align:left; vertical-align:top; }
+pre { background:#1e1e22; color:#f2f2f4; padding:14px 16px; border-radius:10px; overflow-x:auto; }
+code { font-family:ui-monospace, "Source Code Pro", monospace; font-size:.92em; }
+:not(pre) > code { background:var(--bord); padding:1px 5px; border-radius:5px; }
+blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent); background:var(--carte); border-radius:0 10px 10px 0; }
+</style>
+</head>
+<body>
+<header><b><img src="icone.svg" alt="" width="28" height="28"> SyncMaison</b><nav><button data-l="fr">Français</button><button data-l="en">English</button><button data-l="es">Español</button></nav></header>
+<main>
+<article lang="fr" id="fr" hidden>
+<h1>SyncMaison</h1>
+<p><strong>SyncMaison synchronise tes PC Linux et tes appareils Android avec un Raspberry Pi, chez toi.</strong> Tu n'as besoin ni de nuage ni de compte. Le Pi range tout sur son stockage interne, sur un disque USB ou sur ton NAS.</p>
+<p>C'est l'équivalent maison de OneDrive et de la Sauvegarde Windows, pour Linux. Tout est codé de zéro en Python (serveur et app PC) et en Java (app Android), sans bibliothèque externe lourde. Le code est ouvert : tu peux tout lire et tout vérifier.</p>
+<h2>Ce que ça fait</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>📁 <strong>Dossiers</strong></td>
+<td>Bureau, Documents, Musique, Images, Vidéos et Téléchargements, pareils sur tous tes appareils.</td>
+</tr>
+<tr>
+<td>🕘 <strong>Sauvegarde</strong></td>
+<td>Chaque ancienne version est gardée 60 jours. Les fichiers supprimés restent 365 jours dans « Fichiers supprimés ». En cas de conflit, rien n'est perdu.</td>
+</tr>
+<tr>
+<td>👨‍👩‍👧 <strong>Plusieurs utilisateurs</strong></td>
+<td>Chaque personne a son dossier, ses contacts, ses calendriers et son presse-papier, bien séparés.</td>
+</tr>
+<tr>
+<td>📱 <strong>Android</strong></td>
+<td>Synchronise les dossiers et les photos de l'appareil photo, les contacts et les calendriers. Partage aussi le Wi-Fi, le Bluetooth et le presse-papier avec les PC.</td>
+</tr>
+<tr>
+<td>🧩 <strong>Applications Linux</strong></td>
+<td>Une app installée sur un PC (apt, Snap, Flatpak, .deb) est proposée sur les autres. Rien ne s'installe sans ton accord.</td>
+</tr>
+<tr>
+<td>🎨 <strong>Réglages GNOME, Wi-Fi, Bluetooth</strong></td>
+<td>Le thème, le fond d'écran, les raccourcis et les réseaux Wi-Fi passent d'un PC à l'autre. Les mots de passe Wi-Fi sont chiffrés.</td>
+</tr>
+<tr>
+<td>📋 <strong>Presse-papier partagé</strong></td>
+<td>Tu copies sur un appareil et tu colles sur un autre. Le contenu est chiffré de bout en bout.</td>
+</tr>
+<tr>
+<td>📇 <strong>Contacts et calendriers</strong></td>
+<td>Un serveur CardDAV/CalDAV est intégré, donc pas besoin de Radicale ni de DAVx5.</td>
+</tr>
+<tr>
+<td>🗺️ <strong>Tri des photos</strong></td>
+<td>Le Pi range les photos par pays (ou par pays et région) grâce à leur position GPS, sans Internet. Les vidéos vont dans Vidéos.</td>
+</tr>
+<tr>
+<td>🖥️ <strong>Console Pi</strong></td>
+<td>Une page web pour tout gérer : appareils, utilisateurs, mises à jour, Docker, services, fichiers, mémoire.</td>
+</tr>
+<tr>
+<td>🔒 <strong>Sécurité</strong></td>
+<td>HTTPS hors de la maison et appareils reliés par un code à usage unique (QR code). Les secrets sont chiffrés sur tes appareils avec ta phrase secrète, que le serveur ne voit jamais.</td>
+</tr>
+<tr>
+<td>🌍 <strong>Langues</strong></td>
+<td>Français, English, Español. Le choix se fait dans chaque app.</td>
+</tr>
+</tbody>
+</table>
+<h2>Appareils testés</h2>
+<p>SyncMaison tourne tous les jours sur ce matériel :</p>
+<table>
+<thead>
+<tr>
+<th>Rôle</th>
+<th>Appareil</th>
+<th>Système</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Serveur</td>
+<td>Raspberry Pi 5</td>
+<td>Linux (Debian), Python 3.11 ou plus</td>
+</tr>
+<tr>
+<td>Stockage</td>
+<td>UniFi UNAS Pro (Ubiquiti), partage SMB</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PC de bureau</td>
+<td>Carte mère Gigabyte X870 AORUS ELITE WIFI7</td>
+<td>Ubuntu, bureau GNOME</td>
+</tr>
+<tr>
+<td>PC portable</td>
+<td>Samsung Galaxy Book (960QHA)</td>
+<td>Ubuntu, bureau GNOME</td>
+</tr>
+<tr>
+<td>Téléphone</td>
+<td>Samsung Galaxy S26 Ultra</td>
+<td>Android (One UI)</td>
+</tr>
+<tr>
+<td>Tablette</td>
+<td>Samsung Galaxy Tab (SM-X920)</td>
+<td>Android (One UI)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Confirmé sur ce matériel :</strong> synchro des dossiers (PC et Android), sauvegarde et versions, plusieurs utilisateurs, jumelage par code et QR, contacts et calendriers (téléphone et GNOME), presse-papier partagé, partage Internet du téléphone, Console Pi, HTTPS hors de la maison.</p>
+<p><strong>Pas encore essayé sur du vrai matériel :</strong> l'installeur avec le choix interne/USB/réseau, les traductions anglaise et espagnole, la copie des contacts existants d'un téléphone, le réglage du tri des photos dans l'app.</p>
+<p><strong>Ce qu'il faut :</strong>
+- <strong>Serveur :</strong> un Raspberry Pi 4 ou 5 (ou un autre PC Debian/Ubuntu) avec Python 3.11 ou plus.
+- <strong>PC :</strong> Linux avec GNOME, GTK 4 et libadwaita 1.5 ou plus (Ubuntu 24.04 ou plus récent).
+- <strong>Android :</strong> Android 8 ou plus. Certaines options (routine qui allume le point d'accès) sont propres à Samsung.</p>
+<h2>Installation</h2>
+<h3>1. Le serveur, sur le Raspberry Pi</h3>
+<p>Ouvre un terminal sur le Pi et colle :</p>
+<pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/alexgiroux/syncmaison/main/installer-en-ligne.sh | sudo bash
+</code></pre>
+<p>Un menu te guide :
+1. <strong>la langue</strong> ;
+2. <strong>ton nom d'utilisateur</strong> : ton dossier portera ce nom ;
+3. <strong>où ranger les fichiers</strong> :
+   - le <strong>stockage interne</strong> du Pi (carte SD ou SSD) ;
+   - une <strong>clé ou un disque USB</strong>, choisi dans une liste et monté tout seul au démarrage ;
+   - un <strong>stockage réseau</strong> : partage SMB (UniFi, Synology, QNAP, Windows…), NFS, ou un partage déjà monté ;
+4. <strong>ton adresse Internet</strong> (facultatif, par exemple une adresse DuckDNS gratuite) pour synchroniser hors de la maison.</p>
+<p>La Console Pi s'installe ensuite. Ouvre l'adresse affichée à la fin, par exemple <code>http://192.168.1.10:8780</code>, et choisis ton mot de passe.</p>
+<blockquote>
+<p>Tu préfères sans <code>curl | sudo bash</code> ? Télécharge le zip de la <a href="https://github.com/alexgiroux/syncmaison/releases/latest">dernière version</a>, décompresse-le et lance <code>sudo ./installer.sh</code>. Tu peux lire le script avant de le lancer.</p>
+</blockquote>
+<p>Si SyncMaison est déjà installé, l'installeur <strong>garde ta configuration</strong> et ne met à jour que le programme.</p>
+<h3>2. L'app sur chaque PC Linux</h3>
+<p>Dans un terminal, <strong>sans sudo</strong> :</p>
+<pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/alexgiroux/syncmaison/main/installer-pc-en-ligne.sh | bash
+</code></pre>
+<p>Puis, dans la Console Pi : <strong>SyncMaison › Relier un nouvel appareil › Linux</strong>. Entre le code affiché dans l'app SyncMaison du PC (il marche 15 minutes, une seule fois). Choisis ensuite une <strong>phrase secrète</strong> et mets la même sur tous tes appareils : elle chiffre tes Wi-Fi, ton Bluetooth et ton presse-papier.</p>
+<h3>3. L'app sur Android</h3>
+<ol>
+<li>Télécharge <strong><a href="https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison.apk">SyncMaison.apk</a></strong> sur le téléphone et ouvre-le. Android demande d'autoriser l'installation depuis cette source.</li>
+<li>Dans la Console Pi : <strong>SyncMaison › Relier un nouvel appareil › Téléphone ou tablette Android</strong>.</li>
+<li>Scanne le <strong>code QR</strong> avec l'appareil photo, puis touche « Ouvrir dans l'app SyncMaison » et « Relier ».</li>
+</ol>
+<p>Les mises à jour suivantes passent par le bouton <strong>Mises à jour</strong> de chaque app.</p>
+<h3>4. Hors de la maison (facultatif)</h3>
+<p>À la maison, tout marche sans rien ouvrir. Pour synchroniser à l'extérieur :
+1. Crée une adresse gratuite sur <a href="https://www.duckdns.org">duckdns.org</a>.
+2. Sur le Pi, lance <code>sudo ./activer-https.sh</code> dans le dossier <code>syncmaison/serveur</code>. Le script obtient un certificat Let's Encrypt sans ouvrir de port.
+3. <strong>Seulement ensuite</strong>, redirige le port TCP <strong>8770</strong> de ton routeur vers le Pi.</p>
+<p>⚠️ N'ouvre jamais le port 8770 tant que le HTTPS n'est pas actif.</p>
+<h2>Vérifier le code</h2>
+<p>Tout le code est ici, sans partie cachée :</p>
+<table>
+<thead>
+<tr>
+<th>Dossier</th>
+<th>Contenu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>syncmaison/serveur/</code></td>
+<td>Serveur du Pi (<code>syncmaison_serveur.py</code>, Python standard seulement) et tri des photos (<code>tri.py</code>)</td>
+</tr>
+<tr>
+<td><code>syncmaison/client/</code></td>
+<td>App PC (GTK 4 + libadwaita) et son installeur</td>
+</tr>
+<tr>
+<td><code>syncmaison/android/</code></td>
+<td>App Android (Java, sans Android Studio)</td>
+</tr>
+<tr>
+<td><code>piadmin/</code></td>
+<td>Console Pi (page web d'administration)</td>
+</tr>
+<tr>
+<td><code>syncmaison/tests/</code>, <code>piadmin/tests/</code></td>
+<td>Tests automatiques</td>
+</tr>
+<tr>
+<td><code>installer.sh</code>, <code>installer-en-ligne.sh</code></td>
+<td>Installation du Pi</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Lancer les tests :</strong></p>
+<pre><code class="language-bash">(cd syncmaison &amp;&amp; python3 -m unittest discover -s tests)
+python3 -m unittest discover -s piadmin/tests
+</code></pre>
+<p><strong>Construire l'APK toi-même</strong> (sur Ubuntu, sans Android Studio) :</p>
+<pre><code class="language-bash">sudo apt install aapt apksigner zipalign dalvik-exchange openjdk-21-jdk-headless
+ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
+</code></pre>
+<p>Ton APK sera signé avec ta propre clé. Celui de la page des versions est signé avec la clé du projet. Pour vérifier un fichier téléchargé, compare son empreinte avec <code>SHA256SUMS.txt</code> :</p>
+<pre><code class="language-bash">sha256sum -c SHA256SUMS.txt
+</code></pre>
+<p><strong>Ce que le serveur ne voit jamais :</strong> ta phrase secrète, tes mots de passe Wi-Fi et ton presse-papier en clair. Tout ça est chiffré sur tes appareils (Fernet : AES-128 + HMAC-SHA256). Les clés des appareils sont gardées hachées (SHA-256) sur le Pi.</p>
+<h2>Ajouter une langue</h2>
+<p>Les textes sont en français dans le code, et chaque traduction est un simple fichier :
+- app PC : <code>syncmaison/client/syncmaison/langues/&lt;code&gt;.json</code>
+- app Android : <code>syncmaison/android/langues/&lt;code&gt;.json</code>
+- Console Pi : <code>piadmin/langues/&lt;code&gt;.json</code>
+- installeurs : <code>langues/&lt;code&gt;.tsv</code>, <code>syncmaison/serveur/langues/</code>, <code>piadmin/langues/</code>, <code>syncmaison/client/langues/</code></p>
+<p>Copie le fichier <code>en</code>, traduis les valeurs et propose une <em>pull request</em>. Les <code>{}</code> (ou <code>%s</code>) marquent les parties qui changent et doivent rester.</p>
+<h2>Licence</h2>
+<p><a href="https://github.com/alexgiroux/syncmaison/blob/main/LICENSE">GPL-3.0</a> : tu peux utiliser, étudier, modifier et partager SyncMaison. Une version modifiée que tu distribues doit rester libre, avec son code. Les données de lieux viennent de <a href="https://www.geonames.org">GeoNames</a> (CC BY 4.0).</p>
+</article>
+<article lang="en" id="en" hidden>
+<h1>SyncMaison</h1>
+<p><strong>SyncMaison keeps your Linux PCs and Android devices in sync through a Raspberry Pi at home.</strong> You don't need a cloud or an account. The Pi stores everything on its internal storage, on a USB drive or on your NAS.</p>
+<p>It's a home-made OneDrive plus Windows Backup, for Linux. Everything is written from scratch in Python (server and PC app) and Java (Android app), with no heavy external libraries. The code is open, so you can read and check all of it.</p>
+<h2>What it does</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>📁 <strong>Folders</strong></td>
+<td>Desktop, Documents, Music, Pictures, Videos and Downloads, the same on all your devices.</td>
+</tr>
+<tr>
+<td>🕘 <strong>Backup</strong></td>
+<td>Every old version is kept for 60 days. Deleted files stay in “Fichiers supprimés” for 365 days. If there's a conflict, nothing is lost.</td>
+</tr>
+<tr>
+<td>👨‍👩‍👧 <strong>Several users</strong></td>
+<td>Each person has their own folder, contacts, calendars and clipboard, kept fully separate.</td>
+</tr>
+<tr>
+<td>📱 <strong>Android</strong></td>
+<td>Syncs folders and camera photos, contacts and calendars. It also shares Wi-Fi, Bluetooth and the clipboard with your PCs.</td>
+</tr>
+<tr>
+<td>🧩 <strong>Linux apps</strong></td>
+<td>An app installed on one PC (apt, Snap, Flatpak, .deb) is suggested on the others. Nothing is installed without your approval.</td>
+</tr>
+<tr>
+<td>🎨 <strong>GNOME settings, Wi-Fi, Bluetooth</strong></td>
+<td>Theme, wallpaper, shortcuts and Wi-Fi networks follow you from PC to PC. Wi-Fi passwords are encrypted.</td>
+</tr>
+<tr>
+<td>📋 <strong>Shared clipboard</strong></td>
+<td>Copy on one device and paste on another. The content is end-to-end encrypted.</td>
+</tr>
+<tr>
+<td>📇 <strong>Contacts and calendars</strong></td>
+<td>A CardDAV/CalDAV server is built in, so you don't need Radicale or DAVx5.</td>
+</tr>
+<tr>
+<td>🗺️ <strong>Photo sorting</strong></td>
+<td>The Pi sorts photos by country (or by country and region) from their GPS location, offline. Videos go to Videos.</td>
+</tr>
+<tr>
+<td>🖥️ <strong>Pi Console</strong></td>
+<td>A web page to manage everything: devices, users, updates, Docker, services, files and memory.</td>
+</tr>
+<tr>
+<td>🔒 <strong>Security</strong></td>
+<td>HTTPS away from home, and devices are linked with a one-time code (QR code). Secrets are encrypted on your devices with your passphrase, which the server never sees.</td>
+</tr>
+<tr>
+<td>🌍 <strong>Languages</strong></td>
+<td>Français, English, Español. You choose in each app.</td>
+</tr>
+</tbody>
+</table>
+<h2>Tested devices</h2>
+<p>SyncMaison runs every day on this hardware:</p>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Device</th>
+<th>System</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Server</td>
+<td>Raspberry Pi 5</td>
+<td>Linux (Debian), Python 3.11 or later</td>
+</tr>
+<tr>
+<td>Storage</td>
+<td>UniFi UNAS Pro (Ubiquiti), SMB share</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Desktop PC</td>
+<td>Gigabyte X870 AORUS ELITE WIFI7 motherboard</td>
+<td>Ubuntu, GNOME desktop</td>
+</tr>
+<tr>
+<td>Laptop</td>
+<td>Samsung Galaxy Book (960QHA)</td>
+<td>Ubuntu, GNOME desktop</td>
+</tr>
+<tr>
+<td>Phone</td>
+<td>Samsung Galaxy S26 Ultra</td>
+<td>Android (One UI)</td>
+</tr>
+<tr>
+<td>Tablet</td>
+<td>Samsung Galaxy Tab (SM-X920)</td>
+<td>Android (One UI)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Confirmed on this hardware:</strong> folder sync (PC and Android), backup and versions, several users, pairing by code and QR, contacts and calendars (phone and GNOME), shared clipboard, phone Internet sharing, Pi Console, HTTPS away from home.</p>
+<p><strong>Not tried on real hardware yet:</strong> the installer with the internal/USB/network choice, the English and Spanish translations, copying a phone's existing contacts, the photo-sorting setting in the app.</p>
+<p><strong>What you need:</strong>
+- <strong>Server:</strong> a Raspberry Pi 4 or 5 (or any Debian/Ubuntu machine) with Python 3.11 or later.
+- <strong>PC:</strong> Linux with GNOME, GTK 4 and libadwaita 1.5 or later (Ubuntu 24.04 or newer).
+- <strong>Android:</strong> Android 8 or later. A few options (the routine that turns on the hotspot) are Samsung-specific.</p>
+<h2>Installation</h2>
+<h3>1. The server, on the Raspberry Pi</h3>
+<p>Open a terminal on the Pi and paste:</p>
+<pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/alexgiroux/syncmaison/main/installer-en-ligne.sh | sudo bash
+</code></pre>
+<p>A menu guides you through:
+1. <strong>the language</strong>;
+2. <strong>your user name</strong>: your folder gets this name;
+3. <strong>where to store the files</strong>:
+   - the Pi's <strong>internal storage</strong> (SD card or SSD);
+   - a <strong>USB stick or drive</strong>, picked from a list and mounted automatically at startup;
+   - <strong>network storage</strong>: an SMB share (UniFi, Synology, QNAP, Windows…), NFS, or a share that's already mounted;
+4. <strong>your Internet address</strong> (optional, for example a free DuckDNS address) to sync away from home.</p>
+<p>The Pi Console is installed next. Open the address shown at the end, for example <code>http://192.168.1.10:8780</code>, and choose your password.</p>
+<blockquote>
+<p>Rather not use <code>curl | sudo bash</code>? Download the zip of the <a href="https://github.com/alexgiroux/syncmaison/releases/latest">latest release</a>, unzip it and run <code>sudo ./installer.sh</code>. You can read the script before running it.</p>
+</blockquote>
+<p>If SyncMaison is already installed, the installer <strong>keeps your configuration</strong> and only updates the program.</p>
+<h3>2. The app on each Linux PC</h3>
+<p>In a terminal, <strong>without sudo</strong>:</p>
+<pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/alexgiroux/syncmaison/main/installer-pc-en-ligne.sh | bash
+</code></pre>
+<p>Then, in the Pi Console, go to <strong>SyncMaison › Link a new device › Linux</strong>. Enter the code shown into the SyncMaison app on the PC (it works for 15 minutes, one time only). Then choose a <strong>passphrase</strong> and use the same one on all your devices: it encrypts your Wi-Fi, Bluetooth and clipboard.</p>
+<h3>3. The app on Android</h3>
+<ol>
+<li>Download <strong><a href="https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison.apk">SyncMaison.apk</a></strong> on the phone and open it. Android asks you to allow installs from this source.</li>
+<li>In the Pi Console, go to <strong>SyncMaison › Link a new device › Android phone or tablet</strong>.</li>
+<li>Scan the <strong>QR code</strong> with the camera, then tap “Open in the SyncMaison app” and “Link”.</li>
+</ol>
+<p>Later updates go through the <strong>Updates</strong> button in each app.</p>
+<h3>4. Away from home (optional)</h3>
+<p>At home, everything works without opening anything. To sync from outside:
+1. Create a free address on <a href="https://www.duckdns.org">duckdns.org</a>.
+2. On the Pi, run <code>sudo ./activer-https.sh</code> in the <code>syncmaison/serveur</code> folder. The script gets a Let's Encrypt certificate without opening any port.
+3. <strong>Only after that</strong>, forward TCP port <strong>8770</strong> on your router to the Pi.</p>
+<p>⚠️ Never open port 8770 before HTTPS is active.</p>
+<h2>Check the code</h2>
+<p>All the code is here, with nothing hidden:</p>
+<table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>syncmaison/serveur/</code></td>
+<td>Pi server (<code>syncmaison_serveur.py</code>, standard Python only) and photo sorting (<code>tri.py</code>)</td>
+</tr>
+<tr>
+<td><code>syncmaison/client/</code></td>
+<td>PC app (GTK 4 + libadwaita) and its installer</td>
+</tr>
+<tr>
+<td><code>syncmaison/android/</code></td>
+<td>Android app (Java, no Android Studio needed)</td>
+</tr>
+<tr>
+<td><code>piadmin/</code></td>
+<td>Pi Console (admin web page)</td>
+</tr>
+<tr>
+<td><code>syncmaison/tests/</code>, <code>piadmin/tests/</code></td>
+<td>Automated tests</td>
+</tr>
+<tr>
+<td><code>installer.sh</code>, <code>installer-en-ligne.sh</code></td>
+<td>Pi installation</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Run the tests:</strong></p>
+<pre><code class="language-bash">(cd syncmaison &amp;&amp; python3 -m unittest discover -s tests)
+python3 -m unittest discover -s piadmin/tests
+</code></pre>
+<p><strong>Build the APK yourself</strong> (on Ubuntu, no Android Studio needed):</p>
+<pre><code class="language-bash">sudo apt install aapt apksigner zipalign dalvik-exchange openjdk-21-jdk-headless
+ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
+</code></pre>
+<p>Your APK will be signed with your own key. The one on the releases page is signed with the project key. To check a downloaded file, compare its fingerprint with <code>SHA256SUMS.txt</code>:</p>
+<pre><code class="language-bash">sha256sum -c SHA256SUMS.txt
+</code></pre>
+<p><strong>What the server never sees:</strong> your passphrase, and your Wi-Fi passwords and clipboard in plain text. All of that is encrypted on your devices (Fernet: AES-128 + HMAC-SHA256). Device keys are stored hashed (SHA-256) on the Pi.</p>
+<h2>Add a language</h2>
+<p>Texts are in French in the code, and each translation is a simple file:
+- PC app: <code>syncmaison/client/syncmaison/langues/&lt;code&gt;.json</code>
+- Android app: <code>syncmaison/android/langues/&lt;code&gt;.json</code>
+- Pi Console: <code>piadmin/langues/&lt;code&gt;.json</code>
+- installers: <code>langues/&lt;code&gt;.tsv</code>, <code>syncmaison/serveur/langues/</code>, <code>piadmin/langues/</code>, <code>syncmaison/client/langues/</code></p>
+<p>Copy the <code>en</code> file, translate the values and open a pull request. <code>{}</code> (or <code>%s</code>) marks the parts that change and must stay.</p>
+<h2>License</h2>
+<p><a href="https://github.com/alexgiroux/syncmaison/blob/main/LICENSE">GPL-3.0</a>: you can use, study, change and share SyncMaison. A modified version you distribute must stay free, with its source code. Place data comes from <a href="https://www.geonames.org">GeoNames</a> (CC BY 4.0).</p>
+</article>
+<article lang="es" id="es" hidden>
+<h1>SyncMaison</h1>
+<p><strong>SyncMaison sincroniza tus PC Linux y tus dispositivos Android a través de una Raspberry Pi en casa.</strong> No necesitas nube ni cuenta. La Pi guarda todo en su almacenamiento interno, en un disco USB o en tu NAS.</p>
+<p>Es un OneDrive y una Copia de seguridad de Windows caseros, para Linux. Todo está escrito desde cero en Python (servidor y app de PC) y en Java (app Android), sin bibliotecas externas pesadas. El código es abierto: puedes leerlo y comprobarlo todo.</p>
+<h2>Qué hace</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>📁 <strong>Carpetas</strong></td>
+<td>Escritorio, Documentos, Música, Imágenes, Vídeos y Descargas, iguales en todos tus dispositivos.</td>
+</tr>
+<tr>
+<td>🕘 <strong>Copia de seguridad</strong></td>
+<td>Cada versión anterior se guarda 60 días. Los archivos borrados se quedan 365 días en «Fichiers supprimés». Si hay un conflicto, no se pierde nada.</td>
+</tr>
+<tr>
+<td>👨‍👩‍👧 <strong>Varios usuarios</strong></td>
+<td>Cada persona tiene su carpeta, sus contactos, sus calendarios y su portapapeles, bien separados.</td>
+</tr>
+<tr>
+<td>📱 <strong>Android</strong></td>
+<td>Sincroniza las carpetas y las fotos de la cámara, los contactos y los calendarios. También comparte el Wi-Fi, el Bluetooth y el portapapeles con los PC.</td>
+</tr>
+<tr>
+<td>🧩 <strong>Apps de Linux</strong></td>
+<td>Una app instalada en un PC (apt, Snap, Flatpak, .deb) se sugiere en los demás. Nada se instala sin tu permiso.</td>
+</tr>
+<tr>
+<td>🎨 <strong>Ajustes de GNOME, Wi-Fi, Bluetooth</strong></td>
+<td>El tema, el fondo, los atajos y las redes Wi-Fi pasan de un PC a otro. Las contraseñas Wi-Fi van cifradas.</td>
+</tr>
+<tr>
+<td>📋 <strong>Portapapeles compartido</strong></td>
+<td>Copias en un dispositivo y pegas en otro. El contenido va cifrado de extremo a extremo.</td>
+</tr>
+<tr>
+<td>📇 <strong>Contactos y calendarios</strong></td>
+<td>Incluye un servidor CardDAV/CalDAV, así que no necesitas Radicale ni DAVx5.</td>
+</tr>
+<tr>
+<td>🗺️ <strong>Clasificación de fotos</strong></td>
+<td>La Pi ordena las fotos por país (o por país y región) según su ubicación GPS, sin Internet. Los vídeos van a Vídeos.</td>
+</tr>
+<tr>
+<td>🖥️ <strong>Consola Pi</strong></td>
+<td>Una página web para gestionarlo todo: dispositivos, usuarios, actualizaciones, Docker, servicios, archivos y memoria.</td>
+</tr>
+<tr>
+<td>🔒 <strong>Seguridad</strong></td>
+<td>HTTPS fuera de casa y dispositivos vinculados con un código de un solo uso (código QR). Los secretos se cifran en tus dispositivos con tu frase secreta, que el servidor nunca ve.</td>
+</tr>
+<tr>
+<td>🌍 <strong>Idiomas</strong></td>
+<td>Français, English, Español. Se elige en cada app.</td>
+</tr>
+</tbody>
+</table>
+<h2>Dispositivos probados</h2>
+<p>SyncMaison funciona a diario en este hardware:</p>
+<table>
+<thead>
+<tr>
+<th>Función</th>
+<th>Dispositivo</th>
+<th>Sistema</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Servidor</td>
+<td>Raspberry Pi 5</td>
+<td>Linux (Debian), Python 3.11 o posterior</td>
+</tr>
+<tr>
+<td>Almacenamiento</td>
+<td>UniFi UNAS Pro (Ubiquiti), recurso SMB</td>
+<td>—</td>
+</tr>
+<tr>
+<td>PC de escritorio</td>
+<td>Placa base Gigabyte X870 AORUS ELITE WIFI7</td>
+<td>Ubuntu, escritorio GNOME</td>
+</tr>
+<tr>
+<td>Portátil</td>
+<td>Samsung Galaxy Book (960QHA)</td>
+<td>Ubuntu, escritorio GNOME</td>
+</tr>
+<tr>
+<td>Teléfono</td>
+<td>Samsung Galaxy S26 Ultra</td>
+<td>Android (One UI)</td>
+</tr>
+<tr>
+<td>Tableta</td>
+<td>Samsung Galaxy Tab (SM-X920)</td>
+<td>Android (One UI)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Confirmado en este hardware:</strong> sincronización de carpetas (PC y Android), copia de seguridad y versiones, varios usuarios, vinculación por código y QR, contactos y calendarios (teléfono y GNOME), portapapeles compartido, Internet compartido desde el teléfono, Consola Pi, HTTPS fuera de casa.</p>
+<p><strong>Aún no probado en hardware real:</strong> el instalador con la elección interno/USB/red, las traducciones al inglés y al español, la copia de los contactos existentes de un teléfono, el ajuste de clasificación de fotos en la app.</p>
+<p><strong>Qué necesitas:</strong>
+- <strong>Servidor:</strong> una Raspberry Pi 4 o 5 (u otro equipo Debian/Ubuntu) con Python 3.11 o posterior.
+- <strong>PC:</strong> Linux con GNOME, GTK 4 y libadwaita 1.5 o posterior (Ubuntu 24.04 o más reciente).
+- <strong>Android:</strong> Android 8 o posterior. Algunas opciones (la rutina que activa el punto de acceso) son propias de Samsung.</p>
+<h2>Instalación</h2>
+<h3>1. El servidor, en la Raspberry Pi</h3>
+<p>Abre un terminal en la Pi y pega:</p>
+<pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/alexgiroux/syncmaison/main/installer-en-ligne.sh | sudo bash
+</code></pre>
+<p>Un menú te guía:
+1. <strong>el idioma</strong>;
+2. <strong>tu nombre de usuario</strong>: tu carpeta llevará ese nombre;
+3. <strong>dónde guardar los archivos</strong>:
+   - el <strong>almacenamiento interno</strong> de la Pi (tarjeta SD o SSD);
+   - una <strong>memoria o disco USB</strong>, elegido de una lista y montado automáticamente al arrancar;
+   - un <strong>almacenamiento en red</strong>: recurso SMB (UniFi, Synology, QNAP, Windows…), NFS, o un recurso ya montado;
+4. <strong>tu dirección de Internet</strong> (opcional, por ejemplo una dirección DuckDNS gratuita) para sincronizar fuera de casa.</p>
+<p>Después se instala la Consola Pi. Abre la dirección que aparece al final, por ejemplo <code>http://192.168.1.10:8780</code>, y elige tu contraseña.</p>
+<blockquote>
+<p>¿Prefieres no usar <code>curl | sudo bash</code>? Descarga el zip de la <a href="https://github.com/alexgiroux/syncmaison/releases/latest">última versión</a>, descomprímelo y ejecuta <code>sudo ./installer.sh</code>. Puedes leer el script antes de ejecutarlo.</p>
+</blockquote>
+<p>Si SyncMaison ya está instalado, el instalador <strong>conserva tu configuración</strong> y solo actualiza el programa.</p>
+<h3>2. La app en cada PC Linux</h3>
+<p>En un terminal, <strong>sin sudo</strong>:</p>
+<pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/alexgiroux/syncmaison/main/installer-pc-en-ligne.sh | bash
+</code></pre>
+<p>Luego, en la Consola Pi: <strong>SyncMaison › Vincular un dispositivo nuevo › Linux</strong>. Introduce el código mostrado en la app SyncMaison del PC (funciona 15 minutos, un solo uso). Después elige una <strong>frase secreta</strong> y usa la misma en todos tus dispositivos: cifra tu Wi-Fi, tu Bluetooth y tu portapapeles.</p>
+<h3>3. La app en Android</h3>
+<ol>
+<li>Descarga <strong><a href="https://github.com/alexgiroux/syncmaison/releases/latest/download/SyncMaison.apk">SyncMaison.apk</a></strong> en el teléfono y ábrelo. Android pide permitir la instalación desde esta fuente.</li>
+<li>En la Consola Pi: <strong>SyncMaison › Vincular un dispositivo nuevo › Teléfono o tableta Android</strong>.</li>
+<li>Escanea el <strong>código QR</strong> con la cámara y toca «Abrir en la app SyncMaison» y luego «Vincular».</li>
+</ol>
+<p>Las actualizaciones siguientes se hacen con el botón <strong>Actualizaciones</strong> de cada app.</p>
+<h3>4. Fuera de casa (opcional)</h3>
+<p>En casa todo funciona sin abrir nada. Para sincronizar desde fuera:
+1. Crea una dirección gratuita en <a href="https://www.duckdns.org">duckdns.org</a>.
+2. En la Pi, ejecuta <code>sudo ./activer-https.sh</code> en la carpeta <code>syncmaison/serveur</code>. El script obtiene un certificado Let's Encrypt sin abrir ningún puerto.
+3. <strong>Solo después</strong>, redirige el puerto TCP <strong>8770</strong> de tu router a la Pi.</p>
+<p>⚠️ Nunca abras el puerto 8770 antes de que el HTTPS esté activo.</p>
+<h2>Comprobar el código</h2>
+<p>Todo el código está aquí, sin partes ocultas:</p>
+<table>
+<thead>
+<tr>
+<th>Carpeta</th>
+<th>Contenido</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>syncmaison/serveur/</code></td>
+<td>Servidor de la Pi (<code>syncmaison_serveur.py</code>, solo Python estándar) y clasificación de fotos (<code>tri.py</code>)</td>
+</tr>
+<tr>
+<td><code>syncmaison/client/</code></td>
+<td>App de PC (GTK 4 + libadwaita) y su instalador</td>
+</tr>
+<tr>
+<td><code>syncmaison/android/</code></td>
+<td>App Android (Java, sin Android Studio)</td>
+</tr>
+<tr>
+<td><code>piadmin/</code></td>
+<td>Consola Pi (página web de administración)</td>
+</tr>
+<tr>
+<td><code>syncmaison/tests/</code>, <code>piadmin/tests/</code></td>
+<td>Pruebas automáticas</td>
+</tr>
+<tr>
+<td><code>installer.sh</code>, <code>installer-en-ligne.sh</code></td>
+<td>Instalación de la Pi</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Ejecutar las pruebas:</strong></p>
+<pre><code class="language-bash">(cd syncmaison &amp;&amp; python3 -m unittest discover -s tests)
+python3 -m unittest discover -s piadmin/tests
+</code></pre>
+<p><strong>Compilar el APK tú mismo</strong> (en Ubuntu, sin Android Studio):</p>
+<pre><code class="language-bash">sudo apt install aapt apksigner zipalign dalvik-exchange openjdk-21-jdk-headless
+ANDROID_JAR=/ruta/a/android.jar ./syncmaison/android/construire.sh
+</code></pre>
+<p>Tu APK irá firmado con tu propia clave. El de la página de versiones está firmado con la clave del proyecto. Para comprobar un archivo descargado, compara su huella con <code>SHA256SUMS.txt</code>:</p>
+<pre><code class="language-bash">sha256sum -c SHA256SUMS.txt
+</code></pre>
+<p><strong>Lo que el servidor nunca ve:</strong> tu frase secreta, ni tus contraseñas Wi-Fi ni tu portapapeles en claro. Todo eso se cifra en tus dispositivos (Fernet: AES-128 + HMAC-SHA256). Las claves de los dispositivos se guardan como hash (SHA-256) en la Pi.</p>
+<h2>Añadir un idioma</h2>
+<p>Los textos están en francés en el código, y cada traducción es un archivo sencillo:
+- app de PC: <code>syncmaison/client/syncmaison/langues/&lt;código&gt;.json</code>
+- app Android: <code>syncmaison/android/langues/&lt;código&gt;.json</code>
+- Consola Pi: <code>piadmin/langues/&lt;código&gt;.json</code>
+- instaladores: <code>langues/&lt;código&gt;.tsv</code>, <code>syncmaison/serveur/langues/</code>, <code>piadmin/langues/</code>, <code>syncmaison/client/langues/</code></p>
+<p>Copia el archivo <code>en</code>, traduce los valores y abre una <em>pull request</em>. Los <code>{}</code> (o <code>%s</code>) marcan las partes que cambian y deben quedarse.</p>
+<h2>Licencia</h2>
+<p><a href="https://github.com/alexgiroux/syncmaison/blob/main/LICENSE">GPL-3.0</a>: puedes usar, estudiar, modificar y compartir SyncMaison. Una versión modificada que distribuyas debe seguir siendo libre, con su código. Los datos de lugares vienen de <a href="https://www.geonames.org">GeoNames</a> (CC BY 4.0).</p>
+</article>
+</main>
+<script>
+const dispo = ["fr", "en", "es"];
+function montrer(l) {
+  for (const a of document.querySelectorAll("article")) a.hidden = a.lang !== l;
+  for (const b of document.querySelectorAll("header button")) b.classList.toggle("actif", b.dataset.l === l);
+  document.documentElement.lang = l;
+  localStorage.setItem("langue", l);
+}
+for (const b of document.querySelectorAll("header button")) b.addEventListener("click", () => montrer(b.dataset.l));
+const voulu = (location.hash.slice(1) || localStorage.getItem("langue") || (navigator.language || "en").slice(0, 2)).toLowerCase();
+montrer(dispo.includes(voulu) ? voulu : "en");
+</script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+"""Petit client HTTP pour parler au serveur du Pi."""
+from __future__ import annotations
+from .langue import T
+
+import base64
+import json
+from pathlib import Path
+import re
+from urllib.parse import parse_qs, quote, urlsplit
+
+import requests
+from requests.adapters import HTTPAdapter
+
+
+class Conflit(Exception):
+    def __init__(self, donnees: dict):
+        super().__init__("conflit")
+        self.donnees = donnees
+
+
+class AdaptateurNomFixe(HTTPAdapter):
+    """Se connecte à l'IP locale du Pi tout en vérifiant le certificat de l'adresse DuckDNS."""
+
+    def __init__(self, nom: str, **kw):
+        self.nom = nom
+        super().__init__(**kw)
+
+    def init_poolmanager(self, *args, **kwargs):
+        kwargs["server_hostname"] = self.nom
+        kwargs["assert_hostname"] = self.nom
+        super().init_poolmanager(*args, **kwargs)
+
+
+def analyser_jumelage(texte: str) -> tuple[str, str, str]:
+    """Code de jumelage tapé, ou lien de la Console Pi (https://…:8770/relier#c=ABCD-EFGH&l=192.168.1.10).
+    Retourne (code ou jeton, adresse publique ou "", adresse locale ou "")."""
+    texte = texte.strip()
+    if texte.startswith(("https://", "http://")):
+        u = urlsplit(texte)
+        p = parse_qs(u.fragment)
+        return (p.get("c", [""])[0].strip(), f"{u.scheme}://{u.netloc}", p.get("l", [""])[0].strip())
+    return texte, "", ""
+
+
+def est_code(texte: str) -> bool:
+    """Un code de jumelage (8 caractères, tiret permis), pas une clé complète."""
+    return bool(re.fullmatch(r"[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}", texte.strip()))
+
+
+class Api:
+    """Parle au serveur. À la maison, passe directement par l'IP locale du Pi
+    (plus rapide) ; ailleurs, par l'adresse publique (DuckDNS)."""
+
+    def __init__(self, serveur: str, jeton: str, delai: float = 60, adresse_locale: str = ""):
+        self.publique = serveur.rstrip("/")
+        self.serveur = self.publique
+        self.mode = "distance"
+        self.session = requests.Session()
+        self.session.headers["Authorization"] = f"Bearer {jeton}"
+        self.delai = delai
+        self.locale = ""
+        if adresse_locale:
+            u = urlsplit(self.publique)
+            # « 192.168.1.10 » prend le même port que l'adresse publique ; « 192.168.1.10:8770 » est gardé tel quel.
+            port = f":{u.port}" if u.port and ":" not in adresse_locale else ""
+            self.locale = f"{u.scheme}://{adresse_locale}{port}"
+            if u.scheme == "https":
+                self.session.mount(self.locale + "/", AdaptateurNomFixe(u.hostname))
+
+    def choisir(self) -> str:
+        """Choisit la meilleure route vers le serveur. Retourne « maison » ou « distance »."""
+        erreur_locale = None
+        if self.locale:
+            self.serveur = self.locale
+            try:
+                self.moi(delai=5)
+                self.mode = "maison"
+                return self.mode
+            except Exception as e:
+                erreur_locale = e
+        self.serveur = self.publique
+        try:
+            self.moi(delai=15)
+        except Exception as e:
+            if erreur_locale is not None:
+                raise RuntimeError(T(f"maison ({self.locale}) : {erreur_locale} | "
+                                   f"DuckDNS ({self.publique}) : {e}")) from e
+            raise
+        self.mode = "distance" if self.locale else "direct"
+        return self.mode
+
+    def _url(self, chemin: str) -> str:
+        return self.serveur + "/api/" + "/".join(quote(p, safe="") for p in chemin.split("/"))
+
+    def _verifier(self, r: requests.Response):
+        if r.status_code == 409:
+            raise Conflit(r.json())
+        if r.status_code >= 400:
+            try:
+                message = r.json().get("erreur", r.text)
+            except ValueError:
+                message = r.text
+            raise RuntimeError(f"Serveur : {r.status_code} {message}")
+        return r
+
+    def appairer(self, code: str) -> dict:
+        """Échange un code de jumelage contre la clé de ce PC (une seule fois, 15 minutes).
+        Retourne {"jeton", "appareil", "utilisateur"}. La clé ne passe jamais par l'écran."""
+        derniere = None
+        for base in ([self.locale] if self.locale else []) + [self.publique]:
+            try:
+                r = self.session.post(base + "/api/appairage", json={"code": code}, timeout=15,
+                                      headers={"Authorization": None})
+            except requests.RequestException as e:
+                derniere = e
+                continue
+            self.serveur = base
+            d = self._verifier(r).json()
+            self.session.headers["Authorization"] = f"Bearer {d['jeton']}"
+            return d
+        raise derniere
+
+    # -- général -----------------------------------------------------------
+    def moi(self, delai: float | None = None) -> dict:
+        return self._verifier(self.session.get(self._url("moi"), timeout=delai or self.delai)).json()
+
+    # -- fichiers ----------------------------------------------------------
+    def changements(self, dossier: str, depuis: int) -> dict:
+        r = self.session.get(self._url(f"dossiers/{dossier}/changements"), params={"depuis": depuis}, timeout=self.delai)
+        return self._verifier(r).json()
+
+    def entree(self, dossier: str, chemin: str) -> dict | None:
+        r = self.session.get(self._url(f"dossiers/{dossier}/entree"), params={"chemin": chemin}, timeout=self.delai)
+        return self._verifier(r).json()["entree"]
+
+    def envoyer(self, dossier: str, chemin: str, fichier: Path, base: int, hash_: str, mtime: float) -> dict:
+        with open(fichier, "rb") as f:
+            # Fichier vide : on envoie b"" pour avoir un Content-Length (pas d'envoi « chunked »).
+            corps = f if fichier.stat().st_size > 0 else b""
+            r = self.session.put(
+                self._url(f"dossiers/{dossier}/fichier"),
+                params={"chemin": chemin, "base": base, "hash": hash_, "mtime": repr(mtime)},
+                data=corps, timeout=self.delai * 10)
+        return self._verifier(r).json()
+
+    def telecharger(self, dossier: str, chemin: str, destination: Path) -> str:
+        """Télécharge dans « destination ». Retourne l'empreinte annoncée par le serveur."""
+        with self.session.get(self._url(f"dossiers/{dossier}/fichier"), params={"chemin": chemin},
+                              stream=True, timeout=self.delai * 10) as r:
+            self._verifier(r)
+            with open(destination, "wb") as f:
+                for bloc in r.iter_content(1024 * 1024):
+                    f.write(bloc)
+            return r.headers.get("X-Hash", "")
+
+    def supprimer(self, dossier: str, chemin: str, base: int) -> dict:
+        r = self.session.delete(self._url(f"dossiers/{dossier}/fichier"),
+                                params={"chemin": chemin, "base": base}, timeout=self.delai)
+        return self._verifier(r).json()
+
+    # -- objets (paramètres, Wi-Fi, inventaires) ---------------------------
+    def objets(self, espace: str) -> dict[str, dict]:
+        r = self._verifier(self.session.get(self._url(f"objets/{espace}"), timeout=self.delai)).json()
+        resultat = {}
+        for o in r["objets"]:
+            o["contenu"] = base64.b64decode(o["contenu"])
+            resultat[o["cle"]] = o
+        return resultat
+
+    def ecrire_objet(self, espace: str, cle: str, base: int, contenu: bytes) -> int:
+        r = self.session.put(self._url(f"objets/{espace}/{cle}"), params={"base": base},
+                             data=contenu, timeout=self.delai)
+        return self._verifier(r).json()["version"]
+
+    def attendre_objet(self, espace: str, cle: str, apres: int, attendre: float = 25) -> dict:
+        """Attend (côté serveur) que l'objet change ; rend {cle, version, appareil, contenu}."""
+        r = self.session.get(self._url(f"objets/{espace}/{cle}"), params={"apres": apres, "attendre": attendre},
+                             timeout=attendre + 30)
+        o = self._verifier(r).json()
+        o["contenu"] = base64.b64decode(o.get("contenu") or "")
+        return o
+
+    # -- mises à jour (zips déposés sur le NAS) -----------------------------
+    def mises_a_jour(self) -> dict:
+        return self._verifier(self.session.get(self._url("mises-a-jour"), timeout=self.delai)).json()
+
+    def telecharger_maj(self, quoi: str, destination: Path):
+        with self.session.get(self._url(f"mises-a-jour/{quoi}"), stream=True, timeout=self.delai * 10) as r:
+            self._verifier(r)
+            with open(destination, "wb") as f:
+                for bloc in r.iter_content(1024 * 1024):
+                    f.write(bloc)
+
+    # -- apps --------------------------------------------------------------
+    def annoncer_apps(self, apps: list[dict]) -> list[int]:
+        r = self.session.post(self._url("apps/evenements"), data=json.dumps(apps), timeout=self.delai)
+        return self._verifier(r).json()["ids"]
+
+    def evenements_apps(self, depuis: int) -> list[dict]:
+        r = self.session.get(self._url("apps/evenements"), params={"depuis": depuis}, timeout=self.delai)
+        return self._verifier(r).json()["evenements"]

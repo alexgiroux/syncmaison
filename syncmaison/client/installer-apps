@@ -1,0 +1,116 @@
+#!/bin/bash
+# Assistant lancé avec pkexec par SyncMaison pour installer des apps.
+# Arguments :
+#   apt:nom  snap:nom  flatpak:nom   une app à installer
+#   depot:/dossier                   un dépôt APT à ajouter (déjà confirmé dans l'app)
+#   deb:/chemin/fichier.deb          un .deb partagé par l'autre PC
+set -u
+# Une seule installation à la fois : les suivantes attendent leur tour.
+exec 9>/run/syncmaison-installer.lock
+flock 9
+# Si une autre installation (mises à jour automatiques d'Ubuntu…) tient apt,
+# on attend jusqu'à 10 minutes au lieu d'échouer.
+APT_ATTENTE=(-o DPkg::Lock::Timeout=600)
+NOM_SUR='^[A-Za-z0-9][A-Za-z0-9.+_-]*$'
+echec=0
+
+# 1. Dépôts à ajouter (avant tout le reste).
+nouveau_depot=0
+ajoutes=()
+for arg in "$@"; do
+  [ "${arg%%:*}" = "depot" ] || continue
+  dossier="${arg#depot:}"
+  [ -f "$dossier/manifeste" ] || { echo "Dépôt mal préparé : $dossier" >&2; echec=1; continue; }
+  while read -r type a b; do
+    case "$type" in
+      source)
+        if [[ "$a" =~ $NOM_SUR ]] && [[ "$a" == *.list || "$a" == *.sources ]]; then
+          # On n'écrase jamais un dépôt existant, sauf s'il a été ajouté par SyncMaison.
+          if [ ! -e "/etc/apt/sources.list.d/$a" ] || head -1 "/etc/apt/sources.list.d/$a" | grep -q "Ajouté par SyncMaison"; then
+            install -m 644 "$dossier/$a" "/etc/apt/sources.list.d/$a" && nouveau_depot=1 && ajoutes+=("/etc/apt/sources.list.d/$a")
+            echo "Dépôt ajouté : /etc/apt/sources.list.d/$a"
+          fi
+        fi ;;
+      cle)
+        nom="$(basename "$a")"
+        case "$a" in
+          /etc/apt/keyrings/*|/usr/share/keyrings/*|/etc/apt/trusted.gpg.d/*)
+            if [[ "$nom" =~ $NOM_SUR ]] && [ "$(dirname "$a")/$nom" = "$a" ] && { [ ! -e "$a" ] || [[ "$nom" == syncmaison-* ]]; }; then
+              install -D -m 644 "$dossier/$b" "$a"
+            fi ;;
+          *) echo "Clé refusée (emplacement inattendu) : $a" >&2 ;;
+        esac ;;
+    esac
+  done < "$dossier/manifeste"
+done
+
+# Met à jour la liste des paquets. Un dépôt ajouté qui s'avère non vérifiable
+# (clé manquante) est retiré tout de suite, pour ne pas bloquer les mises à jour d'Ubuntu.
+mettre_a_jour() {
+  local sortie
+  sortie="$(LC_ALL=C apt-get "${APT_ATTENTE[@]}" update -q 2>&1)"
+  echo "$sortie" | grep -E "^(E|W):" || true
+  for f in "${ajoutes[@]}"; do
+    for hote in $(grep -oE "https?://[^/ ]+" "$f" | sort -u); do
+      if echo "$sortie" | grep -E "NO_PUBKEY|Missing key|not signed" | grep -qF "$hote"; then
+        rm -f "$f"
+        echo "Dépôt $hote retiré : sa clé de sécurité manque." >&2
+        LC_ALL=C apt-get "${APT_ATTENTE[@]}" update -q >/dev/null 2>&1 || true
+      fi
+    done
+  done
+  ajoutes=()
+}
+
+# 2. Apps.
+apt_maj=0
+debs=()
+for app in "$@"; do
+  source="${app%%:*}"
+  nom="${app#*:}"
+  case "$source" in
+    depot) continue ;;
+    deb)
+      if [[ "$nom" == /*.deb ]] && [ -f "$nom" ]; then
+        debs+=("$nom")
+      else
+        echo "Fichier .deb introuvable : $nom" >&2; echec=1
+      fi
+      continue ;;
+  esac
+  if ! [[ "$nom" =~ $NOM_SUR ]]; then
+    echo "Nom refusé : $nom" >&2; echec=1; continue
+  fi
+  case "$source" in
+    apt)
+      if [ $apt_maj -eq 0 ] || [ $nouveau_depot -eq 1 ]; then
+        mettre_a_jour; apt_maj=1; nouveau_depot=0
+      fi
+      if ! apt-cache show -- "$nom" >/dev/null 2>&1; then
+        echo "« $nom » n'est pas dans les dépôts de ce PC." >&2
+        echec=1; continue
+      fi
+      DEBIAN_FRONTEND=noninteractive apt-get "${APT_ATTENTE[@]}" install -y -q -- "$nom" || echec=1 ;;
+    snap)
+      if ! snap install "$nom" 2>/tmp/syncmaison-snap.err; then
+        # Certaines apps (ex. VS Code) demandent le mode « classic ».
+        if grep -qi classic /tmp/syncmaison-snap.err; then
+          snap install --classic "$nom" || echec=1
+        else
+          cat /tmp/syncmaison-snap.err >&2; echec=1
+        fi
+      fi ;;
+    flatpak)
+      flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      flatpak install -y --noninteractive flathub "$nom" || echec=1 ;;
+    *)
+      echo "Source inconnue : $source" >&2; echec=1 ;;
+  esac
+done
+
+# 3. Les .deb ensemble, pour que leurs dépendances entre eux soient résolues.
+if [ ${#debs[@]} -gt 0 ]; then
+  if [ $apt_maj -eq 0 ] || [ $nouveau_depot -eq 1 ]; then mettre_a_jour; fi
+  DEBIAN_FRONTEND=noninteractive apt-get "${APT_ATTENTE[@]}" install -y -q -- "${debs[@]}" || echec=1
+fi
+exit $echec

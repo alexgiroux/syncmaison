@@ -1,0 +1,16 @@
+[Unit]
+Description=Console Pi (interface web d'administration)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/piadmin/piadmin.py demarrer
+Restart=on-failure
+RestartSec=10
+# Il pilote systemd, Docker et apt, donc il tourne en root, avec quelques garde-fous.
+# (Ni ProtectHome ni PrivateTmp : l'explorateur de fichiers fait le ménage dans /home et /tmp.)
+NoNewPrivileges=yes
+ProtectSystem=true
+
+[Install]
+WantedBy=multi-user.target

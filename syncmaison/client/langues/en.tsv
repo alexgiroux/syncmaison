@@ -1,0 +1,7 @@
+Lance-moi sans sudo : ./installer-pc.sh	Run me without sudo: ./installer-pc.sh
+=== Installation de SyncMaison sur ce PC ===	=== Installing SyncMaison on this PC ===
+=== SyncMaison %s est installé ! ===	=== SyncMaison %s is installed! ===
+Ouvre « SyncMaison » dans la liste de tes applications.	Open “SyncMaison” from your applications list.
+La première fois, entre le code de jumelage affiché par la Console Pi (SyncMaison › Relier un nouvel appareil › Linux).	The first time, enter the pairing code shown by the Pi Console (SyncMaison › Link a new device › Linux).
+Ensuite, la synchronisation démarre toute seule en arrière-plan.	Then syncing starts by itself in the background.
+Tuile « Internet mobile » : déconnecte-toi puis reconnecte-toi une fois pour la voir.	“Mobile internet” tile: log out and back in once to see it.

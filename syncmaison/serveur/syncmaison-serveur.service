@@ -1,0 +1,20 @@
+[Unit]
+Description=Serveur SyncMaison (synchronisation des PC)
+After=network-online.target remote-fs.target
+Wants=network-online.target
+RequiresMountsFor=@MONTAGE@
+
+[Service]
+User=@UTIL@
+Group=@GROUPE@
+ExecStart=/usr/bin/python3 /opt/syncmaison/syncmaison_serveur.py demarrer
+Restart=on-failure
+RestartSec=30
+# Protections : le service ne peut écrire que là où il en a besoin.
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ReadWritePaths=/var/lib/syncmaison /etc/syncmaison @MONTAGE@
+
+[Install]
+WantedBy=multi-user.target

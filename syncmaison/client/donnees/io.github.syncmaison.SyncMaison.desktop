@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SyncMaison
+Comment=Synchronise tes dossiers, apps, réglages et Wi-Fi avec ton Raspberry Pi
+Exec=@BIN@ fenetre
+Icon=@ICONE@
+Terminal=false
+Categories=Utility;GTK;
+Keywords=sync;synchronisation;sauvegarde;nas;backup;
+StartupNotify=true
+StartupWMClass=io.github.syncmaison.SyncMaison
