@@ -65,3 +65,29 @@ Pas de certificat maison (tls n'est pas « auto »).	No home-made certificate (t
 Dans ton routeur, redirige le port TCP %s vers ce Pi (%s) pour la synchro hors de la maison.	In your router, forward TCP port %s to this Pi (%s) to sync away from home.
 HTTPS avec certificat maison : n'ouvre PAS encore le port %s sur ton routeur.\nPour un vrai certificat (hors de la maison) : sudo ./activer-https.sh	HTTPS with a home-made certificate: do NOT open port %s on your router yet.\nFor a real certificate (away from home): sudo ./activer-https.sh
 Synchro à la maison (adresse https://%s:%s, certificat maison reconnu au jumelage).	Sync at home (address https://%s:%s, home-made certificate recognised at pairing).
+  Le Pi le montre déchiffré au même endroit : %s\n	  The Pi shows it decrypted in the same place: %s\n
+(Une copie est dans %s : efface-la quand elle est notée.)\n	(A copy is in %s: erase it once it's written down.)\n
+Continuer ? [o/N] 	Continue? [y/N] 
+Copie et chiffrement des fichiers (peut prendre longtemps)…\n	Copying and encrypting files (may take a long time)…\n
+Dossier introuvable : %s\n	Folder not found: %s\n
+Dossier à chiffrer : %s (%s Mo)\nPlace libre sur le NAS : %s Mo\n	Folder to encrypt: %s (%s MB)\nFree space on the NAS: %s MB\n
+Déjà chiffré : %s\n	Already encrypted: %s\n
+Erreur : rien n'a été changé, ton dossier est intact.\n	Error: nothing was changed, your folder is intact.\n
+Impossible de lire la clé maîtresse (gocryptfs-xray manquant ?). Rien n'a été changé.\n	Can't read the master key (gocryptfs-xray missing?). Nothing was changed.\n
+Installation de gocryptfs…\n	Installing gocryptfs…\n
+L'ancien dossier en clair est gardé ici : %s\n	The old unencrypted folder is kept here: %s\n
+La vérification a trouvé %s différence(s) : rien n'a été changé, ton dossier est intact.\n	The check found %s difference(s): nothing was changed, your folder is intact.\n
+Lance-moi avec sudo.\n	Run me with sudo.\n
+Le dossier chiffré ne s'est pas monté. Ton ancien dossier est intact : %s\n	The encrypted folder didn't mount. Your old folder is intact: %s\n
+Le dossier du propriétaire (%s) n'est pas dans %s : lance d'abord « Déplacer » (Console Pi, Utilisateurs).\n	The owner's folder (%s) isn't in %s: first run “Move” (Pi Console, Users).\n
+Pas assez de place : il faut une copie complète le temps de chiffrer (rien n'est effacé).\n	Not enough space: a full copy is needed while encrypting (nothing is erased).\n
+Quand tout fonctionne, supprime-le (et vide la corbeille / les instantanés du NAS) pour qu'il ne reste rien en clair.\n	When everything works, delete it (and empty the NAS trash / snapshots) so nothing remains unencrypted.\n
+Rien n'a été changé.\n	Nothing was changed.\n
+Si Plex ou Immich lisent ce dossier, redémarre-les une fois (Console Pi > Docker).\n	If Plex or Immich read this folder, restart them once (Pi Console > Docker).\n
+Si la carte du Pi meurt, c'est le SEUL moyen de relire tes fichiers :\n\n    %s\n\n	If the Pi's card dies, it's the ONLY way to read your files again:\n\n    %s\n\n
+SyncMaison n'est pas installé (%s absent).\n	SyncMaison isn't installed (%s missing).\n
+Vérification de la copie (contenu comparé fichier par fichier)…\n	Checking the copy (content compared file by file)…\n
+\nIMPORTANT : la Console Pi va te montrer la clé maîtresse. Note-la en lieu sûr.\n\n	\nIMPORTANT: the Pi Console will show you the master key. Write it down in a safe place.\n\n
+\nIMPORTANT : note cette clé maîtresse en lieu sûr (papier, gestionnaire de mots de passe).\n	\nIMPORTANT: write down this master key in a safe place (paper, password manager).\n
+\nLes fichiers seront copiés dans un dossier chiffré, puis l'ancien dossier sera renommé (pas effacé).\nSyncMaison sera arrêté pendant la copie.\n	\nThe files will be copied into an encrypted folder, then the old folder will be renamed (not erased).\nSyncMaison will be stopped during the copy.\n
+\n✓ Le dossier de SyncMaison est maintenant chiffré sur le NAS : %s\n	\n✓ The SyncMaison folder is now encrypted on the NAS: %s\n

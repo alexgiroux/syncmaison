@@ -37,11 +37,13 @@ public class SyncDossier {
     static final long DELAI_STABLE = 5000;
     static final long MARGE_ESPACE = 500L * 1024 * 1024;  // on garde toujours 500 Mo libres
     static volatile boolean arreter = false;
+    /** Fichier « à la demande » : seulement sur le serveur ; cette petite marque le remplace ici. */
+    public static final String EXT_EN_LIGNE = ".enligne";
 
     private static final String[] IGNORES = {
             ".syncmaison-*", "*.part", "*.crdownload", "*.partial", "*.tmp", "*.swp", "*~",
             ".~lock.*#", "~$*", ".goutputstream-*", ".Trash-*", ".DS_Store", "Thumbs.db",
-            "desktop.ini", "*.!qB", "*.opdownload",
+            "desktop.ini", "*.!qB", "*.opdownload", "*.enligne",
             // propres à Android
             ".trashed-*", ".pending-*", ".thumbnails", ".nomedia", ".estrongs", ".face",
     };
@@ -95,7 +97,8 @@ public class SyncDossier {
         }
     }
 
-    private final Api api;
+    private final Distant api;
+    private boolean aLaDemande = false;
     private final Memoire memoire;
     private final Correspondance c;
     private final String appareil;
@@ -149,7 +152,12 @@ public class SyncDossier {
         return true;
     }
 
-    public SyncDossier(Api api, Memoire memoire, Correspondance c, String appareil, Rappels rappels) {
+    public SyncDossier aLaDemande(boolean oui) {
+        this.aLaDemande = oui;
+        return this;
+    }
+
+    public SyncDossier(Distant api, Memoire memoire, Correspondance c, String appareil, Rappels rappels) {
         this.api = api;
         this.memoire = memoire;
         this.c = c;
@@ -159,6 +167,69 @@ public class SyncDossier {
 
     private String nomCourt(String rel) {
         return c.dossier + "/" + c.versServeur(rel);
+    }
+
+    // -- fichiers à la demande ----------------------------------------------
+    File marque(String rel) {
+        return new File(c.racine, rel + EXT_EN_LIGNE);
+    }
+
+    /** Petite marque « nom.ext.enligne » (même format que sur les PC) : le fichier reste sur le serveur. */
+    private void ecrireMarque(String rel, JSONObject d) throws IOException {
+        File m = marque(rel);
+        File parent = m.getParentFile();
+        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException(T.t("impossible de créer ") + parent);
+        String nom = rel.substring(rel.lastIndexOf('/') + 1);
+        try {
+            JSONObject j = new JSONObject().put("syncmaison", "en-ligne").put("dossier", c.dossier)
+                    .put("chemin", c.versServeur(rel)).put("taille", d.optLong("taille", 0)).put("version", d.getLong("version"))
+                    .put("aide", "Ouvre ce fichier avec SyncMaison pour télécharger « " + nom + " ».");
+            java.io.FileOutputStream out = new java.io.FileOutputStream(m);
+            try {
+                out.write(j.toString(1).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } finally {
+                out.close();
+            }
+            if (!d.isNull("mtime") && d.has("mtime")) m.setLastModified((long) (d.optDouble("mtime") * 1000));
+            memoire.noter(c.id, rel, new Memoire.Connu(d.optString("hash"), d.optLong("taille", 0), 0,
+                    d.getLong("version"), true));
+        } catch (org.json.JSONException e) {
+            throw new IOException(e);
+        }
+        rappels.journal("☁ " + nomCourt(rel) + T.t(" (à la demande)"));
+    }
+
+    /** Télécharge un fichier « à la demande » et retire sa marque. Rend le fichier. */
+    public File rapatrier(String rel) throws IOException {
+        JSONObject d = api.entree(c.dossier, c.versServeur(rel));
+        if (d == null || d.optBoolean("supprime")) throw new java.io.FileNotFoundException(rel);
+        File f = new File(c.racine, rel);
+        telecharger(rel, d);
+        if (!f.isFile()) throw new IOException(T.t("Téléchargement impossible : ") + rel);
+        marque(rel).delete();
+        return f;
+    }
+
+    /** Remplace un fichier déjà synchronisé par sa marque (libère l'espace). Faux s'il a changé ici. */
+    public boolean liberer(String rel) throws IOException {
+        File f = new File(c.racine, rel);
+        Memoire.Connu k = memoire.un(c.id, rel);
+        if (k == null || k.enligne || !f.isFile()) return false;
+        if ((f.length() != k.taille || f.lastModified() != k.mtime) && !empreinte(f).equals(k.hash))
+            return false;  // changé ici et pas encore envoyé : on garde
+        try {
+            ecrireMarque(rel, new JSONObject().put("version", k.version).put("hash", k.hash).put("taille", f.length())
+                    .put("mtime", f.lastModified() / 1000.0));
+        } catch (org.json.JSONException e) {
+            throw new IOException(e);
+        }
+        if (!f.delete()) {
+            marque(rel).delete();
+            memoire.noter(c.id, rel, k);
+            return false;
+        }
+        rappels.fichierChange(f);
+        return true;
     }
 
     // -- lecture du disque ------------------------------------------------
@@ -214,7 +285,7 @@ public class SyncDossier {
         }
         File tmp = new File(parent, ".syncmaison-" + dest.getName());
         try {
-            api.telecharger(c.dossier, c.versServeur(rel), tmp);
+            api.telecharger(c.dossier, c.versServeur(rel), tmp, dest);
             String h = empreinte(tmp);
             String attendu = d.optString("hash", "");
             if (!attendu.isEmpty() && !attendu.equals("null") && !h.equals(attendu)) {
@@ -306,6 +377,14 @@ public class SyncDossier {
         Map<String, Local> presents = new HashMap<>();
         Set<String> instables = new HashSet<>();
         parcourir(c.racine, "", connus, presents, instables, System.currentTimeMillis());
+        // À la demande : le fichier est « présent » tant que sa marque l'est.
+        Set<String> marques = new HashSet<>();
+        for (Map.Entry<String, Memoire.Connu> e : connus.entrySet()) {
+            if (!e.getValue().enligne) continue;
+            String rel = e.getKey();
+            if (presents.containsKey(rel)) marque(rel).delete();  // le vrai fichier est revenu
+            else if (marque(rel).exists()) marques.add(rel);
+        }
 
         // Ce qui a changé ici (null = supprimé ici).
         Map<String, Local> locaux = new LinkedHashMap<>();
@@ -317,6 +396,7 @@ public class SyncDossier {
                 memoire.noter(c.id, e.getKey(), new Memoire.Connu(l.hash, l.taille, l.mtime, k.version));
         }
         for (String rel : connus.keySet()) {
+            if (marques.contains(rel)) continue;
             if (!presents.containsKey(rel) && !instables.contains(rel) && !new File(c.racine, rel).exists())
                 locaux.put(rel, null);
         }
@@ -346,6 +426,13 @@ public class SyncDossier {
             try {
                 if (locaux.containsKey(rel)) {
                     resoudre(rel, d, locaux.remove(rel));
+                } else if (marques.contains(rel)) {
+                    if (d.optBoolean("supprime")) {
+                        marque(rel).delete();
+                        memoire.oublier(c.id, rel);
+                    } else {
+                        ecrireMarque(rel, d);
+                    }
                 } else if (d.optBoolean("supprime")) {
                     JSONObject vers = d.optJSONObject("vers");
                     if (vers != null) {
@@ -366,6 +453,10 @@ public class SyncDossier {
                         Object[] t = trouver(de.optString("dossier"), de.optString("chemin"));
                         if (t != null && deplacerLocal((Correspondance) t[0], (String) t[1], c, rel,
                                 d.optString("hash", null), version)) continue;
+                    }
+                    if (aLaDemande && !new File(c.racine, rel).exists()) {
+                        ecrireMarque(rel, d);
+                        continue;
                     }
                     telecharger(rel, d);
                 }
@@ -412,7 +503,8 @@ public class SyncDossier {
         for (Map.Entry<String, JSONObject> e : distants.entrySet()) {
             Memoire.Connu k = apres.get(e.getKey());
             JSONObject d = e.getValue();
-            boolean ok = (k != null && k.version >= d.optLong("version")) || (d.optBoolean("supprime") && k == null);
+            boolean ok = marques.contains(e.getKey()) && d.optBoolean("supprime") ? k == null
+                    : (k != null && k.version >= d.optLong("version")) || (d.optBoolean("supprime") && k == null);
             if (!ok) enRetard++;
         }
         if (enRetard == 0) memoire.avancer(c.id, reponse.optLong("seq"));

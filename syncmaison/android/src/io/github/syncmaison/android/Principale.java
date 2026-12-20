@@ -39,13 +39,14 @@ import java.util.Locale;
 
 /** Écran unique de l'application : jumelage, puis état et réglages. */
 public class Principale extends Activity {
-    static final String VERSION = "1.19.0";
-    static final int CODE = 27;
+    static final String VERSION = "1.20.0";
+    static final int CODE = 28;
     static final String ACTION_MAJ = "io.github.syncmaison.android.MAJ";
 
-    private Reglages reglages;
+    Reglages reglages;
+    private Espaces espaces;
     private boolean nuit;
-    private int cFond, cCarte, cTexte, cDiscret, cAccent;
+    int cFond, cCarte, cTexte, cDiscret, cAccent;
     private TextView tEtat, tEtatDetail;
     private LinearLayout boiteJournal, boiteBt, boiteWifi;
     private TextView tMaj;
@@ -68,7 +69,7 @@ public class Principale extends Activity {
             };
 
     // -- apparence --------------------------------------------------------------
-    private int dp(float v) {
+    int dp(float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
     }
 
@@ -85,7 +86,7 @@ public class Principale extends Activity {
         }
     }
 
-    private TextView texte(String s, float taille, int couleur, boolean gras) {
+    TextView texte(String s, float taille, int couleur, boolean gras) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(taille);
@@ -94,7 +95,7 @@ public class Principale extends Activity {
         return t;
     }
 
-    private LinearLayout carte(LinearLayout parent, String titre) {
+    LinearLayout carte(LinearLayout parent, String titre) {
         if (titre != null) {
             TextView t = texte(titre, 14, cAccent, true);
             t.setPadding(dp(12), dp(18), dp(12), dp(6));
@@ -112,7 +113,7 @@ public class Principale extends Activity {
         return c;
     }
 
-    private Button bouton(String s, boolean principal) {
+    Button bouton(String s, boolean principal) {
         Button b = new Button(this);
         b.setText(s);
         b.setAllCaps(false);
@@ -125,7 +126,7 @@ public class Principale extends Activity {
         return b;
     }
 
-    private View ligneInterrupteur(LinearLayout carte, String titre, String detail, boolean actif,
+    View ligneInterrupteur(LinearLayout carte, String titre, String detail, boolean actif,
                                    CompoundButton.OnCheckedChangeListener action) {
         LinearLayout l = new LinearLayout(this);
         l.setGravity(Gravity.CENTER_VERTICAL);
@@ -279,7 +280,7 @@ public class Principale extends Activity {
     }
 
     // -- écran de jumelage -------------------------------------------------------
-    private EditText champ(LinearLayout carte, String titre, String valeur, String indice) {
+    EditText champ(LinearLayout carte, String titre, String valeur, String indice) {
         carte.addView(texte(titre, 13, cDiscret, false));
         EditText e = new EditText(this);
         e.setText(valeur);
@@ -444,6 +445,8 @@ public class Principale extends Activity {
                 reglages.wifiSeulement(), basculer("wifi_seulement"));
 
         construireSecret(p);
+        espaces = new Espaces(this);
+        espaces.construire(p);
         construirePartage(p);
         construirePressePapier(p);
         construireDav(p);
@@ -500,7 +503,7 @@ public class Principale extends Activity {
     }
 
     // -- Wi-Fi et Bluetooth -------------------------------------------------------
-    private LinearLayout ligneBoutons(LinearLayout parent, String titre, String detail, Button... boutons) {
+    LinearLayout ligneBoutons(LinearLayout parent, String titre, String detail, Button... boutons) {
         LinearLayout l = new LinearLayout(this);
         l.setGravity(Gravity.CENTER_VERTICAL);
         l.setPadding(0, dp(8), 0, dp(8));
@@ -804,7 +807,7 @@ public class Principale extends Activity {
         });
     }
 
-    private Api apiChoisie() throws java.io.IOException {
+    Api apiChoisie() throws java.io.IOException {
         Api api = new Api(reglages.serveur(), reglages.jeton(), reglages.adresseLocale());
         api.choisir();
         return api;
@@ -1430,6 +1433,7 @@ public class Principale extends Activity {
     @Override
     protected void onActivityResult(int code, int resultat, Intent donnees) {
         super.onActivityResult(code, resultat, donnees);
+        if (espaces != null && espaces.resultat(code, resultat, donnees)) return;
         if (code == 4 && resultat == RESULT_OK) marquerWifi(wifiEnCours);
     }
 
@@ -1579,7 +1583,7 @@ public class Principale extends Activity {
         }
     }
 
-    private CompoundButton.OnCheckedChangeListener basculer(final String cle) {
+    CompoundButton.OnCheckedChangeListener basculer(final String cle) {
         return new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean actif) {
@@ -1588,6 +1592,10 @@ public class Principale extends Activity {
                 if (cle.startsWith("sync_")) majEtat();
             }
         };
+    }
+
+    void lancerSynchro() {
+        maintenant();
     }
 
     private void demanderAcces() {

@@ -9,12 +9,19 @@ public interface Memoire {
         public final long taille;
         public final long mtime;   // millisecondes
         public final long version;
+        /** Fichier « à la demande » : seule une petite marque « .enligne » est sur l'appareil. */
+        public final boolean enligne;
 
         public Connu(String hash, long taille, long mtime, long version) {
+            this(hash, taille, mtime, version, false);
+        }
+
+        public Connu(String hash, long taille, long mtime, long version, boolean enligne) {
             this.hash = hash;
             this.taille = taille;
             this.mtime = mtime;
             this.version = version;
+            this.enligne = enligne;
         }
     }
 

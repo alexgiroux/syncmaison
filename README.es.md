@@ -27,10 +27,12 @@ SyncMaison está pensado para que **nadie más que tú** pueda ver tus datos, in
 | 🔑 **Vinculación segura** | Código de 8 caracteres, válido 15 minutos, un solo uso. 10 intentos fallidos bloquean la vinculación 10 minutos. |
 | 🧱 **Anti-adivinanza** | Las claves de los dispositivos se guardan cifradas con hash (SHA-256). Tras 30 claves erróneas, la dirección se bloquea 10 minutos. |
 | 🕵️ **Cifrado de extremo a extremo** | El portapapeles, las contraseñas Wi-Fi y el Bluetooth se cifran **en tus dispositivos** con tu frase secreta (AES-128 + HMAC-SHA256). El servidor nunca la conoce. |
+| 🗄️ **Cajas fuertes cifradas de extremo a extremo** | Para tus papeles más sensibles: todo se cifra **en tus dispositivos** antes del envío (AES-256-GCM, clave derivada de tu frase con scrypt). El servidor y el NAS no ven ni los nombres, ni el contenido, ni el tamaño exacto de los archivos. Un **código de recuperación** permite reabrir la caja si olvidas la frase. |
+| 💽 **NAS cifrado** | Con un clic en la Consola Pi, toda la carpeta de SyncMaison en el NAS se cifra (gocryptfs, AES-256, nombres incluidos). Si alguien roba el NAS o sus discos, no puede leer nada. |
 | 🛡️ **Administración protegida** | La página «Servidor» solo se abre en el propio ordenador del servidor. La Consola Pi pide contraseña y código de doble factor. |
 | 🍪 **Sin cookies, sin rastreadores** | Las páginas no usan cookies publicitarias ni scripts externos, y envían cabeceras de seguridad estrictas. |
 
-💡 **Consejo:** activa el cifrado del disco de tu servidor (BitLocker en Windows, FileVault en Mac, LUKS en Linux) para proteger tus datos si roban el equipo.
+💡 **Consejo:** en Windows o Mac, activa también el cifrado del disco de tu servidor (BitLocker en Windows, FileVault en Mac, LUKS en Linux) para proteger tus datos si roban el equipo.
 
 ## Qué hace
 
@@ -43,6 +45,11 @@ SyncMaison está pensado para que **nadie más que tú** pueda ver tus datos, in
 | 📋 **Portapapeles compartido** | Copias en un dispositivo y pegas en otro. El contenido va cifrado de extremo a extremo. |
 | 📇 **Contactos y calendarios** | Servidor CardDAV/CalDAV integrado: no hace falta ningún servicio de Google ni de Apple. |
 | 🧩 **Apps y ajustes de Linux** | Una app instalada en un PC Linux se propone en los demás (con tu permiso). El tema, los atajos y las redes Wi-Fi también siguen. |
+| 👪 **Carpetas compartidas** | Una carpeta común a varios usuarios (p. ej. «Familia»), creada en la Consola Pi. |
+| 🔗 **Enlaces para compartir** | Envía un archivo a alguien sin cuenta: fecha de caducidad, contraseña y número de descargas a elegir. Un archivo de caja fuerte sigue cifrado: la clave solo está en el enlace. |
+| ☁️ **Archivos a petición** | Los archivos de una carpeta se quedan en el servidor; un pequeño archivo `.enligne` los reemplaza. Lo abres y se descarga. «Liberar espacio» hace lo contrario. |
+| ⚡ **Sincronización por bloques** | Para archivos grandes, solo viajan los trozos de 1 MiB que cambiaron. |
+| ✍️ **Editar juntos** | Abre una nota o un archivo de texto en el navegador: los miembros de una carpeta compartida escriben al mismo tiempo. |
 | 🌍 **Idiomas** | Français, English, Español. Se elige en cada app. |
 
 ### Según el dispositivo
@@ -54,6 +61,8 @@ SyncMaison está pensado para que **nadie más que tú** pueda ver tus datos, in
 | Portapapeles cifrado | ✅ | ✅ | ✅ | ✅ | ✅ (botón) |
 | Contactos y calendarios | ✅ | — | ✅ (perfil) | ✅ | ✅ (perfil) |
 | Apps, ajustes, Wi-Fi, Bluetooth | ✅ | — | — | Wi-Fi, Bluetooth | — |
+| Cajas fuertes, enlaces, carpetas compartidas | ✅ | ✅ | ✅ | ✅ | enlaces, carpetas compartidas |
+| Archivos a petición, sincronización por bloques | ✅ | ✅ | ✅ | ✅ | — |
 | Puede ser el **servidor** | ✅ (Raspberry Pi) | ✅ | ✅ (Apple silicon e Intel) | — | — |
 
 ## Dispositivos probados
@@ -180,6 +189,15 @@ En casa todo funciona sin abrir nada. Para sincronizar fuera, dos opciones:
 - **Con una dirección de Internet (Raspberry Pi)**: crea una dirección gratuita en [duckdns.org](https://www.duckdns.org), ejecuta `sudo ./activer-https.sh` en `syncmaison/serveur` para obtener un certificado Let's Encrypt y **solo después** redirige el puerto TCP **8770** de tu router al servidor.
 
 ⚠️ No abras nunca el puerto 8770 mientras HTTPS no esté activo.
+
+## Cajas fuertes y cifrado del NAS
+
+**Caja fuerte:** en la app (Linux, Windows, Mac o Android) › *Cajas fuertes cifradas* › **Crear una caja fuerte**. Elige una frase larga que no uses en ningún otro lugar y **anota el código de recuperación en papel**: sin la frase NI ese código, nadie (ni siquiera tú) podrá reabrirla. En tus otros dispositivos: *Cajas fuertes cifradas* › **Abrir**. La carpeta aparece en `Coffres/<nombre>`.
+
+**NAS cifrado (Raspberry Pi):** Consola Pi › SyncMaison › *Cifrado del NAS* › **Cifrar el NAS** (o `sudo /opt/syncmaison/chiffrer-nas.sh`). Los archivos se copian en una carpeta cifrada y se verifican uno por uno; no se borra nada. Al final:
+
+1. **Anota la clave maestra** que muestra la Consola y haz clic en «Anotada». Si la tarjeta del Pi muere, es la única forma de volver a leer tus archivos.
+2. Cuando todo funcione, borra la carpeta antigua `….avant-chiffrement` y vacía la papelera y las instantáneas del NAS, para que no quede nada sin cifrar.
 
 ## Actualizaciones
 

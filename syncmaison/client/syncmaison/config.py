@@ -107,6 +107,10 @@ class Config:
     donnees: Path = DOSSIER_DONNEES
     langue: str = ""  # "" = langue du système, sinon "fr", "en", "es"…
     empreinte: str = ""  # empreinte du certificat racine maison du serveur (vide = certificat public)
+    sync_partages: bool = True  # dossiers partagés avec la famille (créés sur le serveur)
+    dossier_partages: Path = field(default_factory=lambda: Path.home() / "Dossiers partagés")
+    a_la_demande: list[str] = field(default_factory=list)  # dossiers dont les fichiers restent sur le serveur
+    coffres: dict[str, Path] = field(default_factory=dict)  # coffre chiffré -> dossier sur cet appareil
 
     @property
     def ca(self) -> str:
@@ -140,6 +144,10 @@ class Config:
             donnees=Path(os.path.expanduser(d.get("donnees", str(DOSSIER_DONNEES)))),
             langue=str(d.get("langue", "")),
             empreinte=str(d.get("empreinte", "")),
+            sync_partages=bool(d.get("sync_partages", True)),
+            dossier_partages=Path(os.path.expanduser(d.get("dossier_partages", str(Path.home() / "Dossiers partagés")))),
+            a_la_demande=[str(x) for x in d.get("a_la_demande", [])],
+            coffres={str(k): Path(os.path.expanduser(str(v))) for k, v in d.get("coffres", {}).items()},
         )
 
 
@@ -220,9 +228,18 @@ touches_f_locales = {_b(c.touches_f_locales)}
 # Paramètres GNOME à ne pas synchroniser (en plus de la liste par défaut).
 parametres_exclus = [{", ".join(_q(x) for x in c.parametres_exclus)}]
 
+# Dossiers partagés avec d'autres utilisateurs du serveur (ex. « Famille »).
+sync_partages = {_b(c.sync_partages)}
+dossier_partages = {_q(c.dossier_partages)}
+# Fichiers « à la demande » : ces dossiers ne téléchargent un fichier que quand tu l'ouvres.
+a_la_demande = [{", ".join(_q(x) for x in c.a_la_demande)}]
+
 [dossiers]
 # "auto" = le dossier normal d'Ubuntu, "non" = pas synchronisé, ou un chemin.
-""" + "".join(f"{i} = {_q(v)}\n" for i, v in reglages.items())
+""" + "".join(f"{i} = {_q(v)}\n" for i, v in reglages.items()) + """
+[coffres]
+# Coffres chiffrés ouverts sur cet appareil -> leur dossier. La clé est dans le trousseau du système.
+""" + "".join(f"{_q(i)} = {_q(v)}\n" for i, v in c.coffres.items())
     chemin.parent.mkdir(parents=True, exist_ok=True)
     tmp = chemin.with_suffix(".tmp")
     tmp.write_text(texte)

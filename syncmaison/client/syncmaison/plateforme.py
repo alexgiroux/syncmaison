@@ -170,3 +170,17 @@ def surveiller_presse_papier(dossier: Path, arret: threading.Event | None = None
                 log.debug("Presse-papier : %s", e)
             arret.wait(1)
     threading.Thread(target=boucle, name="presse-papier-systeme", daemon=True).start()
+
+
+def commande_syncmaison() -> list[str]:
+    """Comment relancer SyncMaison (pour l'association des fichiers « .enligne » et les scripts)."""
+    import shutil
+    if getattr(sys, "frozen", False):
+        return [sys.executable]
+    if SYSTEME == "linux" and shutil.which("syncmaison"):
+        return [shutil.which("syncmaison")]
+    py = sys.executable
+    if SYSTEME == "windows" and Path(py).with_name("pythonw.exe").exists():
+        py = str(Path(py).with_name("pythonw.exe"))
+    dossier = str(Path(__file__).resolve().parent.parent)
+    return [py, "-c", f"import sys; sys.path.insert(0, r'{dossier}'); from syncmaison.principal import main; main()"]

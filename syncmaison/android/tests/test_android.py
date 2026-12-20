@@ -15,8 +15,7 @@ CLASSES = os.environ.get("CLASSES_ANDROID")
 ANDROID_JAR = os.environ.get("ANDROID_JAR", "")
 
 
-@unittest.skipUnless(CLASSES, "CLASSES_ANDROID non défini")
-class TestAndroid(Banc):
+class BancAndroid(Banc):
     def setUp(self):
         super().setUp()
         import syncmaison_serveur as srv
@@ -39,6 +38,9 @@ class TestAndroid(Banc):
         t = time.time() - 60
         os.utime(p, (t, t))
 
+
+@unittest.skipUnless(CLASSES, "CLASSES_ANDROID non défini")
+class TestAndroid(BancAndroid):
     def test_aller_retour_conflit_suppression(self):
         # PC -> téléphone
         self.toucher(self.racine("bureau") / "notes" / "liste épicerie.txt", "lait")
@@ -256,3 +258,171 @@ class TestAndroidCertificatMaison(unittest.TestCase):
     def test_mauvaise_empreinte(self):
         r = self.java(self.srv.creer_code(self.cfg, "tel"), "00" * 32)
         self.assertNotEqual(r.returncode, 0)
+
+
+@unittest.skipUnless(CLASSES, "CLASSES_ANDROID non défini")
+class TestAndroid118(BancAndroid):
+    """Coffres, fichiers à la demande, synchro par morceaux et dossiers partagés (app 1.20)."""
+
+    def java(self, *args):
+        env = {**os.environ, "JAVA_TOOL_OPTIONS": "", "_JAVA_OPTIONS": ""}
+        r = subprocess.run(["java", "-cp", f"{CLASSES}:{ANDROID_JAR}", *args], capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_format_coffre_identique_au_pc(self):
+        import json
+        import secrets
+        from syncmaison import coffre
+        t = Path(self.tmp.name)
+        # coffre créé sur Android, ouvert sur le PC (phrase et code de secours) et inversement
+        ident, objet, k, secours = json.loads(self.java("OutilCoffre", "creer", "Papiers é", "une phrase assez longue",
+                                                        "16384"))
+        self.assertEqual(coffre.ouvrir_coffre(ident, objet.encode(), phrase="une phrase assez longue"), coffre.deb64(k))
+        self.assertEqual(coffre.ouvrir_coffre(ident, objet.encode(), secours=secours), coffre.deb64(k))
+        self.assertEqual(coffre.nom_coffre(ident, objet.encode(), coffre.deb64(k)), "Papiers é")
+        ident2, objet2, k2, secours2 = coffre.creer_coffre("Banque", "autre phrase longue")
+        (t / "objet").write_bytes(objet2)
+        self.assertEqual(self.java("OutilCoffre", "ouvrir", ident2, str(t / "objet"), "autre phrase longue").split(),
+                         [coffre.b64(k2), "Banque"])
+        self.assertEqual(self.java("OutilCoffre", "ouvrir", ident2, str(t / "objet"), "-", secours2.lower()).split()[0],
+                         coffre.b64(k2))
+        env = {**os.environ, "JAVA_TOOL_OPTIONS": "", "_JAVA_OPTIONS": ""}
+        r = subprocess.run(["java", "-cp", f"{CLASSES}:{ANDROID_JAR}", "OutilCoffre", "ouvrir", ident2, str(t / "objet"),
+                            "mauvaise phrase!!"], capture_output=True, text=True, env=env)
+        self.assertNotEqual(r.returncode, 0)
+        # noms, méta et contenu (plusieurs tailles, dont des multiples exacts des morceaux)
+        kb = secrets.token_bytes(32)
+        cle = coffre.CleCoffre(kb)
+        self.assertEqual(self.java("OutilCoffre", "ident", coffre.b64(kb), "Dossier/Été.txt").strip(),
+                         cle.ident("Dossier/Été.txt"))
+        i = cle.ident("a/b.txt")
+        m = self.java("OutilCoffre", "meta", coffre.b64(kb), i, json.dumps({"c": "a/b.txt", "h": "ab", "m": 12.5, "t": 3}))
+        self.assertEqual(cle.dechiffrer_meta(i, m.strip())["h"], "ab")
+        m2 = cle.chiffrer_meta(i, {"c": "a/b.txt", "h": "cd", "m": None, "t": 3})
+        self.assertEqual(json.loads(self.java("OutilCoffre", "demeta", coffre.b64(kb), i, m2))["h"], "cd")
+        for n in (0, 1, 65536 - 8, 65536, 65536 * 2 - 8, 300001):
+            d = secrets.token_bytes(n)
+            (t / "clair").write_bytes(d)
+            self.java("OutilCoffre", "chiffrer", coffre.b64(kb), i, str(t / "clair"), str(t / "chiffre"))
+            cle.dechiffrer(t / "chiffre", t / "pc", i)
+            self.assertEqual((t / "pc").read_bytes(), d, n)
+            cle.chiffrer(t / "clair", t / "chiffre2", i)
+            self.java("OutilCoffre", "dechiffrer", coffre.b64(kb), i, str(t / "chiffre2"), str(t / "and"))
+            self.assertEqual((t / "and").read_bytes(), d, n)
+            self.assertEqual((t / "chiffre").stat().st_size, (t / "chiffre2").stat().st_size)
+
+    def test_coffre_pc_et_telephone(self):
+        import secrets
+        from syncmaison import coffre, fichiers
+        t = Path(self.tmp.name)
+        k = secrets.token_bytes(32)
+        ident = "coffre-" + "a" * 16
+        api_b = self.pc["bureau"][0].api
+        api_b.ecrire_objet("coffres", ident, 0, b'{"v":1}')
+        racine_pc = t / "bureau" / "Coffre"
+        racine_pc.mkdir()
+        sd = fichiers.SyncDossier(coffre.ApiCoffre(api_b, coffre.CleCoffre(k), t / "tmp"), self.pc["bureau"][0].etat,
+                                  ident, racine_pc, "bureau")
+        tel = t / "tel" / "Coffres" / "Papiers"
+        tel.mkdir(parents=True)
+        self.toucher(racine_pc / "Banque" / "relevé.txt", "solde secret 1234")
+        sd.synchroniser()
+        self.android(ident, ident, "", tel, "--coffre=" + coffre.b64(k))
+        self.assertEqual((tel / "Banque" / "relevé.txt").read_text(), "solde secret 1234")
+        p = tel / "du téléphone.txt"
+        p.write_text("photo du passeport")
+        self.vieillir(p)
+        self.android(ident, ident, "", tel, "--coffre=" + coffre.b64(k))
+        sd.synchroniser()
+        self.assertEqual((racine_pc / "du téléphone.txt").read_text(), "photo du passeport")
+        tout = b"".join(f.read_bytes() for f in self.cfg.stockage.rglob("*") if f.is_file())
+        noms = " ".join(str(f) for f in self.cfg.stockage.rglob("*"))
+        for secret in (b"solde", b"passeport"):
+            self.assertNotIn(secret, tout)
+        self.assertNotIn("Banque", noms)
+        self.assertNotIn("phone", noms)
+        # suppression sur le téléphone -> supprimé sur le PC
+        p.unlink()
+        self.android(ident, ident, "", tel, "--coffre=" + coffre.b64(k))
+        sd.synchroniser()
+        self.assertFalse((racine_pc / "du téléphone.txt").exists())
+        # mauvaise clé : rien n'est appliqué (entrées illisibles ignorées)
+        autre = t / "tel" / "Autre"
+        autre.mkdir()
+        self.android(ident, ident, "", autre, "--coffre=" + coffre.b64(secrets.token_bytes(32)))
+        self.assertEqual(list(autre.iterdir()), [])
+
+    def test_a_la_demande(self):
+        doc = self.tel["Documents"]
+        self.toucher(self.racine("bureau") / "gros" / "film.txt", "contenu du film")
+        self.sync("bureau")
+        self.android("documents", "documents", "", doc, "--demande")
+        self.assertFalse((doc / "gros" / "film.txt").exists())
+        marque = doc / "gros" / "film.txt.enligne"
+        self.assertTrue(marque.exists())
+        self.assertIn('"syncmaison": "en-ligne"', marque.read_text())
+        # rien ne doit partir vers le serveur au tour suivant
+        self.android("documents", "documents", "", doc, "--demande")
+        self.sync("bureau")
+        self.assertTrue((self.racine("bureau") / "gros" / "film.txt").exists())
+        # ouvrir (télécharger), puis libérer
+        self.android("documents", "documents", "", doc, "--demande", "--rapatrier=gros/film.txt")
+        self.assertEqual((doc / "gros" / "film.txt").read_text(), "contenu du film")
+        self.assertFalse(marque.exists())
+        self.android("documents", "documents", "", doc, "--demande")
+        out = self.android("documents", "documents", "", doc, "--demande", "--liberer=gros/film.txt")
+        self.assertIn("libere true", out)
+        self.assertFalse((doc / "gros" / "film.txt").exists())
+        self.assertTrue(marque.exists())
+        # modifié ailleurs : la marque suit ; supprimer la marque = supprimer partout
+        self.toucher(self.racine("bureau") / "gros" / "film.txt", "nouvelle version")
+        self.sync("bureau")
+        self.android("documents", "documents", "", doc, "--demande")
+        self.assertTrue(marque.exists())
+        marque.unlink()
+        self.android("documents", "documents", "", doc, "--demande")
+        self.sync("bureau")
+        self.assertFalse((self.racine("bureau") / "gros" / "film.txt").exists())
+
+    def test_morceaux(self):
+        import os as _os
+        doc = self.tel["Documents"]
+        gros = self.racine("bureau") / "disque.img"
+        d = bytearray(_os.urandom(6 * 1024 * 1024))
+        gros.write_bytes(d)
+        self.vieillir(gros)
+        self.sync("bureau")
+        self.android("documents", "documents", "", doc)
+        self.assertEqual((doc / "disque.img").read_bytes(), d)
+        # le téléphone change un bloc : seul ce bloc voyage (le serveur reconstruit et vérifie l'empreinte)
+        d[3 * 1024 * 1024 + 5] ^= 0xff
+        (doc / "disque.img").write_bytes(d)
+        self.vieillir(doc / "disque.img")
+        out = self.android("documents", "documents", "", doc)
+        self.assertIn("↑", out)
+        self.sync("bureau")
+        self.assertEqual(gros.read_bytes(), d)
+        # le PC change un autre bloc : le téléphone ne télécharge que lui
+        d[100] ^= 0xff
+        gros.write_bytes(d)
+        self.toucher_mtime(gros)
+        self.sync("bureau")
+        self.android("documents", "documents", "", doc)
+        self.assertEqual((doc / "disque.img").read_bytes(), d)
+
+    def toucher_mtime(self, p):
+        Banc.horloge = getattr(Banc, "horloge", time.time() - 100000) + 10
+        os.utime(p, (Banc.horloge, Banc.horloge))
+
+    def test_dossier_partage(self):
+        import syncmaison_serveur as srv
+        srv.ajouter_utilisateur(self.cfg, "marie") if hasattr(srv, "ajouter_utilisateur") else None
+        ident = srv.creer_partage(self.cfg, "Famille", [self.cfg.utilisateur_principal])
+        fam = Path(self.tmp.name) / "tel" / "Dossiers partagés" / "Famille"
+        fam.mkdir(parents=True)
+        p = fam / "liste.txt"
+        p.write_text("pain")
+        self.vieillir(p)
+        self.android(ident, ident, "", fam)
+        self.assertEqual((self.cfg.racine / srv.DOSSIER_PARTAGES / "Famille" / "liste.txt").read_text(), "pain")

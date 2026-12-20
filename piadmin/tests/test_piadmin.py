@@ -160,6 +160,38 @@ class TestConsole(unittest.TestCase):
         self.assertNotIn("portable", json.loads((self.tmp / "sm" / "appareils.json").read_text()).values())
         self.assertEqual(self.req("POST", "/api/syncmaison/retirer", {"nom": "portable"}, ck, csrf)[0], 404)
 
+    def test_syncmaison_partages(self):
+        ck, csrf = self.connecter()
+        (self.tmp / "nas").mkdir(exist_ok=True)
+        s, d, _ = self.req("POST", "/api/syncmaison/partage/creer", {"nom": "Famille", "membres": ["principal"]}, ck, csrf)
+        self.assertEqual(s, 200, d)
+        ident = d["id"]
+        self.assertTrue((self.tmp / "synchronisation" / "Dossiers partagés" / "Famille").is_dir())
+        etat = self.req("GET", "/api/syncmaison", cookie=ck)[1]
+        self.assertTrue(etat["partages_possibles"])
+        self.assertEqual([(p["nom"], p["membres"]) for p in etat["partages"]], [("Famille", ["principal"])])
+        self.assertEqual(self.req("POST", "/api/syncmaison/partage/creer", {"nom": "a/b", "membres": []}, ck, csrf)[0], 409)
+        self.assertEqual(self.req("POST", "/api/syncmaison/partage/creer", {"nom": "X", "membres": "principal"}, ck, csrf)[0], 400)
+        s, d, _ = self.req("POST", "/api/syncmaison/partage/membres", {"id": ident, "membres": []}, ck, csrf)
+        self.assertEqual(s, 200, d)
+        self.assertEqual(d["partages"][0]["membres"], [])
+        self.assertEqual(self.req("POST", "/api/syncmaison/partage/membres", {"id": ident, "membres": ["inconnu"]}, ck, csrf)[0], 409)
+        self.assertEqual(self.req("POST", "/api/syncmaison/partage/retirer", {"id": ident}, ck, csrf)[0], 200)
+        self.assertEqual(self.req("POST", "/api/syncmaison/partage/retirer", {"id": ident}, ck, csrf)[0], 404)
+        self.assertTrue((self.tmp / "synchronisation" / "Dossiers partagés" / "Famille").is_dir())  # rien d'effacé
+        self.assertEqual(self.req("POST", "/api/syncmaison/partage/autre", {}, ck, csrf)[0], 404)
+
+    def test_syncmaison_chiffrement(self):
+        ck, csrf = self.connecter()
+        s, d, _ = self.req("GET", "/api/syncmaison/chiffrement", cookie=ck)
+        self.assertEqual(s, 200, d)
+        self.assertEqual(d, {"disponible": False})  # pas de chiffrer-nas.sh dans ce faux /opt/syncmaison
+        self.assertEqual(self.req("POST", "/api/syncmaison/chiffrer-nas", {}, ck, csrf)[0], 409)
+        maitre = self.tmp / "sm" / "nas-cle-maitre.txt"
+        maitre.write_text("abcd-1234\n")
+        self.assertEqual(self.req("POST", "/api/syncmaison/cle-notee", {}, ck, csrf)[0], 200)
+        self.assertFalse(maitre.exists())
+
     def test_syncmaison_utilisateurs(self):
         ck, csrf = self.connecter()
         (self.tmp / "nas").mkdir(exist_ok=True)
@@ -338,7 +370,7 @@ class TestConsole(unittest.TestCase):
         s, d, _ = self.req("POST", "/api/mises-a-jour/installer",
                            {"type": "console", "fichier": m["console"]["zip"]["fichier"]}, ck, csrf)
         self.assertIn('VERSION = "9.9.0"', (console / "piadmin.py").read_text())
-        self.assertIn('VERSION = "1.11.0"', (t / "opt-piadmin.ancien" / "piadmin.py").read_text())
+        self.assertIn('VERSION = "1.12.0"', (t / "opt-piadmin.ancien" / "piadmin.py").read_text())
         # SyncMaison : le service ne démarre pas ici, donc l'ancienne version doit revenir
         s, d, _ = self.req("POST", "/api/mises-a-jour/installer",
                            {"type": "syncmaison", "fichier": m["syncmaison"]["zip"]["fichier"]}, ck, csrf)

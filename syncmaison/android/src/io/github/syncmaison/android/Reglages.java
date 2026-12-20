@@ -62,8 +62,63 @@ public class Reglages {
         return "Appareil photo " + appareil() + "/";
     }
 
+    // -- dossiers partagés, coffres, fichiers à la demande (1.20) -------------------------
+    public boolean syncPartages() { return p.getBoolean("sync_partages", true); }
+
+    /** Les nouveaux fichiers de ce dossier restent sur le serveur (petite marque « .enligne » ici). */
+    public boolean aLaDemande(String id) { return p.getBoolean("demande_" + id, false); }
+
+    public static File dossierPartages() {
+        return new File(Environment.getExternalStorageDirectory(), "Dossiers partagés");
+    }
+
+    public static File dossierCoffres() {
+        return new File(Environment.getExternalStorageDirectory(), "Coffres");
+    }
+
+    /** Nom sans caractère interdit (comme espaces.nom_sur du PC). */
+    public static String nomSur(String nom) {
+        String s = nom.replaceAll("[\\\\/:*?\"<>|\\x00]", "-").trim();
+        while (s.endsWith(".")) s = s.substring(0, s.length() - 1).trim();
+        return s.isEmpty() ? "Dossier" : s;
+    }
+
+    /** Dernière liste des dossiers partagés reçue du Pi : [{id, nom, membres}]. */
+    public org.json.JSONArray partages() {
+        try {
+            return new org.json.JSONArray(p.getString("partages", "[]"));
+        } catch (org.json.JSONException e) {
+            return new org.json.JSONArray();
+        }
+    }
+
+    /** Coffres ouverts sur ce téléphone : {id: {nom, cle (chiffrée par le Keystore)}}. */
+    public org.json.JSONObject coffres() {
+        try {
+            return new org.json.JSONObject(p.getString("coffres", "{}"));
+        } catch (org.json.JSONException e) {
+            return new org.json.JSONObject();
+        }
+    }
+
     public List<Correspondance> correspondances() {
         List<Correspondance> l = new ArrayList<>();
+        if (syncPartages()) {
+            org.json.JSONArray ps = partages();
+            for (int i = 0; i < ps.length(); i++) {
+                org.json.JSONObject o = ps.optJSONObject(i);
+                if (o == null || !o.optString("id").startsWith("partage-")) continue;
+                l.add(new Correspondance(o.optString("id"), o.optString("id"), "",
+                        new File(dossierPartages(), nomSur(o.optString("nom", o.optString("id"))))));
+            }
+        }
+        org.json.JSONObject cs = coffres();
+        java.util.Iterator<String> it = cs.keys();
+        while (it.hasNext()) {
+            String id = it.next();
+            org.json.JSONObject o = cs.optJSONObject(id);
+            if (o != null) l.add(new Correspondance(id, id, "", new File(dossierCoffres(), nomSur(o.optString("nom", id)))));
+        }
         boolean camera = actif(CAMERA);
         for (String[] d : DOSSIERS) {
             if (!actif(d[0])) continue;

@@ -106,8 +106,11 @@ class Client:
         self.journal = GestionnaireJournal()
         logging.getLogger("syncmaison").addHandler(self.journal)
 
-    def sync_fichiers(self):
-        fichiers.synchroniser_tous(self.api, self.etat_fichiers, self.config.dossiers, self.config.nom_appareil)
+    def sync_fichiers(self, rafraichir=False):
+        from .espaces import dossiers_complets
+        dossiers, apis = dossiers_complets(self.config, self.api, rafraichir)
+        fichiers.synchroniser_tous(self.api, self.etat_fichiers, dossiers, self.config.nom_appareil,
+                                   set(self.config.a_la_demande), apis)
 
     def sync_reste(self):
         for nom, module in (("apps", self.apps), (T("paramètres"), self.parametres), ("Wi-Fi", self.wifi), ("Bluetooth", self.bluetooth)):
@@ -141,7 +144,7 @@ class Client:
     def un_tour(self, tout: bool):
         ecrire_statut(etat="synchronisation", pid=os.getpid(), version=__version__)
         mode = self.api.choisir()
-        self.sync_fichiers()
+        self.sync_fichiers(rafraichir=tout)
         if tout:
             self.sync_reste()
             self.verifier_maj()
@@ -163,6 +166,12 @@ class Client:
                     self.reveil.set()
                 time.sleep(1)
         threading.Thread(target=surveiller_demande, daemon=True).start()
+        try:  # double-clic sur un fichier « .enligne » : SyncMaison le télécharge et l'ouvre
+            from .espaces import associer_en_ligne
+            from .plateforme import commande_syncmaison
+            associer_en_ligne(commande_syncmaison())
+        except Exception as e:
+            log.debug("Association des fichiers .enligne : %s", e)
         from .presse_papier import DOSSIER as DOSSIER_PP
         drapeau = DOSSIER_PP / "actif"  # l'extension GNOME ne lit le presse-papier que s'il existe
         if self.config.sync_presse_papier and self.config.phrase_wifi:
@@ -200,6 +209,98 @@ class Client:
             self.reveil.wait(attente)
 
 
+def commandes_espaces(args, config: Config):
+    from pathlib import Path
+    from . import espaces
+    api = creer_api(config, 60)
+    notifier_fin = getattr(args, "notifier", False)
+
+    def dire(titre, texte):
+        print(texte)
+        if notifier_fin:
+            notifier(titre, texte)
+    try:
+        c = args.commande
+        if c in ("ouvrir", "ouvrir-sans-lancer"):
+            p = espaces.rapatrier(config, api, Path(args.fichier), ouvrir=c == "ouvrir")
+            if c == "ouvrir-sans-lancer":
+                dire("SyncMaison", T(f"« {p.name} » est maintenant sur cet appareil."))
+        elif c == "liberer":
+            api.choisir()
+            n = espaces.liberer(config, api, Path(args.fichier))
+            dire("SyncMaison", T(f"{n} fichier(s) libéré(s) : ils restent sur le serveur (double-clic pour les rouvrir)."))
+        elif c == "editer":
+            espaces.editer(config, api, Path(args.fichier))
+        elif c == "lien":
+            api.choisir()
+            mdp = getpass.getpass(T("Mot de passe du lien : ")) if args.mot_de_passe else None
+            d = espaces.creer_lien(config, api, Path(args.fichier), args.jours, mdp, args.max)
+            try:
+                from .plateforme import ecrire_presse_papier
+                ecrire_presse_papier(d["url"])
+                copie = T(" (copié)")
+            except Exception:
+                copie = ""
+            dire(T("Lien de partage") + copie, d["url"])
+        elif c == "liens":
+            api.choisir()
+            for lien in api.liens():
+                fin = time.strftime("%Y-%m-%d", time.localtime(lien["expire"]))
+                print(f"{lien['id']}  {lien['dossier']}/{lien['chemin'] or '.'}  {T('jusqu’au')} {fin}  "
+                      f"{T('téléchargements')} {lien['nb']}{'/' + str(lien['max']) if lien['max'] else ''}"
+                      f"{'  🔒' if lien['mot_de_passe'] else ''}")
+        elif c == "lien-retirer":
+            api.choisir()
+            print(T("Lien désactivé.") if api.retirer_lien(args.id) else T("Lien introuvable."))
+        elif c == "a-la-demande":
+            ids = set(config.a_la_demande)
+            (ids.add if args.etat == "oui" else ids.discard)(args.dossier)
+            config.a_la_demande = sorted(ids)
+            sauver(config)
+            print(T("Réglé. Pour libérer l'espace des fichiers déjà là : syncmaison liberer <dossier>."))
+        elif c == "partages":
+            api.choisir()
+            for p in espaces.partages(api):
+                print(f"{p['nom']}  ({', '.join(p['membres'])})  -> {config.dossier_partages / espaces.nom_sur(p['nom'])}")
+        elif c == "coffres":
+            api.choisir()
+            from . import coffre
+            for ident, objet in espaces.coffres_du_serveur(api).items():
+                k = coffre.lire_cle(ident)
+                nom = coffre.nom_coffre(ident, objet, k) if k else T("(verrouillé ici)")
+                print(f"{ident}  {nom}  {config.coffres.get(ident, '')}")
+        elif c == "coffre-creer":
+            api.choisir()
+            phrase = getpass.getpass(T("Phrase du coffre (10 caractères ou plus) : "))
+            if getpass.getpass(T("Encore une fois : ")) != phrase:
+                raise SystemExit(T("Les deux phrases sont différentes."))
+            ident, secours = espaces.creer_coffre(config, api, args.nom, phrase)
+            print(T("Coffre créé :"), config.coffres[ident])
+            print(T("\nCODE DE SECOURS (note-le sur papier, il ne sera plus affiché) :\n\n    ") + secours +
+                  T("\n\nSans la phrase NI ce code, personne (pas même toi) ne pourra lire le coffre."))
+        elif c == "coffre-ouvrir":
+            api.choisir()
+            if args.secours:
+                nom = espaces.ouvrir_coffre(config, api, args.id, secours=input(T("Code de secours : ")))
+            else:
+                nom = espaces.ouvrir_coffre(config, api, args.id, phrase=getpass.getpass(T("Phrase du coffre : ")))
+            print(T(f"Coffre « {nom} » ouvert : {config.coffres[args.id]}"))
+        elif c == "coffre-verrouiller":
+            espaces.verrouiller_coffre(config, args.id)
+            print(T("Coffre verrouillé sur cet appareil."))
+    except SystemExit:
+        raise
+    except Exception as e:
+        dire("SyncMaison", T(f"Erreur : {e}"))
+        raise SystemExit(1)
+    if notifier_fin is False and args.commande in ("ouvrir", "liberer", "coffre-creer", "coffre-ouvrir",
+                                                   "a-la-demande", "coffre-verrouiller"):
+        try:
+            (DOSSIER_DONNEES / "maintenant").touch()
+        except OSError:
+            pass
+
+
 def main(argv=None):
     if argv is None and len(sys.argv) == 1:  # double-clic sur l'appli (Windows, macOS) : la fenêtre
         argv = ["fenetre"]
@@ -218,6 +319,34 @@ def main(argv=None):
     sous.add_parser("contacts-calendriers", help="ajouter (ou retirer) le compte SyncMaison dans GNOME")
     sous.add_parser("android-presse-papier",
                     help="donner au téléphone/à la tablette branché en USB la permission du presse-papier auto")
+    for nom, aide in (("ouvrir", "télécharger un fichier « à la demande » (.enligne) et l'ouvrir"),
+                      ("ouvrir-sans-lancer", "télécharger un fichier « à la demande » et le garder ici"),
+                      ("liberer", "libérer l'espace : le fichier (ou le dossier) reste seulement sur le serveur"),
+                      ("editer", "modifier un fichier texte à plusieurs, dans le navigateur")):
+        x = sous.add_parser(nom, help=aide)
+        x.add_argument("fichier")
+        x.add_argument("--notifier", action="store_true", help=argparse.SUPPRESS)
+    li = sous.add_parser("lien", help="créer un lien de partage pour un fichier ou un dossier")
+    li.add_argument("fichier")
+    li.add_argument("--jours", type=int, default=7)
+    li.add_argument("--mot-de-passe", action="store_true", help="demander un mot de passe pour ouvrir le lien")
+    li.add_argument("--max", type=int, default=0, help="nombre de téléchargements permis (0 = sans limite)")
+    li.add_argument("--notifier", action="store_true", help=argparse.SUPPRESS)
+    sous.add_parser("liens", help="liste tes liens de partage")
+    lr = sous.add_parser("lien-retirer", help="désactiver un lien de partage")
+    lr.add_argument("id")
+    ad = sous.add_parser("a-la-demande", help="fichiers à la demande pour un dossier (ex. videos, partage-famille)")
+    ad.add_argument("dossier")
+    ad.add_argument("etat", choices=["oui", "non"])
+    sous.add_parser("partages", help="dossiers partagés auxquels tu as accès")
+    sous.add_parser("coffres", help="liste les coffres chiffrés")
+    cc = sous.add_parser("coffre-creer", help="créer un coffre chiffré de bout en bout")
+    cc.add_argument("nom")
+    co = sous.add_parser("coffre-ouvrir", help="ouvrir un coffre sur cet appareil (phrase ou code de secours)")
+    co.add_argument("id")
+    co.add_argument("--secours", action="store_true", help="utiliser le code de secours")
+    cv = sous.add_parser("coffre-verrouiller", help="oublier la clé du coffre sur cet appareil")
+    cv.add_argument("id")
     pa = sous.add_parser("partage", help="Internet mobile (Bluetooth + point d'accès)")
     pa.add_argument("action", nargs="?", default="allumer",
                     choices=["allumer", "eteindre", "basculer", "info", "connecter-auto"])
@@ -256,6 +385,9 @@ def main(argv=None):
         if action == "basculer":
             action = "eteindre" if _etat().get("actif") else "allumer"
         raise SystemExit(partage(action.upper(), config.phrase_wifi))
+    if args.commande in ("ouvrir", "ouvrir-sans-lancer", "liberer", "editer", "lien", "liens", "lien-retirer",
+                         "a-la-demande", "partages", "coffres", "coffre-creer", "coffre-ouvrir", "coffre-verrouiller"):
+        return commandes_espaces(args, config)
     if args.commande == "etat":
         print(T(f"Serveur : {config.serveur} (à la maison : {config.adresse_locale})\nCe PC : {config.nom_appareil}"))
         for k, v in config.dossiers.items():

@@ -1,0 +1,135 @@
+<!doctype html><html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow"><title>SyncMaison : fichier partagé</title>
+<style>
+:root{--f:#fafafa;--c:#fff;--t:#222;--g:#666;--b:#3584e4}
+@media(prefers-color-scheme:dark){:root{--f:#1e1e1e;--c:#2a2a2a;--t:#eee;--g:#aaa}}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--f);color:var(--t)}
+main{max-width:40em;margin:0 auto;padding:1.5em 1em}.carte{background:var(--c);border-radius:14px;padding:1.2em;margin:1em 0;box-shadow:0 1px 3px #0002}
+h1{font-size:1.3em;word-break:break-word}button,a.b{background:var(--b);color:#fff;border:0;border-radius:2em;padding:.7em 1.4em;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+input{font:inherit;padding:.6em;border:1px solid #8886;border-radius:10px;width:100%;background:var(--c);color:var(--t);margin:.5em 0}
+.g,small{color:var(--g)}ul{list-style:none;padding:0}li{display:flex;gap:.6em;padding:.55em 0;border-bottom:1px solid #8883;align-items:center}
+li a{color:var(--b);text-decoration:none;word-break:break-all}li span{margin-left:auto;white-space:nowrap}.err{color:#e01b24}
+.barre{height:8px;background:#8883;border-radius:4px;overflow:hidden;margin-top:.8em}.barre div{height:100%;background:var(--b);width:0}
+</style>
+<main>
+<div class="carte"><h1 id="titre">…</h1><p id="info" class="g"></p>
+<div id="mdp" hidden><p>Ce lien est protégé par un mot de passe.</p><input id="champ" type="password" autocomplete="off">
+<button id="b-mdp">Ouvrir</button></div>
+<div id="contenu"></div><div class="barre" id="barre" hidden><div></div></div><p id="err" class="err"></p></div>
+<p class="g"><small id="pied">🔒 Partagé depuis un serveur SyncMaison personnel, à la maison : pas de nuage, pas d'abonnement.</small></p>
+</main>
+<script>
+"use strict";
+const TR = {
+en: {"Ce lien est protégé par un mot de passe.": "This link is protected by a password.", "Ouvrir": "Open", "Télécharger": "Download",
+  "Mot de passe incorrect.": "Wrong password.", "Ce lien a expiré ou n'existe pas.": "This link has expired or does not exist.",
+  "Disponible jusqu'au": "Available until", "téléchargement(s) restant(s)": "download(s) left", "fichiers": "files",
+  "Fichier chiffré de bout en bout : il est déchiffré ici, dans ton navigateur.": "End-to-end encrypted file: it is decrypted here, in your browser.",
+  "Lien incomplet : la clé (après #) manque.": "Incomplete link: the key (after #) is missing.", "Déchiffrement…": "Decrypting…",
+  "Fichier abîmé ou clé incorrecte.": "Damaged file or wrong key.", "Dossier partagé": "Shared folder", "Fichier partagé": "Shared file",
+  "🔒 Partagé depuis un serveur SyncMaison personnel, à la maison : pas de nuage, pas d'abonnement.": "🔒 Shared from a personal SyncMaison server, at home: no cloud, no subscription."},
+es: {"Ce lien est protégé par un mot de passe.": "Este enlace está protegido con contraseña.", "Ouvrir": "Abrir", "Télécharger": "Descargar",
+  "Mot de passe incorrect.": "Contraseña incorrecta.", "Ce lien a expiré ou n'existe pas.": "Este enlace ha caducado o no existe.",
+  "Disponible jusqu'au": "Disponible hasta el", "téléchargement(s) restant(s)": "descarga(s) restante(s)", "fichiers": "archivos",
+  "Fichier chiffré de bout en bout : il est déchiffré ici, dans ton navigateur.": "Archivo cifrado de extremo a extremo: se descifra aquí, en tu navegador.",
+  "Lien incomplet : la clé (après #) manque.": "Enlace incompleto: falta la clave (después de #).", "Déchiffrement…": "Descifrando…",
+  "Fichier abîmé ou clé incorrecte.": "Archivo dañado o clave incorrecta.", "Dossier partagé": "Carpeta compartida", "Fichier partagé": "Archivo compartido",
+  "🔒 Partagé depuis un serveur SyncMaison personnel, à la maison : pas de nuage, pas d'abonnement.": "🔒 Compartido desde un servidor SyncMaison personal, en casa: sin nube, sin suscripción."}
+}[(navigator.language || "fr").slice(0, 2)] || {};
+const T = t => TR[t] || t, $ = id => document.getElementById(id);
+for (const e of document.querySelectorAll("p,small,button")) if (TR[e.textContent.trim()]) e.textContent = TR[e.textContent.trim()];
+const base = location.pathname.replace(/\/+$/, "");
+const frag = new URLSearchParams(location.hash.slice(1));
+const deb64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const cle = frag.get("k"), nomChiffre = frag.get("n") ? new TextDecoder().decode(deb64(frag.get("n"))) : "";
+const taille = o => o > 1e9 ? (o / 1e9).toFixed(1) + " Go" : o > 1e6 ? (o / 1e6).toFixed(1) + " Mo" : Math.ceil(o / 1e3) + " ko";
+
+function afficher(d) {
+  $("mdp").hidden = true;
+  const fin = new Date(d.expire * 1000).toLocaleDateString();
+  $("info").textContent = `${T("Disponible jusqu'au")} ${fin}` + (d.restants != null ? ` · ${d.restants} ${T("téléchargement(s) restant(s)")}` : "");
+  const c = $("contenu"); c.replaceChildren();
+  if (d.dossier_entier) {
+    $("titre").textContent = d.nom || T("Dossier partagé");
+    const ul = document.createElement("ul");
+    for (const f of d.fichiers) {
+      const li = document.createElement("li");
+      li.append(Object.assign(document.createElement("a"), {textContent: f.chemin, href: `${base}/fichier?t=${encodeURIComponent(d.ticket)}&chemin=${encodeURIComponent(f.chemin)}`}),
+                Object.assign(document.createElement("span"), {textContent: taille(f.taille), className: "g"}));
+      ul.append(li);
+    }
+    c.append(Object.assign(document.createElement("p"), {textContent: d.fichiers.length + " " + T("fichiers"), className: "g"}), ul);
+    return;
+  }
+  if (d.chiffre) {
+    $("titre").textContent = nomChiffre || T("Fichier partagé");
+    c.append(Object.assign(document.createElement("p"), {textContent: T("Fichier chiffré de bout en bout : il est déchiffré ici, dans ton navigateur."), className: "g"}));
+    if (!cle) { $("err").textContent = T("Lien incomplet : la clé (après #) manque."); return; }
+    const b = Object.assign(document.createElement("button"), {textContent: T("Télécharger")});
+    b.onclick = () => dechiffrer(d, b);
+    c.append(b);
+    return;
+  }
+  $("titre").textContent = d.nom;
+  $("info").textContent = taille(d.taille) + " · " + $("info").textContent;
+  c.append(Object.assign(document.createElement("a"), {className: "b", textContent: T("Télécharger"), href: `${base}/fichier?t=${encodeURIComponent(d.ticket)}`}));
+}
+
+// Format SMC1 (voir coffre.py) : en-tête de 71 octets, puis morceaux AES-256-GCM de 64 Kio + 16.
+async function dechiffrer(d, bouton) {
+  bouton.disabled = true; $("err").textContent = ""; $("barre").hidden = false;
+  try {
+    const r = await fetch(`${base}/fichier?t=${encodeURIComponent(d.ticket)}`);
+    if (!r.ok) throw new Error((await r.json()).erreur);
+    const total = +r.headers.get("Content-Length") || 0, lecteur = r.body.getReader();
+    let tampon = new Uint8Array(0), recu = 0;
+    const k = await crypto.subtle.importKey("raw", deb64(cle), "AES-GCM", false, ["decrypt"]);
+    const morceaux = []; let i = 0, reste = -1, prefixe = null;
+    const ajouter = a => { const n = new Uint8Array(tampon.length + a.length); n.set(tampon); n.set(a, tampon.length); tampon = n; };
+    async function un(bloc, dernier) {
+      const nonce = new Uint8Array(12); nonce.set(prefixe); new DataView(nonce.buffer).setUint32(7, i); nonce[11] = dernier ? 1 : 0;
+      let clair = new Uint8Array(await crypto.subtle.decrypt({name: "AES-GCM", iv: nonce}, k, bloc));
+      if (i === 0) { reste = Number(new DataView(clair.buffer).getBigUint64(0)); clair = clair.slice(8); }
+      const garde = clair.slice(0, reste); reste -= garde.length; morceaux.push(garde); i++;
+    }
+    for (;;) {
+      const {done, value} = await lecteur.read();
+      if (value) { ajouter(value); recu += value.length; $("barre").firstChild.style.width = (total ? 100 * recu / total : 50) + "%"; }
+      if (prefixe === null && tampon.length >= 71) {
+        if (new TextDecoder().decode(tampon.slice(0, 4)) !== "SMC1") throw new Error("format");
+        prefixe = tampon.slice(64, 71); tampon = tampon.slice(71);
+      }
+      while (prefixe !== null && tampon.length > 65536 + 16) { await un(tampon.slice(0, 65552), false); tampon = tampon.slice(65552); }
+      if (done) break;
+    }
+    if (prefixe === null || !tampon.length) throw new Error("tronqué");
+    await un(tampon, true);
+    if (reste !== 0) throw new Error("tronqué");
+    const url = URL.createObjectURL(new Blob(morceaux));
+    const a = Object.assign(document.createElement("a"), {href: url, download: nomChiffre || "fichier", className: "b", textContent: T("Télécharger") + " ✔"});
+    bouton.replaceWith(a); a.click();
+  } catch (e) {
+    $("err").textContent = e.name === "OperationError" || e.message === "format" || e.message === "tronqué" ? T("Fichier abîmé ou clé incorrecte.") : e.message;
+    bouton.disabled = false;
+  }
+}
+
+async function demarrer() {
+  const r = await fetch(base + "/infos");
+  if (!r.ok) { $("titre").textContent = T("Ce lien a expiré ou n'existe pas."); return; }
+  const d = await r.json();
+  if (d.mdp) { $("titre").textContent = nomChiffre || T("Fichier partagé"); $("mdp").hidden = false; $("champ").focus(); return; }
+  afficher(d);
+}
+async function motDePasse() {
+  $("err").textContent = "";
+  const r = await fetch(base + "/acces", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({mot_de_passe: $("champ").value})});
+  if (r.status === 401) { $("err").textContent = T("Mot de passe incorrect."); return; }
+  if (!r.ok) { $("err").textContent = T("Ce lien a expiré ou n'existe pas."); return; }
+  afficher(await r.json());
+}
+$("b-mdp").onclick = motDePasse;
+$("champ").onkeydown = e => { if (e.key === "Enter") motDePasse(); };
+demarrer();
+</script></html>

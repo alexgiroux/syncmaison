@@ -45,7 +45,7 @@ public class OutilSync {
             while (it.hasNext()) {
                 String k = it.next();
                 JSONObject v = o.optJSONObject(k);
-                r.put(k, new Connu(v.optString("h"), v.optLong("t"), v.optLong("m"), v.optLong("v")));
+                r.put(k, new Connu(v.optString("h"), v.optLong("t"), v.optLong("m"), v.optLong("v"), v.optBoolean("e")));
             }
             return r;
         }
@@ -56,7 +56,7 @@ public class OutilSync {
 
         public void noter(String id, String chemin, Connu c) {
             try {
-                sous("f:" + id).put(chemin, new JSONObject().put("h", c.hash).put("t", c.taille).put("m", c.mtime).put("v", c.version));
+                sous("f:" + id).put(chemin, new JSONObject().put("h", c.hash).put("t", c.taille).put("m", c.mtime).put("v", c.version).put("e", c.enligne));
             } catch (Exception e) { throw new RuntimeException(e); }
             sauver();
         }
@@ -77,14 +77,34 @@ public class OutilSync {
     }
 
     // args : url jeton memoire.json id dossier prefixe racine appareil [exclus...]
+    // options : --coffre=<clé b64> --demande --rapatrier=<chemin> --liberer=<chemin> --scrypt=<N>
     public static void main(String[] a) throws Exception {
         Api api = new Api(a[0], a[1], "");
         System.out.println("mode " + api.choisir());
         Correspondance c = new Correspondance(a[3], a[4], a[5], new File(a[6]));
-        for (int i = 8; i < a.length; i++) c.exclus.add(a[i]);
-        new SyncDossier(api, new MemoireFichier(new File(a[2])), c, a[7], new SyncDossier.Rappels() {
+        Distant distant = api;
+        boolean demande = false;
+        String rapatrier = null, liberer = null;
+        for (int i = 8; i < a.length; i++) {
+            if (a[i].startsWith("--coffre=")) {
+                distant = new ApiCoffre(api, new Coffre.Cle(Coffre.deb64(a[i].substring(9))),
+                        new File(a[2] + ".tmp"));
+            } else if (a[i].equals("--demande")) {
+                demande = true;
+            } else if (a[i].startsWith("--rapatrier=")) {
+                rapatrier = a[i].substring(12);
+            } else if (a[i].startsWith("--liberer=")) {
+                liberer = a[i].substring(10);
+            } else {
+                c.exclus.add(a[i]);
+            }
+        }
+        SyncDossier sd = new SyncDossier(distant, new MemoireFichier(new File(a[2])), c, a[7], new SyncDossier.Rappels() {
             public void journal(String m) { System.out.println(m); }
             public void fichierChange(File f) { }
-        }).synchroniser();
+        }).aLaDemande(demande);
+        if (rapatrier != null) System.out.println("rapatrie " + sd.rapatrier(rapatrier));
+        else if (liberer != null) System.out.println("libere " + sd.liberer(liberer));
+        else sd.synchroniser();
     }
 }

@@ -25,7 +25,7 @@ import javax.net.ssl.SSLSession;
  * À la maison : directement par l'IP du Pi, en vérifiant quand même le
  * certificat DuckDNS. Ailleurs : par l'adresse publique.
  */
-public class Api {
+public class Api implements Distant {
 
     /** Le fichier a changé sur le serveur entre-temps (HTTP 409). */
     public static class Conflit extends Exception {
@@ -225,20 +225,50 @@ public class Api {
         return sansConflit(ouvrir("GET", "moi", null, delai));
     }
 
+    @Override
     public JSONObject changements(String dossier, long depuis) throws IOException {
         return sansConflit(ouvrir("GET", "dossiers/" + dossier + "/changements",
                 params("depuis", Long.toString(depuis)), 120000));
     }
 
+    /** Synchro par morceaux : seulement pour les gros fichiers (le serveur garde les empreintes par 1 Mio). */
+    static final long DELTA_MIN = 4L * 1024 * 1024;
+    static final int TAILLE_BLOC = 1024 * 1024;
+
+    @Override
+    public JSONObject entree(String dossier, String chemin) throws IOException {
+        JSONObject r = sansConflit(ouvrir("GET", "dossiers/" + dossier + "/entree", params("chemin", chemin), 30000));
+        return r.optJSONObject("entree");
+    }
+
+    @Override
     public JSONObject envoyer(String dossier, String chemin, File fichier, long base, String hash, double mtime)
             throws IOException, Conflit {
-        HttpURLConnection c = ouvrir("PUT", "dossiers/" + dossier + "/fichier",
-                params("chemin", chemin, "base", Long.toString(base), "hash", hash, "mtime", Double.toString(mtime)),
-                600000);
+        return envoyer(dossier, chemin, fichier, base, hash, mtime, null, true);
+    }
+
+    /** meta : méta chiffrée d'un fichier de coffre (en-tête X-Meta), ou null. mtime : NaN si inconnue. */
+    public JSONObject envoyer(String dossier, String chemin, File fichier, long base, String hash, double mtime,
+                              String meta, boolean delta) throws IOException, Conflit {
+        if (delta && meta == null && base > 0 && fichier.length() >= DELTA_MIN) {
+            try {
+                JSONObject r = envoyerDelta(dossier, chemin, fichier, base, hash, mtime);
+                if (r != null) return r;
+            } catch (Conflit e) {
+                throw e;
+            } catch (IOException e) {
+                if (SyncDossier.arreter) throw e;
+                // envoi complet ci-dessous
+            }
+        }
+        Map<String, String> p = params("chemin", chemin, "base", Long.toString(base), "hash", hash);
+        if (!Double.isNaN(mtime)) p.put("mtime", Double.toString(mtime));
+        HttpURLConnection c = ouvrir("PUT", "dossiers/" + dossier + "/fichier", p, 600000);
         try {
             c.setDoOutput(true);
             c.setFixedLengthStreamingMode(fichier.length());
             c.setRequestProperty("Content-Type", "application/octet-stream");
+            if (meta != null) c.setRequestProperty("X-Meta", meta);
             OutputStream out = c.getOutputStream();
             InputStream in = new FileInputStream(fichier);
             try {
@@ -253,7 +283,116 @@ public class Api {
         }
     }
 
+    /** Empreintes du serveur par bloc de 1 Mio : {version, taille, hash, bloc, blocs: [...]}, ou null. */
+    public JSONObject blocs(String dossier, String chemin) throws IOException {
+        HttpURLConnection c = ouvrir("GET", "dossiers/" + dossier + "/blocs", params("chemin", chemin), 60000);
+        try {
+            if (c.getResponseCode() == 404) {
+                c.disconnect();
+                return null;
+            }
+        } catch (IOException e) {
+            c.disconnect();
+            throw e;
+        }
+        return sansConflit(c);
+    }
+
+    /** 32 premiers caractères hexadécimaux du SHA-256 de chaque bloc de 1 Mio (comme le serveur). */
+    static java.util.List<String> empreintesBlocs(File f) throws IOException {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        InputStream in = new FileInputStream(f);
+        try {
+            byte[] b = new byte[TAILLE_BLOC];
+            int n;
+            while ((n = Coffre.lireTout(in, b)) > 0) {
+                l.add(Coffre.hex(Coffre.sha256(java.util.Arrays.copyOf(b, n))).substring(0, 32));
+                if (n < b.length) break;
+            }
+        } finally {
+            in.close();
+        }
+        return l;
+    }
+
+    private JSONObject envoyerDelta(String dossier, String chemin, File fichier, long base, String hash, double mtime)
+            throws IOException, Conflit {
+        JSONObject b = blocs(dossier, chemin);
+        if (b == null || b.optLong("version") != base || b.optInt("bloc") != TAILLE_BLOC) return null;
+        org.json.JSONArray distants = b.optJSONArray("blocs");
+        Map<String, Integer> connus = new java.util.HashMap<>();
+        for (int i = 0; distants != null && i < distants.length(); i++) {
+            if (!connus.containsKey(distants.optString(i))) connus.put(distants.optString(i), i);
+        }
+        java.util.List<String> locaux = empreintesBlocs(fichier);
+        org.json.JSONArray plan = new org.json.JSONArray();
+        java.util.List<long[]> neufs = new java.util.ArrayList<>();
+        long taille = fichier.length();
+        long octetsNeufs = 0;
+        for (int i = 0; i < locaux.size(); i++) {
+            Integer j = connus.get(locaux.get(i));
+            if (j != null) {
+                plan.put(new org.json.JSONArray().put("a").put(j.intValue()));
+            } else {
+                long debut = (long) i * TAILLE_BLOC;
+                long n = Math.min(TAILLE_BLOC, taille - debut);
+                plan.put(new org.json.JSONArray().put("n").put(n));
+                neufs.add(new long[]{debut, n});
+                octetsNeufs += n;
+            }
+        }
+        if (neufs.size() * 4L > locaux.size() * 3L) return null;  // presque tout a changé : envoi complet
+        byte[] entete;
+        try {
+            entete = new JSONObject().put("taille", taille).put("plan", plan).toString().getBytes(StandardCharsets.UTF_8);
+        } catch (org.json.JSONException e) {
+            throw new IOException(e);
+        }
+        Map<String, String> p = params("chemin", chemin, "base", Long.toString(base), "hash", hash);
+        if (!Double.isNaN(mtime)) p.put("mtime", Double.toString(mtime));
+        HttpURLConnection c = ouvrir("PUT", "dossiers/" + dossier + "/delta", p, 600000);
+        try {
+            c.setDoOutput(true);
+            c.setFixedLengthStreamingMode(4 + entete.length + octetsNeufs);
+            c.setRequestProperty("Content-Type", "application/octet-stream");
+            OutputStream out = c.getOutputStream();
+            java.io.RandomAccessFile f = new java.io.RandomAccessFile(fichier, "r");
+            try {
+                int l = entete.length;
+                out.write(new byte[]{(byte) (l >>> 24), (byte) (l >>> 16), (byte) (l >>> 8), (byte) l});
+                out.write(entete);
+                byte[] t = new byte[TAILLE_BLOC];
+                for (long[] nf : neufs) {
+                    f.seek(nf[0]);
+                    f.readFully(t, 0, (int) nf[1]);
+                    out.write(t, 0, (int) nf[1]);
+                    if (SyncDossier.arreter) throw new IOException("arrêt demandé");
+                }
+            } finally {
+                f.close();
+                out.close();
+            }
+            if (c.getResponseCode() == 400) return null;
+            return verifier(c);
+        } finally {
+            c.disconnect();
+        }
+    }
+
     public void telecharger(String dossier, String chemin, File destination) throws IOException {
+        telecharger(dossier, chemin, destination, null);
+    }
+
+    @Override
+    public void telecharger(String dossier, String chemin, File destination, File ancien) throws IOException {
+        if (ancien != null && ancien.isFile() && ancien.length() >= DELTA_MIN) {
+            try {
+                if (telechargerDelta(dossier, chemin, destination, ancien)) return;
+            } catch (IOException e) {
+                if (SyncDossier.arreter) throw e;
+                // téléchargement complet ci-dessous
+            }
+        }
         HttpURLConnection c = ouvrir("GET", "dossiers/" + dossier + "/fichier", params("chemin", chemin), 600000);
         try {
             int code = c.getResponseCode();
@@ -271,6 +410,126 @@ public class Api {
         }
     }
 
+    /** Ne télécharge que les blocs absents de la copie locale (les autres sont recopiés d'ici). */
+    private boolean telechargerDelta(String dossier, String chemin, File destination, File ancien) throws IOException {
+        JSONObject b = blocs(dossier, chemin);
+        org.json.JSONArray distants = b == null ? null : b.optJSONArray("blocs");
+        if (distants == null || b.optInt("bloc") != TAILLE_BLOC || distants.length() == 0) return false;
+        java.util.List<String> l = empreintesBlocs(ancien);
+        Map<String, Integer> locaux = new java.util.HashMap<>();
+        for (int i = 0; i < l.size(); i++) if (!locaux.containsKey(l.get(i))) locaux.put(l.get(i), i);
+        int manquants = 0;
+        for (int j = 0; j < distants.length(); j++) if (!locaux.containsKey(distants.optString(j))) manquants++;
+        if (manquants * 4L > distants.length() * 3L) return false;
+        long taille = b.optLong("taille");
+        java.io.RandomAccessFile src = new java.io.RandomAccessFile(ancien, "r");
+        java.io.RandomAccessFile dst = new java.io.RandomAccessFile(destination, "rw");
+        try {
+            dst.setLength(0);
+            byte[] t = new byte[TAILLE_BLOC];
+            int j = 0;
+            while (j < distants.length()) {
+                Integer i = locaux.get(distants.optString(j));
+                if (i != null) {
+                    long debut = (long) i * TAILLE_BLOC;
+                    int n = (int) Math.min(TAILLE_BLOC, src.length() - debut);
+                    src.seek(debut);
+                    src.readFully(t, 0, n);
+                    dst.write(t, 0, n);
+                    j++;
+                    continue;
+                }
+                int fin = j;
+                while (fin + 1 < distants.length() && !locaux.containsKey(distants.optString(fin + 1))) fin++;
+                long debut = (long) j * TAILLE_BLOC, finO = Math.min((long) (fin + 1) * TAILLE_BLOC, taille) - 1;
+                HttpURLConnection c = ouvrir("GET", "dossiers/" + dossier + "/fichier", params("chemin", chemin), 600000);
+                try {
+                    c.setRequestProperty("Range", "bytes=" + debut + "-" + finO);
+                    int code = c.getResponseCode();
+                    if (code >= 400) throw new ErreurServeur(code, lireTout(c.getErrorStream()));
+                    if (code != 206 || !String.valueOf(b.optLong("version")).equals(c.getHeaderField("X-Version")))
+                        return false;  // a changé entre-temps
+                    InputStream in = c.getInputStream();
+                    try {
+                        int n;
+                        while ((n = in.read(t)) > 0) {
+                            dst.write(t, 0, n);
+                            if (SyncDossier.arreter) throw new IOException("arrêt demandé");
+                        }
+                    } finally {
+                        in.close();
+                    }
+                } finally {
+                    c.disconnect();
+                }
+                j = fin + 1;
+            }
+            dst.setLength(taille);
+        } finally {
+            src.close();
+            dst.close();
+        }
+        return true;
+    }
+
+    // -- dossiers partagés, liens de partage, édition ----------------------------------
+    /** Dossiers partagés dont cet utilisateur est membre : [{id, nom, membres}] ([] si le Pi est trop ancien). */
+    public org.json.JSONArray partages() throws IOException {
+        HttpURLConnection c = ouvrir("GET", "partages", null, 30000);
+        try {
+            if (c.getResponseCode() == 404) {
+                c.disconnect();
+                return new org.json.JSONArray();
+            }
+        } catch (IOException e) {
+            c.disconnect();
+            throw e;
+        }
+        org.json.JSONArray l = sansConflit(c).optJSONArray("partages");
+        return l != null ? l : new org.json.JSONArray();
+    }
+
+    private JSONObject envoyerJson(String methode, String chemin, JSONObject corps) throws IOException {
+        HttpURLConnection c = ouvrir(methode, chemin, null, 30000);
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        byte[] b = (corps == null ? "{}" : corps.toString()).getBytes(StandardCharsets.UTF_8);
+        c.setFixedLengthStreamingMode(b.length);
+        OutputStream out = c.getOutputStream();
+        out.write(b);
+        out.close();
+        return sansConflit(c);
+    }
+
+    /** Lien de partage : {id, url (complète), ...}. motDePasse vide = aucun ; maximum 0 = illimité. */
+    public JSONObject creerLien(String dossier, String chemin, boolean dossierEntier, int jours, String motDePasse,
+                                int maximum) throws IOException {
+        try {
+            JSONObject d = envoyerJson("POST", "liens", new JSONObject().put("dossier", dossier).put("chemin", chemin)
+                    .put("dossier_entier", dossierEntier).put("jours", jours)
+                    .put("mot_de_passe", motDePasse == null || motDePasse.isEmpty() ? JSONObject.NULL : motDePasse)
+                    .put("max", maximum));
+            d.put("url", publique + d.optString("url"));
+            return d;
+        } catch (org.json.JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    public org.json.JSONArray liens() throws IOException {
+        org.json.JSONArray l = sansConflit(ouvrir("GET", "liens", null, 30000)).optJSONArray("liens");
+        return l != null ? l : new org.json.JSONArray();
+    }
+
+    public boolean retirerLien(String ident) throws IOException {
+        return sansConflit(ouvrir("DELETE", "liens/" + ident, null, 30000)).optBoolean("retire");
+    }
+
+    /** Adresse de l'app web (valable 12 h) pour l'éditeur à plusieurs, dans le navigateur. */
+    public String sessionWeb() throws IOException {
+        return serveur + envoyerJson("POST", "session-web", null).optString("url");
+    }
+    @Override
     public JSONObject supprimer(String dossier, String chemin, long base) throws IOException, Conflit {
         HttpURLConnection c = ouvrir("DELETE", "dossiers/" + dossier + "/fichier",
                 params("chemin", chemin, "base", Long.toString(base)), 60000);

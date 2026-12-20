@@ -83,9 +83,14 @@ NOMS_DOSSIERS = {"bureau": "Bureau", "documents": "Documents", "musique": "Musiq
                  "videos": "Vidéos", "telechargements": "Téléchargements", "paquets": "Paquets"}
 DOSSIERS = ("bureau", "documents", "musique", "images", "videos", "telechargements",
             "paquets")  # « paquets » : fichiers .deb partagés entre les PC
-ESPACES_OBJETS = ("parametres", "wifi", "apps-inventaire", "apps-sources", "presse-papier")
+ESPACES_OBJETS = ("parametres", "wifi", "apps-inventaire", "apps-sources", "presse-papier", "coffres")
+# Coffre chiffré de bout en bout : « coffre-<identifiant au hasard> ». Le serveur ne voit ni les noms
+# ni le contenu ; la clé du coffre (objet « coffres/<id> ») est elle-même chiffrée par la phrase du coffre.
+RE_COFFRE = re.compile(r"^coffre-[a-z0-9]{8,32}$")
+RE_PARTAGE = re.compile(r"^partage-[a-z0-9][a-z0-9-]{0,39}$")
+DOSSIER_PARTAGES = "Dossiers partagés"
 TAILLE_BLOC = 1024 * 1024
-VERSION = "1.17.0"  # version du serveur (lue aussi par la Console Pi)
+VERSION = "1.18.0"  # version du serveur (lue aussi par la Console Pi)
 
 
 # --------------------------------------------------------------------------
@@ -414,6 +419,80 @@ def ajouter_utilisateur(config: Config, nom: str) -> Path:
     return dossier
 
 
+# --------------------------------------------------------------------------
+# Dossiers partagés entre utilisateurs (« Famille »…) : synchronisation/Dossiers partagés/<Nom>/
+# --------------------------------------------------------------------------
+def fichier_partages(config: Config) -> Path:
+    return config.appareils.with_name("partages.json")
+
+
+def lire_partages(config: Config) -> dict:
+    """{identifiant: {"nom": "Famille", "membres": [...], "cree": t}}"""
+    return lire_appareils(fichier_partages(config))
+
+
+def identifiant_partage(nom: str) -> str:
+    import unicodedata
+    simple = unicodedata.normalize("NFKD", nom).encode("ascii", "ignore").decode().lower()
+    simple = re.sub(r"[^a-z0-9]+", "-", simple).strip("-")[:40] or secrets.token_hex(4)
+    return "partage-" + simple
+
+
+def nom_partage_valide(nom: str) -> bool:
+    return bool(nom) and len(nom) <= 60 and not any(c in nom for c in '/\\:*?"<>|\x00') and \
+        nom.strip() == nom and nom not in (".", "..") and not nom.startswith(".")
+
+
+def creer_partage(config: Config, nom: str, membres: list[str]) -> str:
+    if not nom_partage_valide(nom):
+        raise ValueError("Nom invalide (pas de / \\ : * ? \" < > |, 60 caractères au plus).")
+    tous = noms_utilisateurs(config)
+    inconnus = [m for m in membres if m not in tous]
+    if inconnus:
+        raise ValueError("Utilisateur inconnu : " + ", ".join(inconnus))
+    partages = lire_partages(config)
+    ident = identifiant_partage(nom)
+    if ident in partages or any(p["nom"].lower() == nom.lower() for p in partages.values()):
+        raise ValueError(f"Le dossier partagé « {nom} » existe déjà.")
+    dossier = config.racine / DOSSIER_PARTAGES / nom
+    dossier.mkdir(parents=True, exist_ok=True)
+    _meme_proprietaire(config.racine / DOSSIER_PARTAGES, config.stockage)
+    _meme_proprietaire(dossier, config.stockage)
+    partages[ident] = {"nom": nom, "membres": sorted(set(membres)), "cree": time.time()}
+    _ecrire_secret(fichier_partages(config), partages)
+    return ident
+
+
+def regler_membres(config: Config, ident: str, membres: list[str]):
+    partages = lire_partages(config)
+    if ident not in partages:
+        raise ValueError("Dossier partagé inconnu.")
+    tous = noms_utilisateurs(config)
+    inconnus = [m for m in membres if m not in tous]
+    if inconnus:
+        raise ValueError("Utilisateur inconnu : " + ", ".join(inconnus))
+    partages[ident]["membres"] = sorted(set(membres))
+    _ecrire_secret(fichier_partages(config), partages)
+
+
+def retirer_partage(config: Config, ident: str) -> bool:
+    """Retire le partage de la liste. Les fichiers restent sur le NAS (rien n'est effacé)."""
+    partages = lire_partages(config)
+    if ident not in partages:
+        return False
+    del partages[ident]
+    _ecrire_secret(fichier_partages(config), partages)
+    return True
+
+
+def lien_nom_partage(config: Config, ident: str) -> str:
+    return lire_partages(config).get(ident, {}).get("nom", ident)
+
+
+def partages_de(config: Config, utilisateur: str) -> dict:
+    return {i: p for i, p in lire_partages(config).items() if utilisateur in p.get("membres", [])}
+
+
 class Espaces:
     """Un Depot (fichiers, objets) et un DepotDav (contacts, calendriers) par utilisateur,
     créés à la première connexion de l'un de ses appareils."""
@@ -438,6 +517,21 @@ class Espaces:
 
     def pour_appareil(self, appareil: str) -> tuple:
         return self.pour_utilisateur(utilisateur_de(self.config, appareil))
+
+    def pour_partage(self, ident: str):
+        """Le Depot d'un dossier partagé (None s'il n'existe pas)."""
+        p = lire_partages(self.config).get(ident)
+        if p is None:
+            return None
+        with self.verrou:
+            cle = "#" + ident
+            if cle not in self.espaces:
+                c = copy.copy(self.config)
+                c.stockage = self.config.racine / DOSSIER_PARTAGES / p["nom"]
+                c.base = self.config.base.parent / "partages" / f"{ident}.db"
+                c.stockage.mkdir(parents=True, exist_ok=True)
+                self.espaces[cle] = (DepotPartage(c), None)
+            return self.espaces[cle][0]
 
 
 # --------------------------------------------------------------------------
@@ -516,11 +610,81 @@ def nettoyer_chemin(chemin: str) -> str:
     return str(p)
 
 
+class _Empreintes:
+    """Calcule l'empreinte complète et celle de chaque bloc de 1 Mio pendant l'écriture."""
+
+    def __init__(self, f):
+        self.f, self.total, self.bloc, self.reste, self.blocs = f, hashlib.sha256(), hashlib.sha256(), TAILLE_BLOC, []
+
+    def ecrire(self, donnees: bytes):
+        if self.f is not None:
+            self.f.write(donnees)
+        self.total.update(donnees)
+        while donnees:
+            morceau, donnees = donnees[:self.reste], donnees[self.reste:]
+            self.bloc.update(morceau)
+            self.reste -= len(morceau)
+            if self.reste == 0:
+                self.blocs.append(self.bloc.hexdigest()[:32])
+                self.bloc, self.reste = hashlib.sha256(), TAILLE_BLOC
+
+    def fin(self) -> tuple[str, list]:
+        if self.reste != TAILLE_BLOC:
+            self.blocs.append(self.bloc.hexdigest()[:32])
+        return self.total.hexdigest(), self.blocs
+
+
+def _lire_exact(flux, n: int) -> bytes:
+    morceaux = []
+    while n > 0:
+        m = flux.read(n)
+        if not m:
+            raise ConnectionError("envoi interrompu")
+        morceaux.append(m)
+        n -= len(m)
+    return b"".join(morceaux)
+
+
+def _vider(flux, n: int):
+    while n > 0:
+        m = flux.read(min(n, TAILLE_BLOC))
+        if not m:
+            return
+        n -= len(m)
+
+
+class _CorpsLimite:
+    """Corps de la requête : on ne lit jamais plus que Content-Length, et on sait ce qui reste."""
+
+    def __init__(self, f, longueur: int):
+        self.f, self.reste = f, longueur
+
+    def read(self, n: int = -1) -> bytes:
+        if n is None or n < 0 or n > self.reste:
+            n = self.reste
+        if n <= 0:
+            return b""
+        d = self.f.read(n)
+        self.reste -= len(d)
+        return d
+
+    def vider(self):
+        while self.reste > 0:
+            if not self.read(min(TAILLE_BLOC, self.reste)):
+                break
+
+    def __getattr__(self, nom):
+        return getattr(self.f, nom)
+
+
 class Depot:
     """Toute la logique : fichiers, versions, objets (paramètres, Wi-Fi), apps."""
 
+    DOSSIERS_FIXES = DOSSIERS
+
     def __init__(self, config: Config):
         self.config = config
+        self._dossiers_internes()
         self.verrou = threading.Lock()
         self.objets_changes = threading.Condition()  # réveille les appareils qui attendent le presse-papier
         config.base.parent.mkdir(parents=True, exist_ok=True)
@@ -531,11 +695,29 @@ class Depot:
         colonnes = {r[1] for r in self.db.execute("PRAGMA table_info(fichiers)")}
         if "lien" not in colonnes:  # 1.7 : déplacements faits par le tri
             self.db.execute("ALTER TABLE fichiers ADD COLUMN lien TEXT")
-        for d in DOSSIERS:
-            (config.stockage / "fichiers" / d).mkdir(parents=True, exist_ok=True)
-        (config.stockage / "versions").mkdir(parents=True, exist_ok=True)
-        (config.stockage / SUPPRIMES).mkdir(parents=True, exist_ok=True)
-        (config.stockage / ".tmp").mkdir(parents=True, exist_ok=True)
+        if "meta" not in colonnes:  # 1.18 : nom chiffré des fichiers de coffre (illisible pour le serveur)
+            self.db.execute("ALTER TABLE fichiers ADD COLUMN meta TEXT")
+        if "blocs" not in colonnes:  # 1.18 : empreintes par bloc de 1 Mio (synchro par morceaux)
+            self.db.execute("ALTER TABLE fichiers ADD COLUMN blocs TEXT")
+        for d in self.DOSSIERS_FIXES:
+            self.racine_dossier(d).mkdir(parents=True, exist_ok=True)
+        for d in (self.d_versions, self.d_supprimes, self.d_tmp):
+            d.mkdir(parents=True, exist_ok=True)
+
+    def _dossiers_internes(self):
+        self.d_versions = self.config.stockage / "versions"
+        self.d_supprimes = self.config.stockage / SUPPRIMES
+        self.d_tmp = self.config.stockage / ".tmp"
+
+    def racine_dossier(self, dossier: str) -> Path:
+        return self.config.stockage / "fichiers" / dossier
+
+    def dossier_valide(self, dossier: str) -> bool:
+        """Les dossiers fixes, plus les coffres chiffrés créés par l'utilisateur."""
+        if dossier in self.DOSSIERS_FIXES:
+            return True
+        return bool(RE_COFFRE.match(dossier)) and self.db.execute(
+            "SELECT 1 FROM objets WHERE espace='coffres' AND cle=?", (dossier,)).fetchone() is not None
 
     # -- utilitaires --------------------------------------------------------
     def _incrementer(self, nom: str) -> int:
@@ -549,7 +731,7 @@ class Depot:
         return r[0] if r else 0
 
     def chemin_reel(self, dossier: str, chemin: str) -> Path:
-        return self.config.stockage / "fichiers" / dossier / sur_disque(chemin)
+        return self.racine_dossier(dossier) / sur_disque(chemin)
 
     def reglage(self, cle: str, defaut: str | None = None) -> str | None:
         r = self.db.execute("SELECT valeur FROM reglages WHERE cle=?", (cle,)).fetchone()
@@ -570,7 +752,7 @@ class Depot:
         if not reel.exists():
             return
         horodatage = time.strftime("%Y%m%d-%H%M%S")
-        dest = self.config.stockage / "versions" / dossier / f"{sur_disque(chemin)}.{horodatage}"
+        dest = self.d_versions / dossier / f"{sur_disque(chemin)}.{horodatage}"
         dest.parent.mkdir(parents=True, exist_ok=True)
         n = 1
         while dest.exists():
@@ -583,7 +765,7 @@ class Depot:
         reel = self.chemin_reel(dossier, chemin)
         if not reel.exists():
             return
-        racine = self.config.stockage / SUPPRIMES
+        racine = self.d_supprimes
         dest = racine / NOMS_DOSSIERS.get(dossier, dossier) / sur_disque(chemin)
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.exists():  # déjà un fichier supprimé avec ce nom : on ajoute la date
@@ -605,6 +787,8 @@ class Depot:
             "taille": r["taille"], "mtime": r["mtime"], "supprime": bool(r["supprime"]),
             "appareil": r["appareil"],
         }
+        if "meta" in r.keys() and r["meta"]:
+            e["meta"] = r["meta"]
         if "lien" in r.keys() and r["lien"]:
             # Fichier déplacé par le tri : « vers » (ancien emplacement) ou « de » (nouveau).
             e.update(json.loads(r["lien"]))
@@ -634,43 +818,127 @@ class Depot:
             actuel = self.entree(dossier, chemin)
         return actuel if self._en_conflit(actuel, base) else None
 
-    def recevoir_fichier(self, dossier, chemin, base, mtime, hash_annonce, flux, longueur, appareil):
+    def recevoir_fichier(self, dossier, chemin, base, mtime, hash_annonce, flux, longueur, appareil, meta=None):
         """Écrit le fichier dans un fichier temporaire, puis le met en place.
 
         Retourne (statut, réponse)."""
-        tmp = self.config.stockage / ".tmp" / secrets.token_hex(8)
-        h = hashlib.sha256()
-        restant = longueur
+        tmp = self.d_tmp / secrets.token_hex(8)
         try:
             with open(tmp, "wb") as f:
+                ecrivain = _Empreintes(f)
+                restant = longueur
                 while restant > 0:
                     bloc = flux.read(min(TAILLE_BLOC, restant))
                     if not bloc:
                         raise ConnectionError("envoi interrompu")
-                    h.update(bloc)
-                    f.write(bloc)
+                    ecrivain.ecrire(bloc)
                     restant -= len(bloc)
-            empreinte = h.hexdigest()
+                empreinte, blocs = ecrivain.fin()
             if hash_annonce and hash_annonce != empreinte:
                 return HTTPStatus.BAD_REQUEST, {"erreur": "empreinte différente, fichier abîmé en route"}
             with self.verrou:
                 actuel = self.entree(dossier, chemin)
                 if self._en_conflit(actuel, base):
                     return HTTPStatus.CONFLICT, {"erreur": "conflit", "actuel": actuel}
-                if actuel and not actuel["supprime"] and actuel["hash"] == empreinte:
-                    return HTTPStatus.OK, actuel
-                self._archiver(dossier, chemin)
-                reel = self.chemin_reel(dossier, chemin)
-                reel.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(tmp, reel)
-                if mtime:
-                    os.utime(reel, (mtime, mtime))
-                version = self._incrementer("dossier:" + dossier)
-                self.db.execute(
-                    "INSERT OR REPLACE INTO fichiers(dossier, chemin, version, hash, taille, mtime, supprime, appareil) "
-                    "VALUES(?,?,?,?,?,?,0,?)",
-                    (dossier, chemin, version, empreinte, longueur, mtime, appareil))
-                return HTTPStatus.OK, self.entree(dossier, chemin)
+                return self._installer(tmp, dossier, chemin, actuel, empreinte, blocs, longueur, mtime, appareil, meta)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
+
+    def _installer(self, tmp, dossier, chemin, actuel, empreinte, blocs, longueur, mtime, appareil, meta):
+        """Met en place un fichier reçu (verrou déjà pris) : l'ancienne version va dans « versions »."""
+        if actuel and not actuel["supprime"] and actuel["hash"] == empreinte and actuel.get("meta") == meta:
+            return HTTPStatus.OK, actuel
+        self._archiver(dossier, chemin)
+        reel = self.chemin_reel(dossier, chemin)
+        reel.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(tmp, reel)
+        if mtime:
+            os.utime(reel, (mtime, mtime))
+        version = self._incrementer("dossier:" + dossier)
+        self.db.execute(
+            "INSERT OR REPLACE INTO fichiers(dossier, chemin, version, hash, taille, mtime, supprime, appareil, "
+            "meta, blocs) VALUES(?,?,?,?,?,?,0,?,?,?)",
+            (dossier, chemin, version, empreinte, longueur, mtime, appareil, meta, json.dumps(blocs)))
+        return HTTPStatus.OK, self.entree(dossier, chemin)
+
+    # -- synchro par morceaux (seuls les blocs de 1 Mio qui ont changé voyagent) ---------
+    def blocs(self, dossier: str, chemin: str) -> dict | None:
+        with self.verrou:
+            r = self.db.execute("SELECT * FROM fichiers WHERE dossier=? AND chemin=? AND supprime=0",
+                                (dossier, chemin)).fetchone()
+        if r is None:
+            return None
+        blocs = json.loads(r["blocs"]) if r["blocs"] else None
+        if blocs is None:  # fichier reçu avant la 1.18 : on calcule une fois
+            try:
+                with open(self.chemin_reel(dossier, chemin), "rb") as f:
+                    e = _Empreintes(None)
+                    for morceau in iter(lambda: f.read(TAILLE_BLOC), b""):
+                        e.ecrire(morceau)
+                    h, blocs = e.fin()
+            except OSError:
+                return None
+            if h != r["hash"]:
+                return None
+            with self.verrou:
+                self.db.execute("UPDATE fichiers SET blocs=? WHERE dossier=? AND chemin=? AND version=?",
+                                (json.dumps(blocs), dossier, chemin, r["version"]))
+        return {"version": r["version"], "hash": r["hash"], "taille": r["taille"],
+                "bloc": TAILLE_BLOC, "blocs": blocs}
+
+    def recevoir_delta(self, dossier, chemin, base, mtime, hash_annonce, flux, longueur, appareil, meta=None):
+        """Corps : 4 octets (longueur du plan, big-endian) + plan JSON + données des blocs neufs.
+        Plan : {"taille": N, "plan": [["a", i] (bloc i de la version « base ») | ["n", octets]]}.
+        Le fichier est reconstruit puis vérifié avec son empreinte complète."""
+        if not hash_annonce:
+            raise ValueError("hash obligatoire")
+        if longueur < 4:
+            raise ValueError("corps invalide")
+        n = int.from_bytes(_lire_exact(flux, 4), "big")
+        if n > min(longueur - 4, 8 * 1024 * 1024):
+            raise ValueError("plan trop gros")
+        plan = json.loads(_lire_exact(flux, n))
+        restant = longueur - 4 - n
+        with self.verrou:
+            actuel = self.entree(dossier, chemin)
+        if actuel is None or actuel["supprime"] or actuel["version"] != base:
+            _vider(flux, restant)
+            return HTTPStatus.CONFLICT, {"erreur": "conflit", "actuel": actuel}
+        tmp = self.d_tmp / secrets.token_hex(8)
+        try:
+            with open(self.chemin_reel(dossier, chemin), "rb") as ancien, open(tmp, "wb") as f:
+                e = _Empreintes(f)
+                for etape in plan["plan"]:
+                    if etape[0] == "a":
+                        ancien.seek(int(etape[1]) * TAILLE_BLOC)
+                        morceau = ancien.read(TAILLE_BLOC)
+                        if not morceau:
+                            raise ValueError("bloc inconnu")
+                        e.ecrire(morceau)
+                    elif etape[0] == "n":
+                        t = int(etape[1])
+                        if t < 0 or t > restant:
+                            raise ValueError("plan invalide")
+                        while t > 0:
+                            morceau = flux.read(min(TAILLE_BLOC, t))
+                            if not morceau:
+                                raise ConnectionError("envoi interrompu")
+                            e.ecrire(morceau)
+                            t -= len(morceau)
+                            restant -= len(morceau)
+                    else:
+                        raise ValueError("plan invalide")
+                empreinte, blocs = e.fin()
+                taille = f.tell()
+            _vider(flux, restant)
+            if empreinte != hash_annonce or taille != int(plan.get("taille", taille)):
+                return HTTPStatus.BAD_REQUEST, {"erreur": "empreinte différente, envoie le fichier en entier"}
+            with self.verrou:
+                actuel = self.entree(dossier, chemin)
+                if actuel is None or actuel["supprime"] or actuel["version"] != base:
+                    return HTTPStatus.CONFLICT, {"erreur": "conflit", "actuel": actuel}
+                return self._installer(tmp, dossier, chemin, actuel, empreinte, blocs, taille, mtime, appareil, meta)
         finally:
             if tmp.exists():
                 tmp.unlink()
@@ -685,7 +953,7 @@ class Depot:
             self._mettre_aux_supprimes(dossier, chemin)
             version = self._incrementer("dossier:" + dossier)
             self.db.execute(
-                "UPDATE fichiers SET version=?, supprime=1, hash=NULL, taille=0, appareil=?, lien=NULL "
+                "UPDATE fichiers SET version=?, supprime=1, hash=NULL, taille=0, appareil=?, lien=NULL, blocs=NULL "
                 "WHERE dossier=? AND chemin=?", (version, appareil, dossier, chemin))
             self._nettoyer_dossiers_vides(dossier, chemin)
             return HTTPStatus.OK, self.entree(dossier, chemin)
@@ -734,7 +1002,7 @@ class Depot:
         return [self._entree(r) for r in lignes]
 
     def _nettoyer_dossiers_vides(self, dossier, chemin):
-        racine = self.config.stockage / "fichiers" / dossier
+        racine = self.racine_dossier(dossier)
         parent = self.chemin_reel(dossier, chemin).parent
         while parent != racine and racine in parent.parents:
             try:
@@ -800,7 +1068,7 @@ class Depot:
     # -- entretien -----------------------------------------------------------
     def purger_vieilles_versions(self):
         limite = time.time() - self.config.jours_versions * 86400
-        racine = self.config.stockage / "versions"
+        racine = self.d_versions
         for dirpath, _dirs, fichiers in os.walk(racine):
             for nom in fichiers:
                 p = Path(dirpath) / nom
@@ -810,7 +1078,7 @@ class Depot:
                 except OSError:
                     pass
         # Fichiers supprimés : effacés pour de bon après « jours_supprimes » (365 par défaut).
-        racine = self.config.stockage / SUPPRIMES
+        racine = self.d_supprimes
         limite = time.time() - self.config.jours_supprimes * 86400
         for r in self.db.execute("SELECT chemin FROM supprimes WHERE quand < ?", (limite,)).fetchall():
             p = racine / r["chemin"]
@@ -823,7 +1091,7 @@ class Depot:
             except OSError:
                 continue
             self.db.execute("DELETE FROM supprimes WHERE chemin=?", (r["chemin"],))
-        for tmp in (self.config.stockage / ".tmp").iterdir():
+        for tmp in self.d_tmp.iterdir():
             try:
                 if tmp.stat().st_mtime < time.time() - 86400:
                     tmp.unlink()
@@ -832,13 +1100,31 @@ class Depot:
 
     def resume(self) -> dict:
         dossiers = {}
-        for d in DOSSIERS:
+        for d in self.DOSSIERS_FIXES:
             r = self.db.execute(
                 "SELECT COUNT(*), COALESCE(SUM(taille),0) FROM fichiers WHERE dossier=? AND supprime=0",
                 (d,)).fetchone()
             dossiers[d] = {"fichiers": r[0], "octets": r[1]}
         activite = {r["appareil"]: r["quand"] for r in self.db.execute("SELECT * FROM activite")}
         return {"dossiers": dossiers, "activite": activite}
+
+
+class DepotPartage(Depot):
+    """Dossier partagé : les fichiers sont directement dans le dossier (lisibles sur le NAS),
+    l'historique dans « .syncmaison/ ». Un seul « dossier » : « partage »."""
+    DOSSIERS_FIXES = ("partage",)
+
+    def _dossiers_internes(self):
+        interne = self.config.stockage / ".syncmaison"
+        self.d_versions = interne / "versions"
+        self.d_supprimes = interne / SUPPRIMES
+        self.d_tmp = interne / "tmp"
+
+    def racine_dossier(self, dossier: str) -> Path:
+        return self.config.stockage
+
+    def dossier_valide(self, dossier: str) -> bool:
+        return dossier == "partage"
 
 
 # --------------------------------------------------------------------------
@@ -921,6 +1207,402 @@ DOSSIER_WEB = Path(__file__).resolve().parent / "web"
 SECRET_ADMIN = secrets.token_urlsafe(32)  # change à chaque démarrage
 PROFILS: dict = {}
 VERROU_PROFILS = threading.Lock()
+SESSIONS_WEB: dict = {}  # empreinte du jeton -> (appareil, expiration) : app web ouverte depuis un ordinateur
+VERROU_SESSIONS = threading.Lock()
+
+
+# --------------------------------------------------------------------------
+# Liens de partage publics : /p/<jeton> (le jeton n'est gardé qu'en empreinte)
+# --------------------------------------------------------------------------
+def hacher_mdp(mdp: str) -> str:
+    sel = secrets.token_bytes(16)
+    h = hashlib.scrypt(mdp.encode(), salt=sel, n=2 ** 15, r=8, p=1, maxmem=64 * 1024 * 1024)
+    return "scrypt$" + base64.b64encode(sel).decode() + "$" + base64.b64encode(h).decode()
+
+
+def verifier_mdp(mdp: str, stocke: str) -> bool:
+    try:
+        _algo, sel, h = stocke.split("$")
+        calcul = hashlib.scrypt(mdp.encode(), salt=base64.b64decode(sel), n=2 ** 15, r=8, p=1,
+                                maxmem=64 * 1024 * 1024)
+        return secrets.compare_digest(calcul, base64.b64decode(h))
+    except (ValueError, TypeError):
+        return False
+
+
+class Liens:
+    SCHEMA = """CREATE TABLE IF NOT EXISTS liens (
+        id TEXT PRIMARY KEY, utilisateur TEXT NOT NULL, dossier TEXT NOT NULL, chemin TEXT NOT NULL,
+        est_dossier INTEGER NOT NULL DEFAULT 0, expire REAL NOT NULL, mdp TEXT, max INTEGER NOT NULL DEFAULT 0,
+        nb INTEGER NOT NULL DEFAULT 0, cree REAL NOT NULL, appareil TEXT, chiffre INTEGER NOT NULL DEFAULT 0)"""
+
+    def __init__(self, chemin: Path):
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        self.verrou = threading.Lock()
+        self.db = sqlite3.connect(chemin, check_same_thread=False, isolation_level=None)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute(self.SCHEMA)
+        self.tickets: dict = {}  # accès après mot de passe : ticket -> (id du lien, expiration)
+
+    @staticmethod
+    def ident(jeton: str) -> str:
+        return hashlib.sha256(jeton.encode()).hexdigest()
+
+    def creer(self, utilisateur, dossier, chemin, est_dossier, jours, mdp, maximum, appareil, chiffre) -> tuple:
+        jeton = secrets.token_urlsafe(24)
+        expire = time.time() + max(1, min(int(jours), 365)) * 86400
+        with self.verrou:
+            self.db.execute("DELETE FROM liens WHERE expire < ?", (time.time(),))
+            self.db.execute(
+                "INSERT INTO liens(id, utilisateur, dossier, chemin, est_dossier, expire, mdp, max, cree, appareil, "
+                "chiffre) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (self.ident(jeton), utilisateur, dossier, chemin, int(est_dossier), expire,
+                 hacher_mdp(mdp) if mdp else None, max(0, int(maximum or 0)), time.time(), appareil, int(chiffre)))
+        return jeton, expire
+
+    def trouver(self, jeton: str) -> dict | None:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", jeton or ""):
+            return None
+        r = self.db.execute("SELECT * FROM liens WHERE id=?", (self.ident(jeton),)).fetchone()
+        if r is None or r["expire"] < time.time():
+            return None
+        return dict(r)
+
+    def compter(self, ident: str) -> bool:
+        """Compte un téléchargement ; False si le maximum est déjà atteint."""
+        with self.verrou:
+            r = self.db.execute("SELECT max, nb FROM liens WHERE id=?", (ident,)).fetchone()
+            if r is None or (r["max"] and r["nb"] >= r["max"]):
+                return False
+            self.db.execute("UPDATE liens SET nb = nb + 1 WHERE id=?", (ident,))
+            return True
+
+    def de(self, utilisateur: str) -> list:
+        lignes = self.db.execute("SELECT * FROM liens WHERE utilisateur=? AND expire >= ? ORDER BY cree DESC",
+                                 (utilisateur, time.time())).fetchall()
+        return [{"id": r["id"][:16], "dossier": r["dossier"], "chemin": r["chemin"],
+                 "dossier_entier": bool(r["est_dossier"]), "expire": r["expire"], "mot_de_passe": bool(r["mdp"]),
+                 "max": r["max"], "nb": r["nb"], "cree": r["cree"], "appareil": r["appareil"],
+                 "chiffre": bool(r["chiffre"])} for r in lignes]
+
+    def retirer(self, utilisateur: str, debut: str) -> bool:
+        if not re.fullmatch(r"[0-9a-f]{16}", debut or ""):
+            return False
+        with self.verrou:
+            c = self.db.execute("DELETE FROM liens WHERE utilisateur=? AND substr(id, 1, 16)=?", (utilisateur, debut))
+        return c.rowcount > 0
+
+    def ticket(self, ident: str) -> str:
+        t = secrets.token_urlsafe(24)
+        with self.verrou:
+            for k in [k for k, v in self.tickets.items() if v[1] < time.time()]:
+                del self.tickets[k]
+            self.tickets[t] = (ident, time.time() + 600)
+        return t
+
+    def ticket_valide(self, t: str, ident: str) -> bool:
+        v = self.tickets.get(t or "")
+        return bool(v) and v[0] == ident and v[1] >= time.time()
+
+
+# --------------------------------------------------------------------------
+# Édition à plusieurs dans le navigateur (transformation opérationnelle, comme ot.js)
+# Une opération est une liste : entier > 0 = garder, texte = insérer, entier < 0 = effacer.
+# Les positions comptent en unités UTF-16 (comme JavaScript).
+# --------------------------------------------------------------------------
+def _u16(texte: str) -> int:
+    return len(texte.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def ot_normaliser(op: list) -> list:
+    """Forme canonique : morceaux non vides, voisins de même sorte fusionnés, insertion avant effacement."""
+    sortie: list = []
+    for c in op:
+        if isinstance(c, bool) or not isinstance(c, (int, str)):
+            raise ValueError("opération invalide")
+        if c == 0 or c == "":
+            continue
+        if isinstance(c, str):
+            if sortie and isinstance(sortie[-1], int) and sortie[-1] < 0:
+                if len(sortie) >= 2 and isinstance(sortie[-2], str):
+                    sortie[-2] += c
+                else:
+                    sortie.insert(len(sortie) - 1, c)
+            elif sortie and isinstance(sortie[-1], str):
+                sortie[-1] += c
+            else:
+                sortie.append(c)
+        elif sortie and isinstance(sortie[-1], int) and (sortie[-1] > 0) == (c > 0):
+            sortie[-1] += c
+        else:
+            sortie.append(c)
+    return sortie
+
+
+def ot_longueurs(op: list) -> tuple[int, int]:
+    avant = apres = 0
+    for c in op:
+        if isinstance(c, str):
+            apres += _u16(c)
+        elif c > 0:
+            avant += c
+            apres += c
+        else:
+            avant -= c
+    return avant, apres
+
+
+def ot_appliquer(doc: bytes, op: list) -> bytes:
+    """doc : texte en UTF-16-LE."""
+    if ot_longueurs(op)[0] != len(doc) // 2:
+        raise ValueError("opération sur un texte de longueur différente")
+    sortie, i = [], 0
+    for c in op:
+        if isinstance(c, str):
+            sortie.append(c.encode("utf-16-le", "surrogatepass"))
+        elif c > 0:
+            sortie.append(doc[2 * i:2 * (i + c)])
+            i += c
+        else:
+            i -= c
+    return b"".join(sortie)
+
+
+def ot_transformer(a: list, b: list) -> tuple[list, list]:
+    """a et b partent du même texte ; rend (a', b') tels que b' après a = a' après b."""
+    if ot_longueurs(a)[0] != ot_longueurs(b)[0]:
+        raise ValueError("opérations incompatibles")
+    a1, b1 = [], []
+    ia, ib = 0, 0
+    ca = a[0] if a else None
+    cb = b[0] if b else None
+
+    def suivant(op, i):
+        return (op[i + 1] if i + 1 < len(op) else None), i + 1
+
+    while ca is not None or cb is not None:
+        if isinstance(ca, str):
+            a1.append(ca)
+            b1.append(_u16(ca))
+            ca, ia = suivant(a, ia)
+            continue
+        if isinstance(cb, str):
+            a1.append(_u16(cb))
+            b1.append(cb)
+            cb, ib = suivant(b, ib)
+            continue
+        if ca is None or cb is None:
+            raise ValueError("opérations trop courtes")
+        if ca > 0 and cb > 0:  # garder / garder
+            m = min(ca, cb)
+            a1.append(m)
+            b1.append(m)
+            ca, cb = ca - m, cb - m
+        elif ca < 0 and cb < 0:  # effacer / effacer : déjà fait des deux côtés
+            m = min(-ca, -cb)
+            ca, cb = ca + m, cb + m
+        elif ca < 0 < cb:  # effacer / garder
+            m = min(-ca, cb)
+            a1.append(-m)
+            ca, cb = ca + m, cb - m
+        else:  # garder / effacer
+            m = min(ca, -cb)
+            b1.append(-m)
+            ca, cb = ca - m, cb + m
+        if ca == 0:
+            ca, ia = suivant(a, ia)
+        if cb == 0:
+            cb, ib = suivant(b, ib)
+    return ot_normaliser(a1), ot_normaliser(b1)
+
+
+def ot_difference(avant: bytes, apres: bytes) -> list:
+    """Opération simple qui change « avant » en « apres » (préfixe et suffixe communs gardés)."""
+    n, m = len(avant) // 2, len(apres) // 2
+    p = 0
+    while p < min(n, m) and avant[2 * p:2 * p + 2] == apres[2 * p:2 * p + 2]:
+        p += 1
+    s = 0
+    while s < min(n, m) - p and avant[2 * (n - 1 - s):2 * (n - s)] == apres[2 * (m - 1 - s):2 * (m - s)]:
+        s += 1
+    milieu = apres[2 * p:2 * (m - s)].decode("utf-16-le", "surrogatepass")
+    return ot_normaliser([p, milieu, -(n - p - s), s])
+
+
+TAILLE_MAX_EDITION = 2 * 1024 * 1024
+
+
+class DocEdition:
+    """Un texte ouvert dans le navigateur par une ou plusieurs personnes."""
+
+    def __init__(self, cle, depot, dossier, chemin, acces):
+        self.id = secrets.token_urlsafe(16)
+        self.cle, self.depot, self.dossier, self.chemin, self.acces = cle, depot, dossier, chemin, acces
+        self.cond = threading.Condition()
+        self.historique: list = []  # [(op, client)]
+        self.presences: dict = {}  # client -> {"nom", "vu", "curseur"}
+        self.sale = False
+        self.bouge = 0  # change quand un curseur bouge (réveille les autres)
+        self.dernier_changement = 0.0
+        self.message = ""
+        self._charger()
+
+    def _charger(self):
+        e = self.depot.entree(self.dossier, self.chemin)
+        if e is None or e["supprime"]:
+            raise FileNotFoundError(self.chemin)
+        brut = self.depot.chemin_reel(self.dossier, self.chemin).read_bytes()
+        if len(brut) > TAILLE_MAX_EDITION or b"\x00" in brut:
+            raise ValueError("ce fichier n'est pas un texte modifiable ici")
+        try:
+            texte = brut.decode("utf-8")
+        except UnicodeDecodeError:
+            raise ValueError("ce fichier n'est pas un texte UTF-8")
+        self.bom = texte.startswith("\ufeff")
+        self.texte = texte.lstrip("\ufeff").encode("utf-16-le", "surrogatepass")
+        self.version_fichier = e["version"]
+
+    @property
+    def rev(self) -> int:
+        return len(self.historique)
+
+    def etat(self) -> dict:
+        return {"doc": self.id, "rev": self.rev, "texte": self.texte.decode("utf-16-le", "surrogatepass"),
+                "chemin": self.chemin}
+
+    def recevoir(self, client: str, rev: int, op: list) -> int:
+        op = ot_normaliser(op)
+        with self.cond:
+            if rev < 0 or rev > self.rev:
+                raise ValueError("révision inconnue")
+            for autre, _c in self.historique[rev:]:
+                op, _ = ot_transformer(op, autre)
+            self.texte = ot_appliquer(self.texte, op)
+            if len(self.texte) > 2 * TAILLE_MAX_EDITION:
+                raise ValueError("texte trop long")
+            self.historique.append((op, client))
+            self.sale = True
+            self.dernier_changement = time.time()
+            self.cond.notify_all()
+            return self.rev
+
+    def attendre(self, client: str, rev: int, nom: str, curseur, delai: float) -> dict:
+        fin = time.time() + max(0.0, min(delai, 25.0))
+        with self.cond:
+            avant = self.presences.get(client, {}).get("curseur")
+            self.presences[client] = {"nom": nom[:40], "vu": time.time(), "curseur": curseur}
+            if avant != curseur:
+                self.bouge += 1
+                self.cond.notify_all()
+            depart = self.bouge
+            while self.rev <= rev and self.bouge == depart and time.time() < fin:
+                self.cond.wait(min(5.0, max(0.05, fin - time.time())))
+            for c in [c for c, p in self.presences.items() if p["vu"] < time.time() - 60]:
+                del self.presences[c]
+            return {"rev": self.rev, "ops": [{"op": o, "client": c} for o, c in self.historique[rev:]],
+                    "presences": [{"client": c, "nom": p["nom"], "curseur": p["curseur"]}
+                                  for c, p in self.presences.items() if c != client],
+                    "message": self.message, "sale": self.sale}
+
+    def enregistrer(self, force=False) -> bool:
+        """Écrit le texte dans le fichier (nouvelle version ; l'ancienne reste dans « versions »)."""
+        import io
+        with self.cond:
+            if not self.sale or (not force and time.time() - self.dernier_changement < 2):
+                return False
+            texte = self.texte.decode("utf-16-le", "surrogatepass")
+            rev = self.rev
+        donnees = (("\ufeff" if self.bom else "") + texte).encode("utf-8", "replace")
+        statut, rep = self.depot.recevoir_fichier(
+            self.dossier, self.chemin, self.version_fichier, time.time(), None, io.BytesIO(donnees),
+            len(donnees), appareil="éditeur web")
+        with self.cond:
+            if statut == HTTPStatus.CONFLICT:
+                # Changé ailleurs pendant l'édition : notre texte va dans une copie, rien n'est perdu.
+                p = PurePosixPath(self.chemin)
+                copie = str(p.with_name(f"{p.stem} (conflit édition {time.strftime('%Y-%m-%d %H%M')}){p.suffix}"))
+                self.depot.recevoir_fichier(self.dossier, copie, 0, time.time(), None, io.BytesIO(donnees),
+                                            len(donnees), appareil="éditeur web")
+                self.message = f"Le fichier a changé ailleurs. Votre texte est gardé dans « {copie} »."
+                nouveau = self.depot.chemin_reel(self.dossier, self.chemin).read_bytes().decode("utf-8", "replace")
+                nouveau16 = nouveau.lstrip("\ufeff").encode("utf-16-le", "surrogatepass")
+                op = ot_difference(self.texte, nouveau16)
+                self.texte = nouveau16
+                self.historique.append((op, "serveur"))
+                self.version_fichier = rep["actuel"]["version"] if rep.get("actuel") else self.version_fichier
+                self.sale = False
+                self.cond.notify_all()
+                return True
+            if statut == HTTPStatus.OK:
+                self.version_fichier = rep["version"]
+                if self.rev == rev:
+                    self.sale = False
+                    self.bouge += 1  # les navigateurs voient « Enregistré » tout de suite
+                    self.cond.notify_all()
+            return statut == HTTPStatus.OK
+
+    def suivre_fichier(self):
+        """Si le fichier change par la synchro pendant que personne n'écrit, on montre le nouveau texte."""
+        e = self.depot.entree(self.dossier, self.chemin)
+        if e is None or e["supprime"] or e["version"] == self.version_fichier:
+            return
+        with self.cond:
+            if self.sale:
+                return  # l'enregistrement s'occupera du conflit
+            try:
+                nouveau = self.depot.chemin_reel(self.dossier, self.chemin).read_bytes().decode("utf-8", "replace")
+            except OSError:
+                return
+            nouveau16 = nouveau.lstrip("\ufeff").encode("utf-16-le", "surrogatepass")
+            if nouveau16 != self.texte:
+                self.historique.append((ot_difference(self.texte, nouveau16), "serveur"))
+                self.texte = nouveau16
+            self.version_fichier = e["version"]
+            self.cond.notify_all()
+
+
+class Editions:
+    def __init__(self):
+        self.verrou = threading.Lock()
+        self.docs: dict = {}  # id -> DocEdition
+        self.par_cle: dict = {}
+        threading.Thread(target=self._boucle, daemon=True).start()
+
+    def ouvrir(self, cle, depot, dossier, chemin, acces) -> DocEdition:
+        with self.verrou:
+            doc = self.par_cle.get(cle)
+            if doc is None:
+                doc = DocEdition(cle, depot, dossier, chemin, acces)
+                self.docs[doc.id] = doc
+                self.par_cle[cle] = doc
+            return doc
+
+    def _boucle(self):
+        while True:
+            time.sleep(1)
+            for doc in list(self.docs.values()):
+                try:
+                    doc.enregistrer()
+                    doc.suivre_fichier()
+                except Exception as e:  # un fichier en erreur ne bloque pas les autres
+                    print(f"Édition de {doc.chemin} : {e}", file=sys.stderr)
+                with doc.cond:
+                    vide = not any(p["vu"] > time.time() - 120 for p in doc.presences.values())
+                if vide and not doc.sale:
+                    with self.verrou:
+                        self.docs.pop(doc.id, None)
+                        if self.par_cle.get(doc.cle) is doc:
+                            del self.par_cle[doc.cle]
+
+
+EDITIONS: Editions | None = None
+
+
+def editions() -> Editions:
+    global EDITIONS
+    if EDITIONS is None:
+        EDITIONS = Editions()
+    return EDITIONS
 
 
 class Gestionnaire(BaseHTTPRequestHandler):
@@ -933,7 +1615,9 @@ class Gestionnaire(BaseHTTPRequestHandler):
     verrou_echecs = threading.Lock()
 
     def log_message(self, format, *args):  # journal plus discret, sans le détail des requêtes
-        sys.stderr.write("%s %s\n" % (self.address_string(), format % args))
+        texte = re.sub(r"/p/[A-Za-z0-9_-]+", "/p/…", format % args)
+        texte = re.sub(r"([?&](t|client)=)[^& \"]+", r"\1…", texte)
+        sys.stderr.write("%s %s\n" % (self.address_string(), texte))
 
     def end_headers(self):
         # Vie privée et sécurité sur toutes les réponses.
@@ -975,6 +1659,9 @@ class Gestionnaire(BaseHTTPRequestHandler):
         self.wfile.write(corps)
 
     def _vider_corps(self):
+        """Lit ce qui reste du corps de la requête (déjà lu en partie ou non)."""
+        if isinstance(self.rfile, _CorpsLimite):
+            return self.rfile.vider()
         longueur = int(self.headers.get("Content-Length") or 0)
         while longueur > 0:
             bloc = self.rfile.read(min(TAILLE_BLOC, longueur))
@@ -986,8 +1673,13 @@ class Gestionnaire(BaseHTTPRequestHandler):
         entete = self.headers.get("Authorization", "")
         if not entete.startswith("Bearer "):
             return None
-        appareils = lire_appareils(self.config.appareils)
-        return appareils.get(hacher_jeton(entete[7:].strip()))
+        empreinte = hacher_jeton(entete[7:].strip())
+        appareil = lire_appareils(self.config.appareils).get(empreinte)
+        if appareil is None:
+            s = SESSIONS_WEB.get(empreinte)
+            if s and s[1] >= time.time() and s[0] in lire_appareils(self.config.appareils).values():
+                return s[0]
+        return appareil
 
     def _route(self):
         url = urlparse(self.path)
@@ -1018,6 +1710,12 @@ class Gestionnaire(BaseHTTPRequestHandler):
         return True
 
     def _traiter(self, methode):
+        try:
+            longueur = max(0, int(self.headers.get("Content-Length") or 0))
+        except ValueError:
+            longueur = 0
+        brut = self.rfile.f if isinstance(self.rfile, _CorpsLimite) else self.rfile
+        self.rfile = _CorpsLimite(brut, longueur)
         parties, params = self._route()
         # Sans HTTPS, rien ne doit passer en clair sur Internet : seulement la maison.
         if not self.config.certificat and not self._a_la_maison():
@@ -1069,6 +1767,11 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return self._json(HTTPStatus.NOT_FOUND, {"erreur": "lien expiré, recommence depuis l'app"})
             return self._envoyer_octets(entree[1], "application/x-apple-aspen-config",
                                         {"Content-Disposition": 'attachment; filename="SyncMaison.mobileconfig"'})
+        if parties[:1] == ["p"] and methode in ("GET", "POST"):
+            try:
+                return self._lien_public(methode, parties[1:], params)
+            except (ValueError, KeyError, CheminInvalide) as e:
+                return self._json(HTTPStatus.NOT_FOUND, {"erreur": str(e) or "introuvable"})
         if methode == "GET" and parties == ["ca.pem"] and self.config.ca:
             return self._envoyer_octets(self.config.ca.read_bytes(), "application/x-pem-file")
         if not parties or parties[0] != "api":
@@ -1117,7 +1820,24 @@ class Gestionnaire(BaseHTTPRequestHandler):
             return self._json(HTTPStatus.OK, {"url": f"/profil/{ident}.mobileconfig"})
         if p == ["moi"] and methode == "GET":
             return self._json(HTTPStatus.OK, {"appareil": appareil, "utilisateur": self.utilisateur,
-                                           "dossiers": DOSSIERS, "version": VERSION})
+                                           "dossiers": DOSSIERS, "version": VERSION,
+                                           "fonctions": ["partages", "coffres", "liens", "delta", "edition"]})
+        if p == ["partages"] and methode == "GET":
+            return self._json(HTTPStatus.OK, {"partages": [
+                {"id": i, "nom": v["nom"], "membres": v.get("membres", [])}
+                for i, v in sorted(partages_de(self.config, self.utilisateur).items())]})
+        if p and p[0] == "liens":
+            return self._api_liens(methode, p[1:], appareil)
+        if p and p[0] == "edition":
+            return self._api_edition(methode, p[1:], params, appareil)
+        if p == ["session-web"] and methode == "POST":
+            # Ouvre l'app web dans le navigateur de l'ordinateur sans recopier de jeton (12 h).
+            jeton = secrets.token_urlsafe(32)
+            with VERROU_SESSIONS:
+                for k in [k for k, v in SESSIONS_WEB.items() if v[1] < time.time()]:
+                    del SESSIONS_WEB[k]
+                SESSIONS_WEB[hacher_jeton(jeton)] = (appareil, time.time() + 12 * 3600)
+            return self._json(HTTPStatus.OK, {"jeton": jeton, "url": "/app#w=" + jeton})
 
         # /api/mises-a-jour[/pc|/android]
         if p and p[0] == "mises-a-jour" and methode == "GET":
@@ -1138,9 +1858,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
 
         # /api/dossiers/<dossier>/...
         if len(p) >= 3 and p[0] == "dossiers":
-            dossier = p[1]
-            if dossier not in DOSSIERS:
-                raise ValueError("dossier inconnu")
+            d, dossier = self._depot_dossier(p[1])
             if p[2] == "changements" and methode == "GET":
                 return self._json(HTTPStatus.OK, d.changements(dossier, int(params.get("depuis", 0))))
             if p[2] == "entree" and methode == "GET":
@@ -1149,7 +1867,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if p[2] == "fichier":
                 chemin = nettoyer_chemin(params["chemin"])
                 if methode == "GET":
-                    return self._envoyer_fichier(dossier, chemin)
+                    return self._envoyer_fichier(dossier, chemin, d)
                 if methode == "PUT":
                     base = int(params.get("base", 0))
                     conflit = d.verifier_base(dossier, chemin, base)
@@ -1159,11 +1877,22 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     longueur = int(self.headers["Content-Length"])
                     mtime = float(params["mtime"]) if "mtime" in params else None
                     statut, rep = d.recevoir_fichier(dossier, chemin, base, mtime, params.get("hash"),
-                                                     self.rfile, longueur, appareil)
+                                                     self.rfile, longueur, appareil, self._meta())
                     return self._json(statut, rep)
                 if methode == "DELETE":
                     statut, rep = d.supprimer_fichier(dossier, chemin, int(params.get("base", 0)), appareil)
                     return self._json(statut, rep)
+            if p[2] == "blocs" and methode == "GET":
+                chemin = nettoyer_chemin(params["chemin"])
+                b = d.blocs(dossier, chemin)
+                return self._json(HTTPStatus.OK if b else HTTPStatus.NOT_FOUND, b or {"erreur": "fichier absent"})
+            if p[2] == "delta" and methode == "PUT":
+                chemin = nettoyer_chemin(params["chemin"])
+                longueur = int(self.headers["Content-Length"])
+                mtime = float(params["mtime"]) if "mtime" in params else None
+                statut, rep = d.recevoir_delta(dossier, chemin, int(params.get("base", 0)), mtime,
+                                               params.get("hash"), self.rfile, longueur, appareil, self._meta())
+                return self._json(statut, rep)
 
         # /api/reglages : réglages de cet utilisateur gardés par le Pi (ex. tri des photos)
         if p == ["reglages"] and methode == "GET":
@@ -1194,6 +1923,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 longueur = int(self.headers.get("Content-Length") or 0)
                 if longueur > 16 * 1024 * 1024:
                     raise ValueError("objet trop gros")
+                if p[1] == "coffres" and (not RE_COFFRE.match(p[2]) or longueur > 65536):
+                    raise ValueError("coffre invalide")
                 contenu = self.rfile.read(longueur)
                 statut, rep = d.ecrire_objet(p[1], p[2], int(params.get("base", 0)), contenu, appareil)
                 return self._json(statut, rep)
@@ -1224,10 +1955,189 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if a_fermer is not None:
                 a_fermer.close()
 
-    def _envoyer_fichier(self, dossier, chemin):
-        with self.depot.verrou:
-            entree = self.depot.entree(dossier, chemin)
-            reel = self.depot.chemin_reel(dossier, chemin)
+    # -- liens de partage ----------------------------------------------------
+    def _lire_json(self, maximum=65536):
+        longueur = int(self.headers.get("Content-Length") or 0)
+        if longueur > maximum:
+            raise ValueError("trop gros")
+        try:
+            donnees = json.loads(self.rfile.read(longueur) or b"{}")
+        except ValueError:
+            raise ValueError("JSON invalide")
+        if not isinstance(donnees, dict):
+            raise ValueError("JSON invalide")
+        return donnees
+
+    def _api_liens(self, methode, p, appareil):
+        if p == [] and methode == "GET":
+            return self._json(HTTPStatus.OK, {"liens": self.liens.de(self.utilisateur)})
+        if p == [] and methode == "POST":
+            q = self._lire_json()
+            depot, dossier = self._depot_dossier(str(q.get("dossier", "")))
+            entier = bool(q.get("dossier_entier"))
+            chemin = str(q.get("chemin") or "").strip("/")
+            chiffre = bool(RE_COFFRE.match(str(q.get("dossier", ""))))
+            if entier:
+                if chiffre:
+                    raise ValueError("un dossier de coffre ne se partage pas par lien (seulement un fichier)")
+                if chemin:
+                    nettoyer_chemin(chemin)
+            else:
+                chemin = nettoyer_chemin(chemin)
+                e = depot.entree(dossier, chemin)
+                if e is None or e["supprime"]:
+                    return self._json(HTTPStatus.NOT_FOUND, {"erreur": "fichier absent"})
+            mdp = q.get("mot_de_passe") or None
+            if mdp is not None and (not isinstance(mdp, str) or len(mdp) > 200):
+                raise ValueError("mot de passe invalide")
+            jeton, expire = self.liens.creer(self.utilisateur, str(q["dossier"]), chemin, entier,
+                                             int(q.get("jours") or 7), mdp, int(q.get("max") or 0), appareil, chiffre)
+            return self._json(HTTPStatus.OK, {"url": "/p/" + jeton, "expire": expire, "chiffre": chiffre})
+        if len(p) == 1 and methode == "DELETE":
+            ok = self.liens.retirer(self.utilisateur, p[0])
+            return self._json(HTTPStatus.OK if ok else HTTPStatus.NOT_FOUND, {"retire": ok})
+        self._vider_corps()
+        return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
+
+    def _lien_public(self, methode, p, params):
+        """/p/<jeton>[/infos|/acces|/fichier] : sans compte, protégé par le jeton (et le mot de passe)."""
+        lien = self.liens.trouver(p[0]) if p else None
+        if lien is None:
+            self._vider_corps()
+            self._noter_echec()
+            return self._json(HTTPStatus.NOT_FOUND, {"erreur": "lien expiré ou inconnu"})
+        if len(p) == 1 and methode == "GET":
+            entetes = {"Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; "
+                       "style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; frame-ancestors 'none'"}
+            return self._envoyer_octets((DOSSIER_WEB / "lien.html").read_bytes(), "text/html; charset=utf-8", entetes)
+        if len(p) == 2 and p[1] == "acces" and methode == "POST":
+            q = self._lire_json(4096)
+            if lien["mdp"] and not verifier_mdp(str(q.get("mot_de_passe") or ""), lien["mdp"]):
+                self._noter_echec()
+                return self._json(HTTPStatus.UNAUTHORIZED, {"erreur": "mot de passe incorrect", "mdp": True})
+            return self._json(HTTPStatus.OK, self._infos_lien(lien, self.liens.ticket(lien["id"])))
+        if len(p) == 2 and p[1] == "infos" and methode == "GET":
+            if lien["mdp"]:
+                return self._json(HTTPStatus.OK, {"mdp": True, "expire": lien["expire"]})
+            return self._json(HTTPStatus.OK, self._infos_lien(lien, self.liens.ticket(lien["id"])))
+        if len(p) == 2 and p[1] == "fichier" and methode == "GET":
+            if not self.liens.ticket_valide(params.get("t", ""), lien["id"]):
+                return self._json(HTTPStatus.UNAUTHORIZED, {"erreur": "accès expiré, rouvre le lien"})
+            depot, dossier = self._depot_du_lien(lien)
+            if lien["est_dossier"]:
+                chemin = nettoyer_chemin(params.get("chemin", ""))
+                if lien["chemin"] and not chemin.startswith(lien["chemin"] + "/"):
+                    return self._json(HTTPStatus.NOT_FOUND, {"erreur": "fichier absent"})
+            else:
+                chemin = lien["chemin"]
+            if "Range" not in self.headers or self.headers.get("Range", "").startswith("bytes=0-"):
+                if not self.liens.compter(lien["id"]):
+                    return self._json(HTTPStatus.GONE, {"erreur": "nombre de téléchargements atteint"})
+            nom = "fichier.chiffre" if lien["chiffre"] else PurePosixPath(chemin).name
+            return self._envoyer_fichier(dossier, chemin, depot, telecharger_nom=nom)
+        self._vider_corps()
+        return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
+
+    def _depot_du_lien(self, lien):
+        if RE_PARTAGE.match(lien["dossier"]):
+            p = partages_de(self.config, lien["utilisateur"])
+            depot = self.espaces.pour_partage(lien["dossier"]) if lien["dossier"] in p else None
+            if depot is None:
+                raise ValueError("dossier partagé retiré")
+            return depot, "partage"
+        depot, _dav = self.espaces.pour_utilisateur(lien["utilisateur"])
+        return depot, lien["dossier"]
+
+    def _infos_lien(self, lien, ticket) -> dict:
+        depot, dossier = self._depot_du_lien(lien)
+        infos = {"ticket": ticket, "expire": lien["expire"], "chiffre": bool(lien["chiffre"]),
+                 "dossier_entier": bool(lien["est_dossier"]), "restants": (lien["max"] - lien["nb"]) if lien["max"] else None}
+        if lien["est_dossier"]:
+            prefixe = lien["chemin"] + "/" if lien["chemin"] else ""
+            infos["nom"] = PurePosixPath(lien["chemin"]).name if lien["chemin"] else NOMS_DOSSIERS.get(
+                lien["dossier"], lien_nom_partage(self.config, lien["dossier"]))
+            infos["fichiers"] = sorted(({"chemin": e["chemin"], "taille": e["taille"]}
+                                        for e in depot.fichiers_vivants(dossier)
+                                        if e["chemin"].startswith(prefixe)), key=lambda e: e["chemin"])[:5000]
+        else:
+            e = depot.entree(dossier, lien["chemin"])
+            if e is None or e["supprime"]:
+                raise ValueError("fichier retiré")
+            infos["nom"] = "" if lien["chiffre"] else PurePosixPath(lien["chemin"]).name
+            infos["taille"] = e["taille"]
+        return infos
+
+    # -- édition à plusieurs -------------------------------------------------------
+    def _api_edition(self, methode, p, params, appareil):
+        if p == ["ouvrir"] and methode == "POST":
+            q = self._lire_json(4096)
+            ident = str(q.get("dossier", ""))
+            if RE_COFFRE.match(ident):
+                raise ValueError("un fichier de coffre est chiffré : le serveur ne peut pas l'ouvrir")
+            depot, dossier = self._depot_dossier(ident)
+            chemin = nettoyer_chemin(str(q.get("chemin", "")))
+            espace = ("p:" + ident) if RE_PARTAGE.match(ident) else ("u:" + self.utilisateur)
+            try:
+                doc = editions().ouvrir((espace, dossier, chemin), depot, dossier, chemin, espace)
+            except FileNotFoundError:
+                return self._json(HTTPStatus.NOT_FOUND, {"erreur": "fichier absent"})
+            client = secrets.token_hex(6)
+            return self._json(HTTPStatus.OK, {**doc.etat(), "client": client, "utilisateur": self.utilisateur})
+        if len(p) == 2:
+            doc = editions().docs.get(p[0])
+            if doc is None or not self._peut_editer(doc):
+                self._vider_corps()
+                return self._json(HTTPStatus.NOT_FOUND, {"erreur": "document fermé, rouvre-le"})
+            if p[1] == "op" and methode == "POST":
+                q = self._lire_json(4 * TAILLE_MAX_EDITION)
+                if not isinstance(q.get("op"), list):
+                    raise ValueError("opération invalide")
+                rev = doc.recevoir(str(q.get("client", ""))[:20], int(q.get("rev", -1)), q["op"])
+                return self._json(HTTPStatus.OK, {"rev": rev})
+            if p[1] == "attendre" and methode == "GET":
+                curseur = params.get("curseur")
+                curseur = [int(x) for x in curseur.split(",")[:2]] if curseur and re.fullmatch(r"\d+(,\d+)?", curseur) else None
+                nom = params.get("nom") or self.utilisateur
+                return self._json(HTTPStatus.OK, doc.attendre(params.get("client", "")[:20], int(params.get("rev", 0)),
+                                                              nom, curseur, float(params.get("attendre", 20))))
+            if p[1] == "enregistrer" and methode == "POST":
+                self._vider_corps()
+                return self._json(HTTPStatus.OK, {"enregistre": doc.enregistrer(force=True)})
+        self._vider_corps()
+        return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
+
+    def _peut_editer(self, doc) -> bool:
+        if doc.acces.startswith("p:"):
+            return doc.acces[2:] in partages_de(self.config, self.utilisateur)
+        return doc.acces == "u:" + self.utilisateur
+
+    def _depot_dossier(self, ident: str):
+        """(Depot, dossier) : un dossier de l'utilisateur, un de ses coffres ou un dossier partagé."""
+        if RE_PARTAGE.match(ident):
+            if ident not in partages_de(self.config, self.utilisateur):
+                raise ValueError("dossier inconnu")
+            depot = self.espaces.pour_partage(ident)
+            if depot is None:
+                raise ValueError("dossier inconnu")
+            return depot, "partage"
+        if not self.depot.dossier_valide(ident):
+            raise ValueError("dossier inconnu")
+        return self.depot, ident
+
+    def _meta(self) -> str | None:
+        """Nom chiffré d'un fichier de coffre (base64), opaque pour le serveur."""
+        m = self.headers.get("X-Meta")
+        if not m:
+            return None
+        if len(m) > 8192 or not re.fullmatch(r"[A-Za-z0-9_=-]+", m):
+            raise ValueError("X-Meta invalide")
+        return m
+
+    def _envoyer_fichier(self, dossier, chemin, depot=None, telecharger_nom: str | None = None):
+        depot = depot or self.depot
+        with depot.verrou:
+            entree = depot.entree(dossier, chemin)
+            reel = depot.chemin_reel(dossier, chemin)
             try:
                 f = open(reel, "rb") if entree and not entree["supprime"] else None
             except FileNotFoundError:
@@ -1236,13 +2146,38 @@ class Gestionnaire(BaseHTTPRequestHandler):
             return self._json(HTTPStatus.NOT_FOUND, {"erreur": "fichier absent"})
         with f:
             taille = os.fstat(f.fileno()).st_size
-            self.send_response(HTTPStatus.OK)
+            debut, fin = 0, taille - 1
+            plage = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", "").strip())
+            if plage and taille:
+                debut = int(plage.group(1))
+                fin = min(int(plage.group(2)) if plage.group(2) else taille - 1, taille - 1)
+                if debut > fin:
+                    self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                    self.send_header("Content-Range", f"bytes */{taille}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                self.send_response(HTTPStatus.PARTIAL_CONTENT)
+                self.send_header("Content-Range", f"bytes {debut}-{fin}/{taille}")
+            else:
+                self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "application/octet-stream")
-            self.send_header("Content-Length", str(taille))
+            self.send_header("Content-Length", str(max(0, fin - debut + 1)))
+            self.send_header("Accept-Ranges", "bytes")
             self.send_header("X-Version", str(entree["version"]))
             self.send_header("X-Hash", entree["hash"] or "")
+            if telecharger_nom:
+                from urllib.parse import quote
+                self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(telecharger_nom))
             self.end_headers()
-            shutil.copyfileobj(f, self.wfile, TAILLE_BLOC)
+            f.seek(debut)
+            restant = fin - debut + 1
+            while restant > 0:
+                morceau = f.read(min(TAILLE_BLOC, restant))
+                if not morceau:
+                    break
+                self.wfile.write(morceau)
+                restant -= len(morceau)
 
     def _page_relier(self):
         """Page ouverte en scannant le code QR de la Console Pi. Le code est après « # » :
@@ -1294,6 +2229,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 "adresse": f"{'https' if c.certificat else 'http'}://{ip}:{c.port}",
                 "empreinte": empreinte_serveur(c),
                 "utilisateurs": noms_utilisateurs(c),
+                "partages": [{"id": i, "nom": v["nom"], "membres": v.get("membres", [])}
+                             for i, v in sorted(lire_partages(c).items())],
                 "appareils": [{"nom": n, "utilisateur": utilisateur_de(c, n, utilisateurs)}
                               for n in sorted(set(lire_appareils(c.appareils).values()))]})
         if methode != "POST":
@@ -1321,6 +2258,16 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return self._json(HTTPStatus.OK, {"ok": True})
             if p == ["retirer"]:
                 return self._json(HTTPStatus.OK, {"ok": retirer_appareil(c, nom)})
+            membres = [str(m) for m in corps.get("membres", []) if isinstance(m, str)]
+            if p == ["partage"]:
+                return self._json(HTTPStatus.OK, {"id": creer_partage(c, nom, membres)})
+            if p == ["partage-membres"]:
+                regler_membres(c, str(corps.get("id", "")), membres)
+                return self._json(HTTPStatus.OK, {"ok": True})
+            if p == ["partage-retirer"]:
+                return self._json(HTTPStatus.OK, {"ok": retirer_partage(c, str(corps.get("id", "")))})
+        except ValueError as e:
+            return self._json(HTTPStatus.CONFLICT, {"erreur": str(e)})
         except SystemExit as e:
             return self._json(HTTPStatus.CONFLICT, {"erreur": str(e)})
         return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
@@ -1329,12 +2276,14 @@ class Gestionnaire(BaseHTTPRequestHandler):
     def _app_web(self, p):
         fichiers = {(): ("app.html", "text/html; charset=utf-8"),
                     ("manifest.json",): ("manifest.json", "application/manifest+json"),
-                    ("icone.png",): ("icone.png", "image/png"), ("icone.svg",): ("icone.svg", "image/svg+xml")}
+                    ("icone.png",): ("icone.png", "image/png"), ("icone.svg",): ("icone.svg", "image/svg+xml"),
+                    ("editeur.html",): ("editeur.html", "text/html; charset=utf-8"),
+                    ("ot.js",): ("ot.js", "text/javascript; charset=utf-8")}
         nom, type_ = fichiers.get(tuple(p), (None, None))
         if not nom or not (DOSSIER_WEB / nom).exists():
             return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
         entetes = {}
-        if nom == "app.html":
+        if nom in ("app.html", "editeur.html"):
             entetes["Content-Security-Policy"] = ("default-src 'self'; script-src 'self' 'unsafe-inline'; "
                                                   "style-src 'unsafe-inline'; img-src 'self' blob: data:; "
                                                   "media-src 'self' blob:; connect-src 'self'")
@@ -2149,7 +3098,8 @@ def creer_serveur(config: Config, boucles: bool = False) -> ThreadingHTTPServer:
     espaces = Espaces(config, boucles)
     depot, dav = espaces.principal
     gestionnaire = type("G", (Gestionnaire,), {"depot": depot, "config": config, "appairage": Appairage(config),
-                                               "dav": dav, "espaces": espaces})
+                                               "dav": dav, "espaces": espaces,
+                                               "liens": Liens(config.base.parent / "liens.db")})
     serveur = ServeurHTTP((config.adresse, config.port), gestionnaire)
     serveur.daemon_threads = True
     serveur.depot = depot
@@ -2474,6 +3424,15 @@ def main(argv=None):
     au = sous.add_parser("ajouter-utilisateur", help="nouvel utilisateur, avec son propre dossier")
     au.add_argument("nom")
     sous.add_parser("utilisateurs", help="liste les utilisateurs et leurs appareils")
+    pc = sous.add_parser("partage-creer", help="dossier partagé entre utilisateurs (ex. Famille)")
+    pc.add_argument("nom")
+    pc.add_argument("--membres", "-m", required=True, help="utilisateurs séparés par des virgules")
+    sous.add_parser("partages", help="liste les dossiers partagés et leurs membres")
+    pm = sous.add_parser("partage-membres", help="changer les membres d'un dossier partagé")
+    pm.add_argument("nom")
+    pm.add_argument("membres", help="utilisateurs séparés par des virgules")
+    pr = sous.add_parser("partage-retirer", help="retirer un dossier partagé de la liste (fichiers gardés)")
+    pr.add_argument("nom")
     sous.add_parser("demenager", help="mettre le dossier du propriétaire dans le dossier des utilisateurs")
     sous.add_parser("version")
     fu = sous.add_parser("fusionner-contacts", help="fusionner les contacts en double (même nom)")
@@ -2516,6 +3475,28 @@ def main(argv=None):
                 print(f"    {a}")
             if not leurs:
                 print("    (aucun appareil)")
+    elif args.commande in ("partage-creer", "partages", "partage-membres", "partage-retirer"):
+        def ident_de(nom):
+            for i, v in lire_partages(config).items():
+                if nom in (i, v["nom"]):
+                    return i
+            raise SystemExit(f"Dossier partagé « {nom} » inconnu.")
+        membres = lambda texte: [m.strip() for m in texte.split(",") if m.strip()]  # noqa: E731
+        try:
+            if args.commande == "partage-creer":
+                i = creer_partage(config, args.nom, membres(args.membres))
+                print(f"Dossier partagé « {args.nom} » créé ({i}) : {config.racine / DOSSIER_PARTAGES / args.nom}")
+            elif args.commande == "partage-membres":
+                regler_membres(config, ident_de(args.nom), membres(args.membres))
+                print("Membres changés.")
+            elif args.commande == "partage-retirer":
+                retirer_partage(config, ident_de(args.nom))
+                print("Retiré de la liste. Les fichiers restent sur le NAS.")
+            else:
+                for i, v in sorted(lire_partages(config).items()):
+                    print(f"{v['nom']}  ({i}) : {', '.join(v.get('membres', [])) or 'aucun membre'}")
+        except ValueError as e:
+            raise SystemExit(str(e))
     elif args.commande == "demenager":
         for ligne in demenager_principal(config, args.config):
             print(ligne)

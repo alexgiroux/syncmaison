@@ -64,7 +64,8 @@ installer_programme() {
   apt-get install -y -q python3 python3-cryptography libimage-exiftool-perl >/dev/null
   install -d -m 755 /etc/syncmaison /opt/syncmaison /opt/syncmaison/donnees /opt/syncmaison/web /opt/syncmaison/langues
   install -m 755 "$ICI/syncmaison_serveur.py" /opt/syncmaison/syncmaison_serveur.py
-  install -m 644 "$ICI/tri.py" "$ICI/qr.py" /opt/syncmaison/
+  install -m 644 "$ICI/tri.py" "$ICI/qr.py" "$ICI/langue.sh" /opt/syncmaison/
+  install -m 755 "$ICI/chiffrer-nas.sh" /opt/syncmaison/chiffrer-nas.sh
   install -m 644 "$ICI"/web/* /opt/syncmaison/web/
   install -m 644 "$ICI"/langues/* /opt/syncmaison/langues/
   install -m 644 "$ICI"/donnees/* /opt/syncmaison/donnees/

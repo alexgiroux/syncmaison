@@ -554,8 +554,9 @@ const NOMS_DOSSIERS = { bureau: "Bureau", documents: "Documents", musique: "Musi
 
 let filtreSM = "";  // utilisateur affiché dans « Appareils reliés » ("" : tous)
 async function syncmaison() {
-  const [s, srv] = await Promise.all([api("syncmaison"), api("services")]);
+  const [s, srv, ch] = await Promise.all([api("syncmaison"), api("services"), api("syncmaison/chiffrement").catch(() => null)]);
   const service = serviceParNom(srv, "syncmaison-serveur");
+  infosSM = s;
   const enLigne = (t) => t && Date.now() / 1000 - t < 3600;
   return `<h1>SyncMaison</h1><p class="discret">Serveur ${esc(s.version || "version inconnue")} · stockage : ${esc(s.stockage)} · adresse : ${esc(s.adresse_publique)}</p>
     ${service ? `<div class="carte liste">${ligneService(service)}</div>` : ""}
@@ -571,6 +572,16 @@ async function syncmaison() {
         <input type="text" name="nom" placeholder="Nouvel utilisateur (ex. marie)" required pattern="[A-Za-z0-9À-ÿ][A-Za-z0-9À-ÿ_\\-]*" maxlength="32">
         <button class="suggere">Ajouter</button></form>
     </div>` : ""}
+    ${s.partages_possibles && s.utilisateurs.length ? `<h2>Dossiers partagés</h2>
+    <p class="discret">Un dossier commun à plusieurs utilisateurs (ex. « Famille ») : il apparaît dans « Dossiers partagés » sur leurs appareils, et chacun peut y ajouter ou modifier des fichiers.</p>
+    <div class="carte liste">
+      ${s.partages.map((p) => `<div class="ligne"><div class="texte"><h3>${esc(p.nom)}</h3>
+        <div class="sous">${p.membres.map(esc).join(", ") || "personne"} · ${esc(p.dossier)}</div></div>
+        <div class="actions"><button class="plat" data-act="sm-partage-membres" data-id="${esc(p.id)}">Membres</button>
+        <button class="plat" data-act="sm-partage-retirer" data-id="${esc(p.id)}">Retirer</button></div></div>`).join("") || '<div class="vide">Aucun dossier partagé.</div>'}
+      <div class="ligne"><div class="texte"></div><button class="suggere" data-act="sm-partage-nouveau">Nouveau dossier partagé</button></div>
+    </div>` : ""}
+    ${ch && ch.disponible ? blocChiffrement(ch) : ""}
     <h2>Appareils reliés (clés d'accès)</h2>
     ${s.utilisateurs.length > 1 ? `<div class="filtre-sm"><label>Afficher : <select id="sm-filtre">
       <option value="">Tous les utilisateurs (${s.appareils.length})</option>
@@ -602,6 +613,33 @@ async function syncmaison() {
     <h2>Sur le NAS</h2>
     <div class="carte"><table><tr><th>Dossier</th><th>Fichiers</th><th>Taille</th></tr>
       ${Object.entries(s.dossiers).map(([d, v]) => `<tr><td>${esc(NOMS_DOSSIERS[d] || d)}</td><td>${v.fichiers.toLocaleString("fr-CA")}</td><td>${octets(v.octets)}</td></tr>`).join("")}</table></div>`;
+}
+
+function blocChiffrement(ch) {
+  const etat = { "non-chiffre": ["attente", "Pas chiffré"], "chiffre-monte": ["ok", "Chiffré"], "chiffre-non-monte": ["erreur", "Chiffré mais pas ouvert"] }[ch.etat] || ["attente", "Inconnu"];
+  return `<h2>Chiffrement du NAS</h2>
+    <p class="discret">Chiffre tout le dossier de SyncMaison sur le NAS : si quelqu'un vole le NAS ou ses disques, il ne peut rien lire (ni les fichiers, ni leurs noms). Le Pi garde la clé et montre les fichiers déchiffrés au même endroit qu'avant. Pour les fichiers les plus sensibles, utilise en plus un <b>coffre</b> dans l'app : même le Pi ne peut pas le lire.</p>
+    <div class="carte liste">
+      <div class="ligne"><div class="texte"><h3>État</h3><div class="sous">${ch.en_cours ? "Chiffrement en cours… (la synchro est arrêtée pendant la copie)" : ch.etat === "non-chiffre" ? "Les fichiers sont en clair sur le NAS." : ch.etat === "chiffre-monte" ? "Les fichiers sont chiffrés sur le NAS." : "Le dossier chiffré n'est pas ouvert : redémarre le Pi ou regarde le journal."}</div></div>
+        <span class="pastille ${ch.en_cours ? "attente" : etat[0]}">${ch.en_cours ? "En cours" : etat[1]}</span>
+        ${!ch.en_cours && ch.etat === "non-chiffre" ? '<button class="suggere" data-act="sm-chiffrer">Chiffrer le NAS</button>' : ""}</div>
+      ${ch.cle_maitre ? `<div class="ligne"><div class="texte"><h3>⚠️ Note ta clé maîtresse maintenant</h3>
+        <div class="sous">Si la carte du Pi meurt, c'est le SEUL moyen de relire tes fichiers. Écris-la sur papier ou dans ton gestionnaire de mots de passe. Quand c'est fait, clique « C'est noté » : la copie gardée sur le Pi sera effacée.</div>
+        ${secret(ch.cle_maitre)}</div><button class="suggere" data-act="sm-cle-notee">C'est noté</button></div>` : ""}
+      ${ch.ancien && !ch.en_cours ? `<div class="ligne"><div class="texte"><h3>Ancien dossier en clair</h3>
+        <div class="sous">${esc(ch.ancien)} est gardé par sécurité. Quand tout fonctionne, supprime-le (page Fichiers) et vide la corbeille et les instantanés du NAS.</div></div></div>` : ""}
+      ${ch.journal ? `<details ${ch.en_cours ? "open" : ""}><summary>Journal</summary><pre class="journal">${esc(ch.journal)}</pre></details>` : ""}
+    </div>`;
+}
+
+function dialoguePartage(titre, p) {
+  const membres = new Set(p ? p.membres : []);
+  ouvrirDialogue(titre, `<form class="formulaire" data-form="sm-partage" ${p ? `data-id="${esc(p.id)}"` : ""} style="padding:0;flex-direction:column;align-items:stretch">
+    ${p ? "" : '<input type="text" name="nom" placeholder="Nom du dossier (ex. Famille)" required maxlength="60" autofocus>'}
+    <p>Qui peut y accéder ?</p>
+    ${infosSM.utilisateurs.map((u) => `<label><input type="checkbox" name="membres" value="${esc(u.nom)}" ${membres.has(u.nom) ? "checked" : ""}> ${esc(u.nom)}</label>`).join("")}
+    <button class="suggere">${p ? "Enregistrer" : "Créer"}</button></form>
+    <p class="discret">${p ? "Retirer quelqu'un ne supprime rien : ses fichiers locaux restent sur ses appareils, mais il ne reçoit plus les changements." : "Le dossier est créé sur le NAS, dans « Dossiers partagés »."}</p>`);
 }
 
 // ---------------------------------------------------------------- résultats SyncMaison
@@ -705,6 +743,25 @@ document.addEventListener("click", async (e) => {
         <button class="suggere">Renommer</button></form>
         <p class="discret">La clé ne change pas : l'appareil continue de se synchroniser sans rien faire. L'app garde son propre nom (pour ne rien déplacer, comme le dossier « Appareil photo »).</p>`);
       return;
+    } else if (act === "sm-partage-nouveau") {
+      return dialoguePartage("Nouveau dossier partagé", null);
+    } else if (act === "sm-partage-membres") {
+      const p = infosSM.partages.find((x) => x.id === id);
+      return dialoguePartage(`Membres de « ${p.nom} »`, p);
+    } else if (act === "sm-partage-retirer") {
+      const p = infosSM.partages.find((x) => x.id === id);
+      if (!(await confirmer(`Retirer le dossier partagé « ${p.nom} » ?\n\nIl ne sera plus synchronisé. Rien n'est effacé : les fichiers restent sur le NAS (${p.dossier}).`))) return;
+      await api("syncmaison/partage/retirer", { id });
+      toast(`« ${p.nom} » retiré`);
+    } else if (act === "sm-chiffrer") {
+      if (!(await confirmer("Chiffrer le dossier de SyncMaison sur le NAS ?\n\nTout est copié dans un dossier chiffré, puis vérifié. L'ancien dossier est gardé (pas effacé). La synchro est arrêtée pendant la copie : ça peut prendre des heures s'il y a beaucoup de fichiers.\n\nÀ la fin, tu devras noter une clé maîtresse."))) return;
+      bloquer();
+      await api("syncmaison/chiffrer-nas", {});
+      toast("Chiffrement lancé");
+    } else if (act === "sm-cle-notee") {
+      if (!(await confirmer("As-tu bien noté la clé maîtresse en lieu sûr ?\n\nElle ne sera plus jamais affichée."))) return;
+      await api("syncmaison/cle-notee", {});
+      toast("Copie de la clé effacée du Pi");
     } else if (act === "sm-demenager") {
       if (!(await confirmer("Déplacer ton dossier SyncMaison dans le dossier des utilisateurs ?\n\nC'est un simple renommage sur le NAS : rien n'est copié ni effacé. La synchro s'arrête quelques secondes, et la console cherchera ensuite les mises à jour dans le nouveau dossier."))) return;
       bloquer();
@@ -835,6 +892,12 @@ document.addEventListener("submit", async (e) => {
       await api("syncmaison/renommer", { nom: f.dataset.nom, nouveau: v.nouveau });
       $("#dialogue").close();
       toast(`Renommé en ${v.nouveau}`);
+    } else if (f.dataset.form === "sm-partage") {
+      const membres = new FormData(f).getAll("membres");
+      if (f.dataset.id) await api("syncmaison/partage/membres", { id: f.dataset.id, membres });
+      else await api("syncmaison/partage/creer", { nom: v.nom, membres });
+      $("#dialogue").close();
+      toast(f.dataset.id ? "Membres enregistrés" : `Dossier « ${v.nom} » créé`);
     } else if (f.dataset.form === "sm-ajouter-utilisateur") {
       const d = await api("syncmaison/ajouter-utilisateur", v);
       f.reset();

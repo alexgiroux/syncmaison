@@ -65,3 +65,29 @@ Pas de certificat maison (tls n'est pas « auto »).	Sin certificado propio (tls
 Dans ton routeur, redirige le port TCP %s vers ce Pi (%s) pour la synchro hors de la maison.	En tu router, redirige el puerto TCP %s a esta Pi (%s) para sincronizar fuera de casa.
 HTTPS avec certificat maison : n'ouvre PAS encore le port %s sur ton routeur.\nPour un vrai certificat (hors de la maison) : sudo ./activer-https.sh	HTTPS con certificado propio: NO abras todavía el puerto %s en tu router.\nPara un certificado real (fuera de casa): sudo ./activer-https.sh
 Synchro à la maison (adresse https://%s:%s, certificat maison reconnu au jumelage).	Sincronización en casa (dirección https://%s:%s, certificado propio reconocido al vincular).
+  Le Pi le montre déchiffré au même endroit : %s\n	  El Pi la muestra descifrada en el mismo lugar: %s\n
+(Une copie est dans %s : efface-la quand elle est notée.)\n	(Hay una copia en %s: bórrala cuando la hayas anotado.)\n
+Continuer ? [o/N] 	¿Continuar? [s/N] 
+Copie et chiffrement des fichiers (peut prendre longtemps)…\n	Copiando y cifrando los archivos (puede tardar mucho)…\n
+Dossier introuvable : %s\n	Carpeta no encontrada: %s\n
+Dossier à chiffrer : %s (%s Mo)\nPlace libre sur le NAS : %s Mo\n	Carpeta a cifrar: %s (%s MB)\nEspacio libre en el NAS: %s MB\n
+Déjà chiffré : %s\n	Ya cifrado: %s\n
+Erreur : rien n'a été changé, ton dossier est intact.\n	Error: no se cambió nada, tu carpeta está intacta.\n
+Impossible de lire la clé maîtresse (gocryptfs-xray manquant ?). Rien n'a été changé.\n	No se puede leer la clave maestra (¿falta gocryptfs-xray?). No se cambió nada.\n
+Installation de gocryptfs…\n	Instalando gocryptfs…\n
+L'ancien dossier en clair est gardé ici : %s\n	La carpeta antigua sin cifrar se guarda aquí: %s\n
+La vérification a trouvé %s différence(s) : rien n'a été changé, ton dossier est intact.\n	La verificación encontró %s diferencia(s): no se cambió nada, tu carpeta está intacta.\n
+Lance-moi avec sudo.\n	Ejecútame con sudo.\n
+Le dossier chiffré ne s'est pas monté. Ton ancien dossier est intact : %s\n	La carpeta cifrada no se montó. Tu carpeta antigua está intacta: %s\n
+Le dossier du propriétaire (%s) n'est pas dans %s : lance d'abord « Déplacer » (Console Pi, Utilisateurs).\n	La carpeta del propietario (%s) no está en %s: primero usa «Mover» (Consola Pi, Usuarios).\n
+Pas assez de place : il faut une copie complète le temps de chiffrer (rien n'est effacé).\n	No hay suficiente espacio: se necesita una copia completa mientras se cifra (no se borra nada).\n
+Quand tout fonctionne, supprime-le (et vide la corbeille / les instantanés du NAS) pour qu'il ne reste rien en clair.\n	Cuando todo funcione, bórrala (y vacía la papelera / instantáneas del NAS) para que no quede nada sin cifrar.\n
+Rien n'a été changé.\n	No se cambió nada.\n
+Si Plex ou Immich lisent ce dossier, redémarre-les une fois (Console Pi > Docker).\n	Si Plex o Immich leen esta carpeta, reinícialos una vez (Consola Pi > Docker).\n
+Si la carte du Pi meurt, c'est le SEUL moyen de relire tes fichiers :\n\n    %s\n\n	Si la tarjeta del Pi muere, es la ÚNICA forma de volver a leer tus archivos:\n\n    %s\n\n
+SyncMaison n'est pas installé (%s absent).\n	SyncMaison no está instalado (falta %s).\n
+Vérification de la copie (contenu comparé fichier par fichier)…\n	Verificando la copia (contenido comparado archivo por archivo)…\n
+\nIMPORTANT : la Console Pi va te montrer la clé maîtresse. Note-la en lieu sûr.\n\n	\nIMPORTANTE: la Consola Pi te mostrará la clave maestra. Anótala en un lugar seguro.\n\n
+\nIMPORTANT : note cette clé maîtresse en lieu sûr (papier, gestionnaire de mots de passe).\n	\nIMPORTANTE: anota esta clave maestra en un lugar seguro (papel, gestor de contraseñas).\n
+\nLes fichiers seront copiés dans un dossier chiffré, puis l'ancien dossier sera renommé (pas effacé).\nSyncMaison sera arrêté pendant la copie.\n	\nLos archivos se copiarán en una carpeta cifrada y luego la carpeta antigua se renombrará (no se borra).\nSyncMaison se detendrá durante la copia.\n
+\n✓ Le dossier de SyncMaison est maintenant chiffré sur le NAS : %s\n	\n✓ La carpeta de SyncMaison ahora está cifrada en el NAS: %s\n

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import json
 import logging
 import os
 import sqlite3
@@ -28,8 +29,9 @@ log = logging.getLogger("syncmaison.fichiers")
 IGNORES = [
     ".syncmaison-*", "*.part", "*.crdownload", "*.partial", "*.tmp", "*.swp", "*~",
     ".~lock.*#", "~$*", ".goutputstream-*", ".Trash-*", ".DS_Store", "Thumbs.db",
-    "desktop.ini", "*.!qB", "*.opdownload",
+    "desktop.ini", "*.!qB", "*.opdownload", "*.enligne",
 ]
+EXT_EN_LIGNE = ".enligne"  # fichier « à la demande » : seulement sur le serveur, ouvert d'un double-clic
 DELAI_STABLE = 5  # secondes : on attend qu'un fichier ne bouge plus avant de l'envoyer
 
 
@@ -65,15 +67,22 @@ class Etat:
                 PRIMARY KEY (dossier, chemin));
             CREATE TABLE IF NOT EXISTS curseurs (dossier TEXT PRIMARY KEY, seq INTEGER);
         """)
+        colonnes = {r[1] for r in self.db.execute("PRAGMA table_info(fichiers)")}
+        if "enligne" not in colonnes:  # 1.17 : fichiers à la demande
+            self.db.execute("ALTER TABLE fichiers ADD COLUMN enligne INTEGER NOT NULL DEFAULT 0")
+            self.db.commit()
 
     def fichiers(self, dossier: str) -> dict[str, tuple]:
         return {r[0]: r[1:] for r in self.db.execute(
             "SELECT chemin, hash, taille, mtime_ns, version FROM fichiers WHERE dossier=?", (dossier,))}
 
-    def noter(self, dossier, chemin, hash_, taille, mtime_ns, version):
-        self.db.execute("INSERT OR REPLACE INTO fichiers VALUES(?,?,?,?,?,?)",
-                        (dossier, chemin, hash_, taille, mtime_ns, version))
+    def noter(self, dossier, chemin, hash_, taille, mtime_ns, version, enligne=False):
+        self.db.execute("INSERT OR REPLACE INTO fichiers(dossier, chemin, hash, taille, mtime_ns, version, enligne) "
+                        "VALUES(?,?,?,?,?,?,?)", (dossier, chemin, hash_, taille, mtime_ns, version, int(enligne)))
         self.db.commit()
+
+    def en_ligne(self, dossier) -> set[str]:
+        return {r[0] for r in self.db.execute("SELECT chemin FROM fichiers WHERE dossier=? AND enligne=1", (dossier,))}
 
     def oublier(self, dossier, chemin):
         self.db.execute("DELETE FROM fichiers WHERE dossier=? AND chemin=?", (dossier, chemin))
@@ -97,12 +106,55 @@ from .plateforme import depuis_local, mettre_a_la_corbeille, vers_local  # noqa:
 
 class SyncDossier:
     def __init__(self, api: Api, etat: Etat, dossier: str, racine: Path, appareil: str,
-                 dossiers: dict[str, Path] | None = None):
+                 dossiers: dict[str, Path] | None = None, a_la_demande: bool = False):
         self.api, self.etat, self.dossier, self.racine, self.appareil = api, etat, dossier, racine, appareil
         self.dossiers = dossiers or {dossier: racine}
+        self.a_la_demande = a_la_demande
 
     def _local(self, rel: str) -> Path:
         return self.racine / vers_local(rel)
+
+    def _marque(self, rel: str) -> Path:
+        p = self._local(rel)
+        return p.with_name(p.name + EXT_EN_LIGNE)
+
+    # -- fichiers à la demande -------------------------------------------------
+    def _ecrire_marque(self, rel: str, distante: dict):
+        """Petit fichier « nom.ext.enligne » : le vrai fichier reste sur le serveur jusqu'à ce qu'on l'ouvre."""
+        m = self._marque(rel)
+        m.parent.mkdir(parents=True, exist_ok=True)
+        m.write_text(json.dumps({
+            "syncmaison": "en-ligne", "dossier": self.dossier, "chemin": rel, "taille": distante.get("taille"),
+            "version": distante["version"],
+            "aide": "Ouvre ce fichier avec SyncMaison (double-clic) pour télécharger « %s »." % Path(rel).name},
+            ensure_ascii=False, indent=1), encoding="utf-8")
+        if distante.get("mtime"):
+            os.utime(m, (distante["mtime"], distante["mtime"]))
+        self.etat.noter(self.dossier, rel, distante["hash"], distante.get("taille") or 0, 0, distante["version"],
+                        enligne=True)
+        log.info("☁ %s/%s (à la demande)", self.dossier, rel)
+
+    def rapatrier(self, rel: str) -> Path:
+        """Télécharge un fichier « à la demande » et retire sa marque."""
+        distante = self.api.entree(self.dossier, rel)
+        if distante is None or distante.get("supprime"):
+            raise FileNotFoundError(rel)
+        self._telecharger(rel, distante)
+        self._marque(rel).unlink(missing_ok=True)
+        return self._local(rel)
+
+    def liberer(self, rel: str) -> bool:
+        """Remplace un fichier déjà synchronisé par sa marque (l'espace disque est libéré)."""
+        p, connu = self._local(rel), self.etat.un(self.dossier, rel)
+        if connu is None or not p.is_file():
+            return False
+        st = p.stat()
+        if (st.st_size, st.st_mtime_ns) != (connu[1], connu[2]) and empreinte(p) != connu[0]:
+            return False  # changé ici et pas encore envoyé : on garde
+        self._ecrire_marque(rel, {"version": connu[3], "hash": connu[0], "taille": st.st_size,
+                                  "mtime": st.st_mtime})
+        p.unlink()
+        return True
 
     # -- lecture du disque -------------------------------------------------
     def scanner(self, connus: dict) -> tuple[dict[str, Local], set[str]]:
@@ -143,7 +195,7 @@ class SyncDossier:
         dest.parent.mkdir(parents=True, exist_ok=True)
         tmp = dest.parent / f".syncmaison-{os.getpid()}-{dest.name}"
         try:
-            self.api.telecharger(self.dossier, rel, tmp)
+            self.api.telecharger(self.dossier, rel, tmp, ancien=dest if dest.is_file() else None)
             h = empreinte(tmp)
             if distante.get("hash") and h != distante["hash"]:
                 log.warning("Téléchargement de %s abîmé, on réessaiera.", rel)
@@ -247,6 +299,12 @@ class SyncDossier:
             return
         connus = self.etat.fichiers(self.dossier)
         presents, instables = self.scanner(connus)
+        en_ligne = self.etat.en_ligne(self.dossier)
+        # Fichier « à la demande » : seule sa marque est ici. Il est présent tant que la marque l'est.
+        marques = {rel for rel in en_ligne if rel not in presents and self._marque(rel).exists()}
+        for rel in en_ligne - marques:
+            if rel in presents:  # le vrai fichier est revenu (ouvert, ou recopié) : plus à la demande
+                self._marque(rel).unlink(missing_ok=True)
 
         # Ce qui a changé ici.
         locaux: dict[str, Local | None] = {}
@@ -257,8 +315,10 @@ class SyncDossier:
             elif c[1] != loc.taille or c[2] != loc.mtime_ns:
                 self.etat.noter(self.dossier, rel, loc.hash, loc.taille, loc.mtime_ns, c[3])
         for rel in connus:
+            if rel in marques:
+                continue
             if rel not in presents and rel not in instables and not (self._local(rel)).exists():
-                locaux[rel] = None  # supprimé ici
+                locaux[rel] = None  # supprimé ici (ou sa marque « à la demande » a été effacée)
 
         # Ce qui a changé sur le serveur.
         reponse = self.api.changements(self.dossier, self.etat.curseur(self.dossier))
@@ -272,6 +332,12 @@ class SyncDossier:
                 continue  # c'est notre propre envoi : rien de neuf
             if rel in locaux:
                 self._resoudre(rel, distante, locaux.pop(rel), connu)
+            elif rel in marques:
+                if distante["supprime"]:
+                    self._marque(rel).unlink(missing_ok=True)
+                    self.etat.oublier(self.dossier, rel)
+                else:
+                    self._ecrire_marque(rel, distante)
             elif distante["supprime"]:
                 vers = distante.get("vers")
                 if vers and self._deplacer_local(self.dossier, rel, vers["dossier"], vers["chemin"],
@@ -288,6 +354,9 @@ class SyncDossier:
                 de = distante.get("de")
                 if de and not (self._local(rel)).exists() and self._deplacer_local(
                         de["dossier"], de["chemin"], self.dossier, rel, distante["hash"], distante["version"]):
+                    continue
+                if self.a_la_demande and not self._local(rel).exists():
+                    self._ecrire_marque(rel, distante)
                     continue
                 self._telecharger(rel, distante)
 
@@ -312,6 +381,8 @@ class SyncDossier:
         connus_apres = self.etat.fichiers(self.dossier)
         def applique(r, d):
             c = connus_apres.get(r)
+            if r in marques and d["supprime"]:
+                return c is None
             return (c is not None and c[3] >= d["version"]) or (d["supprime"] and c is None)
         en_retard = [r for r, d in distants.items() if not applique(r, d)]
         if not en_retard:
@@ -320,9 +391,12 @@ class SyncDossier:
             log.info("%d fichier(s) de %s à reprendre au prochain tour.", len(en_retard), self.dossier)
 
 
-def synchroniser_tous(api: Api, etat: Etat, dossiers: dict[str, Path], appareil: str):
+def synchroniser_tous(api: Api, etat: Etat, dossiers: dict[str, Path], appareil: str,
+                      a_la_demande: set[str] | None = None, apis: dict | None = None):
+    """apis : une Api propre à certains dossiers (les coffres chiffrent au passage)."""
     for ident, racine in dossiers.items():
         try:
-            SyncDossier(api, etat, ident, racine, appareil, dossiers).synchroniser()
+            SyncDossier((apis or {}).get(ident, api), etat, ident, racine, appareil, dossiers,
+                        ident in (a_la_demande or set())).synchroniser()
         except Exception as e:  # un dossier en erreur ne bloque pas les autres
             log.error("Erreur sur %s : %s", ident, e)

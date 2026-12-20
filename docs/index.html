@@ -74,6 +74,14 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 <td>Le presse-papier, les mots de passe Wi-Fi et le Bluetooth sont chiffrés <strong>sur tes appareils</strong> avec ta phrase secrète (AES-128 + HMAC-SHA256). Le serveur ne la connaît jamais.</td>
 </tr>
 <tr>
+<td>🗄️ <strong>Coffres chiffrés de bout en bout</strong></td>
+<td>Pour tes papiers les plus sensibles : tout est chiffré <strong>sur tes appareils</strong> avant l'envoi (AES-256-GCM, clé tirée de ta phrase par scrypt). Le serveur et le NAS ne voient ni les noms, ni le contenu, ni la taille exacte des fichiers. Un <strong>code de secours</strong> permet de rouvrir le coffre si tu oublies la phrase.</td>
+</tr>
+<tr>
+<td>💽 <strong>NAS chiffré</strong></td>
+<td>En un clic dans la Console Pi, tout le dossier de SyncMaison sur le NAS est chiffré (gocryptfs, AES-256, noms compris). Si quelqu'un vole le NAS ou ses disques, il ne peut rien lire.</td>
+</tr>
+<tr>
 <td>🛡️ <strong>Administration protégée</strong></td>
 <td>La page « Serveur » ne s'ouvre que sur l'ordinateur du serveur lui-même. La Console Pi demande un mot de passe et un code à deux facteurs.</td>
 </tr>
@@ -83,7 +91,7 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 </tr>
 </tbody>
 </table>
-<p>💡 <strong>Conseil :</strong> active le chiffrement du disque de ton serveur (BitLocker sur Windows, FileVault sur Mac, LUKS sur Linux) pour protéger tes données si l'appareil est volé.</p>
+<p>💡 <strong>Conseil :</strong> sur Windows ou Mac, active aussi le chiffrement du disque de ton serveur (BitLocker sur Windows, FileVault sur Mac, LUKS sur Linux) pour protéger tes données si l'appareil est volé.</p>
 <h2>Ce que ça fait</h2>
 <table>
 <thead>
@@ -120,6 +128,26 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 <tr>
 <td>🧩 <strong>Applications et réglages Linux</strong></td>
 <td>Une app installée sur un PC Linux est proposée sur les autres (avec ton accord). Le thème, les raccourcis et les réseaux Wi-Fi suivent aussi.</td>
+</tr>
+<tr>
+<td>👪 <strong>Dossiers partagés</strong></td>
+<td>Un dossier commun à plusieurs utilisateurs (ex. « Famille »), créé dans la Console Pi.</td>
+</tr>
+<tr>
+<td>🔗 <strong>Liens de partage</strong></td>
+<td>Envoie un fichier à quelqu'un sans compte : date d'expiration, mot de passe et nombre de téléchargements au choix. Un fichier de coffre reste chiffré : la clé n'est que dans le lien.</td>
+</tr>
+<tr>
+<td>☁️ <strong>Fichiers à la demande</strong></td>
+<td>Les fichiers d'un dossier restent sur le serveur ; un petit fichier <code>.enligne</code> les remplace. Tu l'ouvres, il se télécharge. « Libérer de l'espace » fait l'inverse.</td>
+</tr>
+<tr>
+<td>⚡ <strong>Synchro par morceaux</strong></td>
+<td>Pour les gros fichiers, seuls les morceaux de 1 Mio qui ont changé voyagent.</td>
+</tr>
+<tr>
+<td>✍️ <strong>Modifier à plusieurs</strong></td>
+<td>Ouvre une note ou un fichier texte dans le navigateur : les membres d'un dossier partagé l'écrivent en même temps.</td>
 </tr>
 <tr>
 <td>🌍 <strong>Langues</strong></td>
@@ -178,6 +206,22 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">Wi-Fi, Bluetooth</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>Coffres, liens, dossiers partagés</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">liens, dossiers partagés</td>
+</tr>
+<tr>
+<td>Fichiers à la demande, synchro par morceaux</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
 <td style="text-align: center;">—</td>
 </tr>
 <tr>
@@ -337,6 +381,13 @@ L'icône **SyncMaison** apparaît sur l'écran d'accueil. Tes contacts et calend
 <li><strong>Avec une adresse Internet (Raspberry Pi)</strong> : crée une adresse gratuite sur <a href="https://www.duckdns.org">duckdns.org</a>, lance <code>sudo ./activer-https.sh</code> dans <code>syncmaison/serveur</code> pour obtenir un certificat Let's Encrypt, et <strong>seulement ensuite</strong> redirige le port TCP <strong>8770</strong> de ton routeur vers le serveur.</li>
 </ul>
 <p>⚠️ N'ouvre jamais le port 8770 tant que le HTTPS n'est pas actif.</p>
+<h2>Coffres et chiffrement du NAS</h2>
+<p><strong>Coffre :</strong> dans l'app (Linux, Windows, Mac ou Android) › <em>Coffres chiffrés</em> › <strong>Créer un coffre</strong>. Choisis une phrase longue que tu n'utilises nulle part ailleurs, puis <strong>note le code de secours sur papier</strong> : sans la phrase NI ce code, personne (pas même toi) ne pourra rouvrir le coffre. Sur tes autres appareils : <em>Coffres chiffrés</em> › <strong>Ouvrir</strong>. Le dossier apparaît dans <code>Coffres/&lt;nom&gt;</code>.</p>
+<p><strong>NAS chiffré (Raspberry Pi) :</strong> Console Pi › SyncMaison › <em>Chiffrement du NAS</em> › <strong>Chiffrer le NAS</strong> (ou <code>sudo /opt/syncmaison/chiffrer-nas.sh</code>). Les fichiers sont copiés dans un dossier chiffré puis vérifiés un par un ; rien n'est effacé. À la fin :</p>
+<ol>
+<li><strong>Note la clé maîtresse</strong> que la Console affiche, puis clique « C'est noté ». Si la carte du Pi meurt, c'est le seul moyen de relire tes fichiers.</li>
+<li>Quand tout fonctionne, supprime l'ancien dossier <code>….avant-chiffrement</code> et vide la corbeille et les instantanés du NAS, pour qu'il ne reste rien en clair.</li>
+</ol>
 <h2>Mises à jour</h2>
 <ul>
 <li><strong>Raspberry Pi :</strong> dépose <code>syncmaison.zip</code> et <code>piadmin.zip</code> dans <em>Documents › Mises à jour Pi</em>, puis <strong>Console Pi › Mises à jour</strong> (mets la Console à jour en premier).</li>
@@ -448,6 +499,14 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 <td>The clipboard, Wi-Fi passwords and Bluetooth are encrypted <strong>on your devices</strong> with your passphrase (AES-128 + HMAC-SHA256). The server never knows it.</td>
 </tr>
 <tr>
+<td>🗄️ <strong>End-to-end encrypted vaults</strong></td>
+<td>For your most sensitive papers: everything is encrypted <strong>on your devices</strong> before sending (AES-256-GCM, key derived from your passphrase with scrypt). The server and the NAS see neither the names, nor the content, nor the exact size of files. A <strong>recovery code</strong> reopens the vault if you forget the passphrase.</td>
+</tr>
+<tr>
+<td>💽 <strong>Encrypted NAS</strong></td>
+<td>In one click in the Pi Console, the whole SyncMaison folder on the NAS is encrypted (gocryptfs, AES-256, names included). If someone steals the NAS or its disks, they can't read anything.</td>
+</tr>
+<tr>
 <td>🛡️ <strong>Protected administration</strong></td>
 <td>The "Server" page only opens on the server computer itself. The Pi Console asks for a password and a two-factor code.</td>
 </tr>
@@ -457,7 +516,7 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 </tr>
 </tbody>
 </table>
-<p>💡 <strong>Tip:</strong> turn on disk encryption on your server (BitLocker on Windows, FileVault on Mac, LUKS on Linux) to protect your data if the device is stolen.</p>
+<p>💡 <strong>Tip:</strong> on Windows or Mac, also turn on disk encryption on your server (BitLocker on Windows, FileVault on Mac, LUKS on Linux) to protect your data if the device is stolen.</p>
 <h2>What it does</h2>
 <table>
 <thead>
@@ -494,6 +553,26 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 <tr>
 <td>🧩 <strong>Linux apps and settings</strong></td>
 <td>An app installed on one Linux PC is offered on the others (with your OK). Theme, shortcuts and Wi-Fi networks follow too.</td>
+</tr>
+<tr>
+<td>👪 <strong>Shared folders</strong></td>
+<td>A folder common to several users (e.g. "Family"), created in the Pi Console.</td>
+</tr>
+<tr>
+<td>🔗 <strong>Share links</strong></td>
+<td>Send a file to someone without an account: expiry date, password and number of downloads of your choice. A vault file stays encrypted: the key is only in the link.</td>
+</tr>
+<tr>
+<td>☁️ <strong>Files on demand</strong></td>
+<td>A folder's files stay on the server; a small <code>.enligne</code> file replaces them. Open it and it downloads. "Free up space" does the reverse.</td>
+</tr>
+<tr>
+<td>⚡ <strong>Block-level sync</strong></td>
+<td>For big files, only the changed 1 MiB pieces travel.</td>
+</tr>
+<tr>
+<td>✍️ <strong>Edit together</strong></td>
+<td>Open a note or text file in the browser: members of a shared folder write in it at the same time.</td>
 </tr>
 <tr>
 <td>🌍 <strong>Languages</strong></td>
@@ -552,6 +631,22 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">Wi-Fi, Bluetooth</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>Vaults, links, shared folders</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">links, shared folders</td>
+</tr>
+<tr>
+<td>Files on demand, block-level sync</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
 <td style="text-align: center;">—</td>
 </tr>
 <tr>
@@ -711,6 +806,13 @@ The **SyncMaison** icon appears on your Home Screen. Your contacts and calendars
 <li><strong>With an Internet address (Raspberry Pi)</strong>: create a free address at <a href="https://www.duckdns.org">duckdns.org</a>, run <code>sudo ./activer-https.sh</code> in <code>syncmaison/serveur</code> to get a Let's Encrypt certificate, and <strong>only then</strong> forward TCP port <strong>8770</strong> on your router to the server.</li>
 </ul>
 <p>⚠️ Never open port 8770 before HTTPS is active.</p>
+<h2>Vaults and NAS encryption</h2>
+<p><strong>Vault:</strong> in the app (Linux, Windows, Mac or Android) › <em>Encrypted vaults</em> › <strong>Create a vault</strong>. Choose a long passphrase you don't use anywhere else, then <strong>write the recovery code on paper</strong>: without the passphrase OR that code, nobody (not even you) can reopen the vault. On your other devices: <em>Encrypted vaults</em> › <strong>Open</strong>. The folder appears in <code>Coffres/&lt;name&gt;</code>.</p>
+<p><strong>Encrypted NAS (Raspberry Pi):</strong> Pi Console › SyncMaison › <em>NAS encryption</em> › <strong>Encrypt the NAS</strong> (or <code>sudo /opt/syncmaison/chiffrer-nas.sh</code>). Files are copied into an encrypted folder, then checked one by one; nothing is erased. At the end:</p>
+<ol>
+<li><strong>Write down the master key</strong> shown by the Console, then click "Noted". If the Pi's card dies, it's the only way to read your files again.</li>
+<li>When everything works, delete the old <code>….avant-chiffrement</code> folder and empty the NAS trash and snapshots, so nothing remains unencrypted.</li>
+</ol>
 <h2>Updates</h2>
 <ul>
 <li><strong>Raspberry Pi:</strong> put <code>syncmaison.zip</code> and <code>piadmin.zip</code> in <em>Documents › Mises à jour Pi</em>, then <strong>Pi Console › Updates</strong> (update the Console first).</li>
@@ -822,6 +924,14 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 <td>El portapapeles, las contraseñas Wi-Fi y el Bluetooth se cifran <strong>en tus dispositivos</strong> con tu frase secreta (AES-128 + HMAC-SHA256). El servidor nunca la conoce.</td>
 </tr>
 <tr>
+<td>🗄️ <strong>Cajas fuertes cifradas de extremo a extremo</strong></td>
+<td>Para tus papeles más sensibles: todo se cifra <strong>en tus dispositivos</strong> antes del envío (AES-256-GCM, clave derivada de tu frase con scrypt). El servidor y el NAS no ven ni los nombres, ni el contenido, ni el tamaño exacto de los archivos. Un <strong>código de recuperación</strong> permite reabrir la caja si olvidas la frase.</td>
+</tr>
+<tr>
+<td>💽 <strong>NAS cifrado</strong></td>
+<td>Con un clic en la Consola Pi, toda la carpeta de SyncMaison en el NAS se cifra (gocryptfs, AES-256, nombres incluidos). Si alguien roba el NAS o sus discos, no puede leer nada.</td>
+</tr>
+<tr>
 <td>🛡️ <strong>Administración protegida</strong></td>
 <td>La página «Servidor» solo se abre en el propio ordenador del servidor. La Consola Pi pide contraseña y código de doble factor.</td>
 </tr>
@@ -831,7 +941,7 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 </tr>
 </tbody>
 </table>
-<p>💡 <strong>Consejo:</strong> activa el cifrado del disco de tu servidor (BitLocker en Windows, FileVault en Mac, LUKS en Linux) para proteger tus datos si roban el equipo.</p>
+<p>💡 <strong>Consejo:</strong> en Windows o Mac, activa también el cifrado del disco de tu servidor (BitLocker en Windows, FileVault en Mac, LUKS en Linux) para proteger tus datos si roban el equipo.</p>
 <h2>Qué hace</h2>
 <table>
 <thead>
@@ -868,6 +978,26 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 <tr>
 <td>🧩 <strong>Apps y ajustes de Linux</strong></td>
 <td>Una app instalada en un PC Linux se propone en los demás (con tu permiso). El tema, los atajos y las redes Wi-Fi también siguen.</td>
+</tr>
+<tr>
+<td>👪 <strong>Carpetas compartidas</strong></td>
+<td>Una carpeta común a varios usuarios (p. ej. «Familia»), creada en la Consola Pi.</td>
+</tr>
+<tr>
+<td>🔗 <strong>Enlaces para compartir</strong></td>
+<td>Envía un archivo a alguien sin cuenta: fecha de caducidad, contraseña y número de descargas a elegir. Un archivo de caja fuerte sigue cifrado: la clave solo está en el enlace.</td>
+</tr>
+<tr>
+<td>☁️ <strong>Archivos a petición</strong></td>
+<td>Los archivos de una carpeta se quedan en el servidor; un pequeño archivo <code>.enligne</code> los reemplaza. Lo abres y se descarga. «Liberar espacio» hace lo contrario.</td>
+</tr>
+<tr>
+<td>⚡ <strong>Sincronización por bloques</strong></td>
+<td>Para archivos grandes, solo viajan los trozos de 1 MiB que cambiaron.</td>
+</tr>
+<tr>
+<td>✍️ <strong>Editar juntos</strong></td>
+<td>Abre una nota o un archivo de texto en el navegador: los miembros de una carpeta compartida escriben al mismo tiempo.</td>
 </tr>
 <tr>
 <td>🌍 <strong>Idiomas</strong></td>
@@ -926,6 +1056,22 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">Wi-Fi, Bluetooth</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td>Cajas fuertes, enlaces, carpetas compartidas</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">enlaces, carpetas compartidas</td>
+</tr>
+<tr>
+<td>Archivos a petición, sincronización por bloques</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
 <td style="text-align: center;">—</td>
 </tr>
 <tr>
@@ -1085,6 +1231,13 @@ El icono **SyncMaison** aparece en la pantalla de inicio. Tus contactos y calend
 <li><strong>Con una dirección de Internet (Raspberry Pi)</strong>: crea una dirección gratuita en <a href="https://www.duckdns.org">duckdns.org</a>, ejecuta <code>sudo ./activer-https.sh</code> en <code>syncmaison/serveur</code> para obtener un certificado Let's Encrypt y <strong>solo después</strong> redirige el puerto TCP <strong>8770</strong> de tu router al servidor.</li>
 </ul>
 <p>⚠️ No abras nunca el puerto 8770 mientras HTTPS no esté activo.</p>
+<h2>Cajas fuertes y cifrado del NAS</h2>
+<p><strong>Caja fuerte:</strong> en la app (Linux, Windows, Mac o Android) › <em>Cajas fuertes cifradas</em> › <strong>Crear una caja fuerte</strong>. Elige una frase larga que no uses en ningún otro lugar y <strong>anota el código de recuperación en papel</strong>: sin la frase NI ese código, nadie (ni siquiera tú) podrá reabrirla. En tus otros dispositivos: <em>Cajas fuertes cifradas</em> › <strong>Abrir</strong>. La carpeta aparece en <code>Coffres/&lt;nombre&gt;</code>.</p>
+<p><strong>NAS cifrado (Raspberry Pi):</strong> Consola Pi › SyncMaison › <em>Cifrado del NAS</em> › <strong>Cifrar el NAS</strong> (o <code>sudo /opt/syncmaison/chiffrer-nas.sh</code>). Los archivos se copian en una carpeta cifrada y se verifican uno por uno; no se borra nada. Al final:</p>
+<ol>
+<li><strong>Anota la clave maestra</strong> que muestra la Consola y haz clic en «Anotada». Si la tarjeta del Pi muere, es la única forma de volver a leer tus archivos.</li>
+<li>Cuando todo funcione, borra la carpeta antigua <code>….avant-chiffrement</code> y vacía la papelera y las instantáneas del NAS, para que no quede nada sin cifrar.</li>
+</ol>
 <h2>Actualizaciones</h2>
 <ul>
 <li><strong>Raspberry Pi:</strong> deja <code>syncmaison.zip</code> y <code>piadmin.zip</code> en <em>Documents › Mises à jour Pi</em> y luego <strong>Consola Pi › Actualizaciones</strong> (actualiza primero la Consola).</li>

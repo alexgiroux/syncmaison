@@ -1,0 +1,126 @@
+<!doctype html><html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="/app/icone.svg"><title>SyncMaison : modifier à plusieurs</title>
+<style>
+:root{--f:#fafafa;--c:#fff;--t:#222;--g:#666;--b:#3584e4}
+@media(prefers-color-scheme:dark){:root{--f:#1e1e1e;--c:#2a2a2a;--t:#eee;--g:#aaa}}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--f);color:var(--t);display:flex;flex-direction:column}
+header{display:flex;gap:.8em;align-items:center;padding:.6em 1em;background:var(--c);border-bottom:1px solid #8884;flex-wrap:wrap}
+header b{font-size:1.1em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50vw}
+#etat{color:var(--g);font-size:.9em}#gens{margin-left:auto;display:flex;gap:.4em;flex-wrap:wrap}
+.pastille{border-radius:1em;padding:.15em .7em;font-size:.85em;color:#fff}
+textarea{flex:1;width:100%;border:0;padding:1em;font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--f);color:var(--t);resize:none;outline:none}
+#message{background:#f6d32d;color:#222;padding:.6em 1em}#message:empty{display:none}
+</style>
+<header><b id="nom">…</b><span id="etat"></span><span id="gens"></span></header>
+<div id="message"></div>
+<textarea id="texte" spellcheck="true" disabled></textarea>
+<script src="/app/ot.js"></script>
+<script>
+"use strict";
+const TR = {
+en: {"Connexion…": "Connecting…", "Enregistré ✔": "Saved ✔", "Enregistrement…": "Saving…", "Hors ligne : nouvel essai…": "Offline: retrying…",
+     "Document fermé : recharge la page.": "Document closed: reload the page.", "Lien incomplet : ouvre le fichier depuis SyncMaison.": "Incomplete link: open the file from SyncMaison.",
+     "Aussi ici :": "Also here:", "ligne": "line", "Seul ici": "Only you here"},
+es: {"Connexion…": "Conectando…", "Enregistré ✔": "Guardado ✔", "Enregistrement…": "Guardando…", "Hors ligne : nouvel essai…": "Sin conexión: reintentando…",
+     "Document fermé : recharge la page.": "Documento cerrado: recarga la página.", "Lien incomplet : ouvre le fichier depuis SyncMaison.": "Enlace incompleto: abre el archivo desde SyncMaison.",
+     "Aussi ici :": "También aquí:", "ligne": "línea", "Seul ici": "Solo tú aquí"}
+}[(navigator.language || "fr").slice(0, 2)] || {};
+const T = t => TR[t] || t, $ = id => document.getElementById(id);
+const p = new URLSearchParams(location.hash.slice(1));
+if (p.get("w")) sessionStorage.setItem("jeton", p.get("w"));
+const jeton = sessionStorage.getItem("jeton") || localStorage.getItem("jeton");
+const dossier = p.get("d") || sessionStorage.getItem("d"), chemin = p.get("c") || sessionStorage.getItem("c");
+if (dossier) { sessionStorage.setItem("d", dossier); sessionStorage.setItem("c", chemin); }
+if (location.hash) history.replaceState(null, "", location.pathname);  // le jeton ne reste pas dans l'historique
+const zone = $("texte");
+let doc, client, rev = 0, texte = "", attente = null, tampon = null, envoiEnCours = false;
+const couleurs = ["#e66100", "#26a269", "#9141ac", "#c01c28", "#1c71d8", "#865e3c"];
+
+async function api(c, options = {}) {
+  const r = await fetch("/api/" + c, {...options, headers: {...(options.headers || {}), Authorization: "Bearer " + jeton}});
+  if (r.status === 404) throw new Error("ferme");
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur || r.status);
+  return r.json();
+}
+function montrer(nouveau, op) {  // remplace le texte en gardant le curseur à sa place
+  const a = zone.selectionStart, b = zone.selectionEnd, haut = zone.scrollTop;
+  zone.value = nouveau;
+  if (op) zone.setSelectionRange(OT.position(op, a), OT.position(op, b));
+  zone.scrollTop = haut;
+}
+async function envoyer(op) {
+  envoiEnCours = true;
+  for (let essai = 0; ; essai++) {
+    try { await api(`edition/${doc}/op`, {method: "POST", body: JSON.stringify({client, rev, op})}); break; }
+    catch (e) { if (e.message === "ferme") return fermer(); await new Promise(r => setTimeout(r, Math.min(10000, 500 * 2 ** essai))); }
+  }
+}
+zone.addEventListener("input", () => {
+  const op = OT.difference(texte, zone.value);
+  texte = zone.value;
+  if (!op.some(c => typeof c === "string" || c < 0)) return;
+  if (attente === null) { attente = op; envoyer(op); }
+  else tampon = tampon === null ? op : OT.composer(tampon, op);
+  $("etat").textContent = T("Enregistrement…");
+});
+function recevoirOps(ops) {
+  for (const o of ops) {
+    if (o.client === client && attente !== null) {  // notre propre envoi, confirmé
+      rev++; attente = null;
+      if (tampon !== null) { attente = tampon; tampon = null; envoyer(attente); }
+      continue;
+    }
+    let op = o.op;
+    if (attente !== null) { [attente, op] = OT.transformer(attente, op); }
+    if (tampon !== null) { [tampon, op] = OT.transformer(tampon, op); }
+    texte = OT.appliquer(texte, op);
+    montrer(texte, op);
+    rev++;
+  }
+}
+function curseur() { return zone.selectionStart + "," + zone.selectionEnd; }
+function gens(liste) {
+  const g = $("gens"); g.replaceChildren();
+  liste.forEach((x, i) => {
+    const ligne = x.curseur ? texte.slice(0, x.curseur[0]).split("\n").length : null;
+    g.append(Object.assign(document.createElement("span"), {className: "pastille", textContent: x.nom + (ligne ? ` · ${T("ligne")} ${ligne}` : ""),
+      style: "background:" + couleurs[i % couleurs.length]}));
+  });
+  g.title = liste.length ? T("Aussi ici :") : T("Seul ici");
+}
+async function boucle() {
+  for (;;) {
+    try {
+      const d = await api(`edition/${doc}/attendre?rev=${rev}&client=${client}&curseur=${curseur()}&attendre=20`);
+      recevoirOps(d.ops);
+      gens(d.presences);
+      $("message").textContent = d.message || "";
+      $("etat").textContent = (d.sale || attente !== null) ? T("Enregistrement…") : T("Enregistré ✔");
+    } catch (e) {
+      if (e.message === "ferme") return fermer();
+      $("etat").textContent = T("Hors ligne : nouvel essai…");
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  }
+}
+function fermer() { zone.disabled = true; $("etat").textContent = T("Document fermé : recharge la page."); }
+let dernierCurseur = "";
+document.addEventListener("selectionchange", () => {  // montrer où on est aux autres (sans attendre la prochaine boucle)
+  if (!doc || curseur() === dernierCurseur) return;
+  dernierCurseur = curseur();
+  clearTimeout(window.tc); window.tc = setTimeout(() => api(`edition/${doc}/attendre?rev=${rev + 1000000}&client=${client}&curseur=${curseur()}&attendre=0`).catch(() => {}), 400);
+});
+(async () => {
+  if (!jeton || !dossier || !chemin) { $("etat").textContent = T("Lien incomplet : ouvre le fichier depuis SyncMaison."); return; }
+  $("nom").textContent = chemin.split("/").pop(); document.title = chemin.split("/").pop() + " · SyncMaison";
+  $("etat").textContent = T("Connexion…");
+  try {
+    const d = await api("edition/ouvrir", {method: "POST", body: JSON.stringify({dossier, chemin})});
+    doc = d.doc; client = d.client; rev = d.rev; texte = d.texte;
+    zone.value = texte; zone.disabled = false; zone.focus();
+    $("etat").textContent = T("Enregistré ✔");
+    boucle();
+  } catch (e) { $("etat").textContent = e.message; }
+})();
+</script></html>

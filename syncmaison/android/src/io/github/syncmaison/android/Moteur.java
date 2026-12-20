@@ -91,6 +91,92 @@ public class Moteur {
         }
     }
 
+    /** Met à jour la liste des dossiers partagés (gardée pour les synchros sans réponse du Pi). */
+    static void rafraichirPartages(Reglages r, Api api) {
+        try {
+            r.p.edit().putString("partages", api.partages().toString()).apply();
+        } catch (Exception e) {
+            // on garde la dernière liste
+        }
+    }
+
+    /** Api pour ce dossier : celle d'un coffre chiffre et déchiffre au passage. null = coffre verrouillé. */
+    static Distant distant(Context ctx, Reglages r, Api api, Correspondance c) {
+        if (!c.id.startsWith("coffre-")) return api;
+        JSONObject o = r.coffres().optJSONObject(c.id);
+        if (o == null) return null;
+        try {
+            return new ApiCoffre(api, new Coffre.Cle(CleLocale.lire(o.optString("cle"), c.id)),
+                    new File(ctx.getCacheDir(), "coffres"));
+        } catch (Exception e) {
+            journal(ctx, T.t("Coffre illisible sur ce téléphone : ") + o.optString("nom") + " (" + e.getMessage() + ")");
+            return null;
+        }
+    }
+
+    /** Crée le dossier d'un partage ou d'un coffre la première fois seulement : s'il disparaît plus tard
+     * (supprimé, carte retirée), la synchro ne doit surtout pas annoncer « tout supprimé ». */
+    static void preparer(Correspondance c, Memoire memoire) {
+        if ((c.id.startsWith("partage-") || c.id.startsWith("coffre-")) && !c.racine.exists()
+                && memoire.curseur(c.id) == 0 && memoire.fichiers(c.id).isEmpty()) {
+            c.racine.mkdirs();
+        }
+    }
+
+    /** Pour un fichier du téléphone : {Correspondance, chemin relatif} ou null. Accepte une marque « .enligne ». */
+    static Object[] trouver(Reglages r, File f) {
+        String chemin = f.getAbsolutePath();
+        if (chemin.endsWith(SyncDossier.EXT_EN_LIGNE))
+            chemin = chemin.substring(0, chemin.length() - SyncDossier.EXT_EN_LIGNE.length());
+        Correspondance meilleure = null;
+        for (Correspondance c : r.correspondances()) {
+            String racine = c.racine.getAbsolutePath() + "/";
+            if (chemin.startsWith(racine) && (meilleure == null
+                    || racine.length() > meilleure.racine.getAbsolutePath().length() + 1)) meilleure = c;
+        }
+        if (meilleure == null) return null;
+        String rel = chemin.substring(meilleure.racine.getAbsolutePath().length() + 1);
+        if (meilleure.versLocal(meilleure.versServeur(rel)) == null) return null;  // géré par un autre dossier
+        return new Object[]{meilleure, rel};
+    }
+
+    /** Dossier local pour un fichier du serveur (marque ouverte depuis un gestionnaire de fichiers). */
+    static Object[] trouverServeur(Reglages r, String dossier, String cheminServeur) {
+        for (Correspondance c : r.correspondances()) {
+            if (!c.dossier.equals(dossier)) continue;
+            String rel = c.versLocal(cheminServeur);
+            if (rel != null && !rel.isEmpty()) return new Object[]{c, rel};
+        }
+        return null;
+    }
+
+    /** SyncDossier prêt à l'emploi pour une action ponctuelle (ouvrir, libérer, lien). */
+    static SyncDossier pour(final Context ctx, Correspondance c, Api api, Memoire memoire) throws java.io.IOException {
+        Reglages r = new Reglages(ctx);
+        Distant d = distant(ctx, r, api, c);
+        if (d == null && c.id.startsWith("coffre-"))
+            throw new java.io.IOException(T.t("Coffre verrouillé sur ce téléphone."));
+        return new SyncDossier(d, memoire, c, r.appareil(), new SyncDossier.Rappels() {
+            @Override
+            public void journal(String message) {
+                Moteur.journal(ctx, message);
+            }
+
+            @Override
+            public void fichierChange(File f) {
+                MediaScannerConnection.scanFile(ctx, new String[]{f.getAbsolutePath()}, null, null);
+            }
+        }).aLaDemande(r.aLaDemande(c.id));
+    }
+
+    /** Api reliée au Pi (meilleure route), pour les actions ponctuelles. */
+    static Api api(Context ctx) throws java.io.IOException {
+        Reglages r = new Reglages(ctx);
+        Api api = new Api(r.serveur(), r.jeton(), r.adresseLocale());
+        api.choisir();
+        return api;
+    }
+
     /** Synchronise tout. Retourne false si une synchro tournait déjà. */
     public static boolean lancer(final Context ctx) {
         if (!EN_COURS.compareAndSet(false, true)) return false;
@@ -125,6 +211,7 @@ public class Moteur {
                     changes.add(f.getAbsolutePath());
                 }
             };
+            rafraichirPartages(r, api);
             MemoireSqlite memoire = new MemoireSqlite(ctx);
             try {
                 List<Correspondance> toutes = r.correspondances();
@@ -132,7 +219,11 @@ public class Moteur {
                     if (SyncDossier.arreter) break;
                     if (c.id.startsWith("images@") && !c.racine.isDirectory()) continue;  // pas d'appareil photo
                     try {
-                        new SyncDossier(api, memoire, c, r.appareil(), rappels).avec(toutes).synchroniser();
+                        Distant d = distant(ctx, r, api, c);
+                        if (d == null) continue;  // coffre verrouillé ici
+                        preparer(c, memoire);
+                        new SyncDossier(d, memoire, c, r.appareil(), rappels).avec(toutes)
+                                .aLaDemande(r.aLaDemande(c.id)).synchroniser();
                     } catch (Exception e) {
                         journal(ctx, T.t("Erreur sur ") + c.dossier + " : " + e.getMessage());
                     }

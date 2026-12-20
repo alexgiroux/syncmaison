@@ -27,10 +27,12 @@ SyncMaison est conçu pour qu'**aucune autre personne** que toi ne puisse voir t
 | 🔑 **Jumelage sûr** | Code de 8 caractères, valide 15 minutes, une seule fois. 10 mauvais essais bloquent le jumelage 10 minutes. |
 | 🧱 **Anti-devinette** | Les clés des appareils sont gardées hachées (SHA-256). Après 30 mauvaises clés, l'adresse est bloquée 10 minutes. |
 | 🕵️ **Chiffrement de bout en bout** | Le presse-papier, les mots de passe Wi-Fi et le Bluetooth sont chiffrés **sur tes appareils** avec ta phrase secrète (AES-128 + HMAC-SHA256). Le serveur ne la connaît jamais. |
+| 🗄️ **Coffres chiffrés de bout en bout** | Pour tes papiers les plus sensibles : tout est chiffré **sur tes appareils** avant l'envoi (AES-256-GCM, clé tirée de ta phrase par scrypt). Le serveur et le NAS ne voient ni les noms, ni le contenu, ni la taille exacte des fichiers. Un **code de secours** permet de rouvrir le coffre si tu oublies la phrase. |
+| 💽 **NAS chiffré** | En un clic dans la Console Pi, tout le dossier de SyncMaison sur le NAS est chiffré (gocryptfs, AES-256, noms compris). Si quelqu'un vole le NAS ou ses disques, il ne peut rien lire. |
 | 🛡️ **Administration protégée** | La page « Serveur » ne s'ouvre que sur l'ordinateur du serveur lui-même. La Console Pi demande un mot de passe et un code à deux facteurs. |
 | 🍪 **Aucun témoin, aucun traceur** | Les pages n'utilisent ni cookies publicitaires ni scripts externes, et envoient des en-têtes de sécurité stricts. |
 
-💡 **Conseil :** active le chiffrement du disque de ton serveur (BitLocker sur Windows, FileVault sur Mac, LUKS sur Linux) pour protéger tes données si l'appareil est volé.
+💡 **Conseil :** sur Windows ou Mac, active aussi le chiffrement du disque de ton serveur (BitLocker sur Windows, FileVault sur Mac, LUKS sur Linux) pour protéger tes données si l'appareil est volé.
 
 ## Ce que ça fait
 
@@ -43,6 +45,11 @@ SyncMaison est conçu pour qu'**aucune autre personne** que toi ne puisse voir t
 | 📋 **Presse-papier partagé** | Tu copies sur un appareil et tu colles sur un autre. Le contenu est chiffré de bout en bout. |
 | 📇 **Contacts et calendriers** | Serveur CardDAV/CalDAV intégré : aucun service de Google ou d'Apple nécessaire. |
 | 🧩 **Applications et réglages Linux** | Une app installée sur un PC Linux est proposée sur les autres (avec ton accord). Le thème, les raccourcis et les réseaux Wi-Fi suivent aussi. |
+| 👪 **Dossiers partagés** | Un dossier commun à plusieurs utilisateurs (ex. « Famille »), créé dans la Console Pi. |
+| 🔗 **Liens de partage** | Envoie un fichier à quelqu'un sans compte : date d'expiration, mot de passe et nombre de téléchargements au choix. Un fichier de coffre reste chiffré : la clé n'est que dans le lien. |
+| ☁️ **Fichiers à la demande** | Les fichiers d'un dossier restent sur le serveur ; un petit fichier `.enligne` les remplace. Tu l'ouvres, il se télécharge. « Libérer de l'espace » fait l'inverse. |
+| ⚡ **Synchro par morceaux** | Pour les gros fichiers, seuls les morceaux de 1 Mio qui ont changé voyagent. |
+| ✍️ **Modifier à plusieurs** | Ouvre une note ou un fichier texte dans le navigateur : les membres d'un dossier partagé l'écrivent en même temps. |
 | 🌍 **Langues** | Français, English, Español. Le choix se fait dans chaque app. |
 
 ### Selon l'appareil
@@ -54,6 +61,8 @@ SyncMaison est conçu pour qu'**aucune autre personne** que toi ne puisse voir t
 | Presse-papier chiffré | ✅ | ✅ | ✅ | ✅ | ✅ (bouton) |
 | Contacts et calendriers | ✅ | — | ✅ (profil) | ✅ | ✅ (profil) |
 | Apps, réglages, Wi-Fi, Bluetooth | ✅ | — | — | Wi-Fi, Bluetooth | — |
+| Coffres, liens, dossiers partagés | ✅ | ✅ | ✅ | ✅ | liens, dossiers partagés |
+| Fichiers à la demande, synchro par morceaux | ✅ | ✅ | ✅ | ✅ | — |
 | **Serveur** possible | ✅ (Raspberry Pi) | ✅ | ✅ (puces Apple et Intel) | — | — |
 
 ## Appareils testés
@@ -180,6 +189,15 @@ L'icône **SyncMaison** apparaît sur l'écran d'accueil. Tes contacts et calend
 - **Avec une adresse Internet (Raspberry Pi)** : crée une adresse gratuite sur [duckdns.org](https://www.duckdns.org), lance `sudo ./activer-https.sh` dans `syncmaison/serveur` pour obtenir un certificat Let's Encrypt, et **seulement ensuite** redirige le port TCP **8770** de ton routeur vers le serveur.
 
 ⚠️ N'ouvre jamais le port 8770 tant que le HTTPS n'est pas actif.
+
+## Coffres et chiffrement du NAS
+
+**Coffre :** dans l'app (Linux, Windows, Mac ou Android) › *Coffres chiffrés* › **Créer un coffre**. Choisis une phrase longue que tu n'utilises nulle part ailleurs, puis **note le code de secours sur papier** : sans la phrase NI ce code, personne (pas même toi) ne pourra rouvrir le coffre. Sur tes autres appareils : *Coffres chiffrés* › **Ouvrir**. Le dossier apparaît dans `Coffres/<nom>`.
+
+**NAS chiffré (Raspberry Pi) :** Console Pi › SyncMaison › *Chiffrement du NAS* › **Chiffrer le NAS** (ou `sudo /opt/syncmaison/chiffrer-nas.sh`). Les fichiers sont copiés dans un dossier chiffré puis vérifiés un par un ; rien n'est effacé. À la fin :
+
+1. **Note la clé maîtresse** que la Console affiche, puis clique « C'est noté ». Si la carte du Pi meurt, c'est le seul moyen de relire tes fichiers.
+2. Quand tout fonctionne, supprime l'ancien dossier `….avant-chiffrement` et vide la corbeille et les instantanés du NAS, pour qu'il ne reste rien en clair.
 
 ## Mises à jour
 

@@ -47,7 +47,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "1.11.0"
+VERSION = "1.12.0"
 CONFIG_DEFAUT = "/etc/piadmin/config.toml"
 ICI = Path(__file__).resolve().parent
 
@@ -1341,6 +1341,8 @@ def syncmaison(config: Config) -> dict:
         "appareils": appareils,
         "utilisateurs": utilisateurs,
         "racine": str(c.racine) if _multi(sm) else None,
+        "partages": _partages(sm, c),
+        "partages_possibles": _partages_possibles(sm),
         "demenager": demenager,
         "codes": [{"nom": v["nom"], "expire": v["expire"], "utilisateur": v.get("utilisateur")}
                   for v in codes.values() if v["expire"] > time.time()],
@@ -1413,6 +1415,119 @@ def syncmaison_demenager(config: Config) -> dict:
     config.mises_a_jour = [Path(str(d).replace(ancien, nouveau, 1)) if str(d).startswith(ancien) else d
                            for d in config.mises_a_jour]
     return {"lignes": lignes, "dossier": nouveau}
+
+
+def _partages_possibles(sm) -> bool:
+    return hasattr(sm, "creer_partage")  # serveur SyncMaison 1.18 ou plus
+
+
+def _partages(sm, c) -> list:
+    if not _partages_possibles(sm):
+        return []
+    racine = c.racine / sm.DOSSIER_PARTAGES
+    return [{"id": i, "nom": p.get("nom", i), "membres": p.get("membres", []), "dossier": str(racine / p.get("nom", i))}
+            for i, p in sorted(sm.lire_partages(c).items(), key=lambda x: x[1].get("nom", "").lower())]
+
+
+def _membres(d) -> list:
+    m = d.get("membres")
+    if not isinstance(m, list) or not all(isinstance(x, str) for x in m):
+        raise Erreur("membres invalides")
+    return m
+
+
+def syncmaison_partage(config: Config, action: str, d: dict) -> dict:
+    """Dossiers partagés entre utilisateurs : creer / membres / retirer."""
+    sm = module_syncmaison(config)
+    if not _partages_possibles(sm):
+        raise Erreur("mets d'abord le serveur SyncMaison à jour (1.18 ou plus)", 409)
+    c = sm.Config(config.syncmaison_config)
+    try:
+        if action == "creer":
+            ident = sm.creer_partage(c, str(d.get("nom", "")).strip(), _membres(d))
+        elif action == "membres":
+            ident = str(d.get("id", ""))
+            sm.regler_membres(c, ident, _membres(d))
+        elif action == "retirer":
+            ident = str(d.get("id", ""))
+            if not sm.retirer_partage(c, ident):
+                raise Erreur("dossier partagé inconnu", 404)
+        else:
+            raise Erreur("introuvable", 404)
+    except (ValueError, SystemExit) as e:
+        raise Erreur(str(e), 409)
+    except OSError as e:
+        raise Erreur(f"impossible de créer le dossier : {e}", 500)
+    return {"id": ident, "partages": _partages(sm, c)}
+
+
+# Chiffrement du NAS (gocryptfs) : lancé dans une unité systemd à part (copie longue).
+UNITE_CHIFFREMENT = "piadmin-chiffrement"
+JOURNAL_CHIFFREMENT = Path("/var/log/piadmin-chiffrement.log")
+
+
+def _script_chiffrement(config: Config) -> Path:
+    return config.dossier_syncmaison / "chiffrer-nas.sh"
+
+
+def chiffrement_etat(config: Config) -> dict:
+    script = _script_chiffrement(config)
+    if not script.exists():
+        return {"disponible": False}
+    code, sortie = lancer(["/bin/bash", str(script), "--etat"], delai=30)
+    etat = sortie.strip().splitlines()[-1] if code == 0 and sortie.strip() else "inconnu"
+    en_cours = lancer(["systemctl", "is-active", UNITE_CHIFFREMENT])[1].strip() in ("active", "activating")
+    journal = ""
+    try:
+        journal = JOURNAL_CHIFFREMENT.read_text(errors="replace")[-6000:]
+    except OSError:
+        pass
+    maitre = Path(config.syncmaison_config).parent / "nas-cle-maitre.txt"
+    cle = None
+    if not en_cours and maitre.exists():
+        try:
+            cle = maitre.read_text().strip()
+        except OSError:
+            pass
+    ancien = None
+    try:
+        sm = module_syncmaison(config)
+        c = sm.Config(config.syncmaison_config)
+        if _multi(sm):
+            a = c.racine.with_name(c.racine.name + ".avant-chiffrement")
+            ancien = str(a) if a.exists() else None
+    except Exception:  # noqa: BLE001 - l'état reste utile sans SyncMaison
+        pass
+    return {"disponible": True, "etat": etat, "en_cours": en_cours, "journal": journal,
+            "cle_maitre": cle, "ancien": ancien}
+
+
+def chiffrement_lancer(config: Config) -> dict:
+    script = _script_chiffrement(config)
+    if not script.exists():
+        raise Erreur("mets d'abord le serveur SyncMaison à jour (1.18 ou plus)", 409)
+    e = chiffrement_etat(config)
+    if e["en_cours"]:
+        raise Erreur("le chiffrement est déjà en cours", 409)
+    if e["etat"] != "non-chiffre":
+        raise Erreur("le dossier est déjà chiffré", 409)
+    lancer(["systemctl", "reset-failed", UNITE_CHIFFREMENT])
+    code, sortie = lancer(["systemd-run", "--unit", UNITE_CHIFFREMENT, "--collect", "/bin/bash", "-c",
+                           f"umask 077; exec >{JOURNAL_CHIFFREMENT} 2>&1; "
+                           f"/bin/bash {shlex.quote(str(script))} --oui; echo \"== Fin (code $?)\""])
+    if code != 0:
+        raise Erreur(f"impossible de lancer le chiffrement : {sortie}", 500)
+    return {"lance": True}
+
+
+def chiffrement_cle_notee(config: Config) -> dict:
+    """La clé maîtresse est notée : on efface la copie gardée sur le Pi."""
+    maitre = Path(config.syncmaison_config).parent / "nas-cle-maitre.txt"
+    try:
+        maitre.unlink()
+    except FileNotFoundError:
+        pass
+    return {"efface": True}
 
 
 def syncmaison_retirer(config: Config, nom: str, remplacer: bool = False) -> dict:
@@ -1964,7 +2079,7 @@ def installer_syncmaison(config: Config, fichier: str) -> dict:
             if not n.startswith(racine) or n.endswith("/") or ".." in n.split("/"):
                 continue
             rel = n[len(racine):]
-            if rel in ("syncmaison_serveur.py", "tri.py", "qr.py") or (
+            if rel in ("syncmaison_serveur.py", "tri.py", "qr.py", "langue.sh", "chiffrer-nas.sh") or (
                     rel.split("/")[0] in ("donnees", "web", "langues") and rel.count("/") == 1):
                 nouveaux[rel] = z.read(n)
     if "syncmaison_serveur.py" not in nouveaux:
@@ -1979,7 +2094,7 @@ def installer_syncmaison(config: Config, fichier: str) -> dict:
     shutil.rmtree(secours, ignore_errors=True)
     shutil.copytree(dest, secours, ignore=shutil.ignore_patterns("__pycache__"))
     for rel, contenu in nouveaux.items():
-        _ecrire(dest / rel, contenu, 0o755 if rel == "syncmaison_serveur.py" else 0o644)
+        _ecrire(dest / rel, contenu, 0o755 if rel in ("syncmaison_serveur.py", "chiffrer-nas.sh") else 0o644)
     _ecrire(dest / "VERSION", (infos["version"] + "\n").encode(), 0o644)
     _module_sm = None  # recharger le code mis à jour
     lancer(["systemctl", "restart", config.syncmaison_service], delai=60)
@@ -2148,6 +2263,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 ("contacts",): lambda: contacts_syncmaison(c),
                 ("obsidian",): lambda: obsidian(c),
                 ("syncmaison",): lambda: syncmaison(c),
+                ("syncmaison", "chiffrement"): lambda: chiffrement_etat(c),
                 ("mises-a-jour",): lambda: mises_a_jour(c),
                 ("pi",): lambda: systeme_maj(c),
                 ("memoire",): lambda: memoire_apps(c),
@@ -2216,6 +2332,15 @@ class Gestionnaire(BaseHTTPRequestHandler):
             r = syncmaison_renommer(c, nom, str(d.get("nouveau", "")))
             print(f"piadmin: {self._ip()} : appareil SyncMaison {nom} renommé {d.get('nouveau')}", flush=True)
             return r
+        if p[:2] == ["syncmaison", "partage"] and len(p) == 3:
+            print(f"piadmin: {self._ip()} : dossier partagé SyncMaison ({p[2]}) {d.get('nom') or d.get('id')}", flush=True)
+            return syncmaison_partage(c, p[2], d)
+        if p == ["syncmaison", "chiffrer-nas"]:
+            print(f"piadmin: {self._ip()} : chiffrement du NAS lancé", flush=True)
+            return chiffrement_lancer(c)
+        if p == ["syncmaison", "cle-notee"]:
+            print(f"piadmin: {self._ip()} : clé maîtresse du NAS notée (copie effacée)", flush=True)
+            return chiffrement_cle_notee(c)
         if p == ["syncmaison", "annuler-code"]:
             return syncmaison_annuler_code(c, nom)
         if p == ["pi", "verifier"]:

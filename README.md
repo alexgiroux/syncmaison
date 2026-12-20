@@ -27,10 +27,12 @@ SyncMaison is built so that **nobody but you** can see your data, even on your o
 | 🔑 **Safe pairing** | 8-character code, valid 15 minutes, single use. 10 wrong tries lock pairing for 10 minutes. |
 | 🧱 **Anti-guessing** | Device keys are stored hashed (SHA-256). After 30 wrong keys, the address is blocked for 10 minutes. |
 | 🕵️ **End-to-end encryption** | The clipboard, Wi-Fi passwords and Bluetooth are encrypted **on your devices** with your passphrase (AES-128 + HMAC-SHA256). The server never knows it. |
+| 🗄️ **End-to-end encrypted vaults** | For your most sensitive papers: everything is encrypted **on your devices** before sending (AES-256-GCM, key derived from your passphrase with scrypt). The server and the NAS see neither the names, nor the content, nor the exact size of files. A **recovery code** reopens the vault if you forget the passphrase. |
+| 💽 **Encrypted NAS** | In one click in the Pi Console, the whole SyncMaison folder on the NAS is encrypted (gocryptfs, AES-256, names included). If someone steals the NAS or its disks, they can't read anything. |
 | 🛡️ **Protected administration** | The "Server" page only opens on the server computer itself. The Pi Console asks for a password and a two-factor code. |
 | 🍪 **No cookies, no trackers** | Pages use no advertising cookies or outside scripts, and send strict security headers. |
 
-💡 **Tip:** turn on disk encryption on your server (BitLocker on Windows, FileVault on Mac, LUKS on Linux) to protect your data if the device is stolen.
+💡 **Tip:** on Windows or Mac, also turn on disk encryption on your server (BitLocker on Windows, FileVault on Mac, LUKS on Linux) to protect your data if the device is stolen.
 
 ## What it does
 
@@ -43,6 +45,11 @@ SyncMaison is built so that **nobody but you** can see your data, even on your o
 | 📋 **Shared clipboard** | Copy on one device, paste on another. The content is end-to-end encrypted. |
 | 📇 **Contacts and calendars** | Built-in CardDAV/CalDAV server: no Google or Apple service needed. |
 | 🧩 **Linux apps and settings** | An app installed on one Linux PC is offered on the others (with your OK). Theme, shortcuts and Wi-Fi networks follow too. |
+| 👪 **Shared folders** | A folder common to several users (e.g. "Family"), created in the Pi Console. |
+| 🔗 **Share links** | Send a file to someone without an account: expiry date, password and number of downloads of your choice. A vault file stays encrypted: the key is only in the link. |
+| ☁️ **Files on demand** | A folder's files stay on the server; a small `.enligne` file replaces them. Open it and it downloads. "Free up space" does the reverse. |
+| ⚡ **Block-level sync** | For big files, only the changed 1 MiB pieces travel. |
+| ✍️ **Edit together** | Open a note or text file in the browser: members of a shared folder write in it at the same time. |
 | 🌍 **Languages** | Français, English, Español. You choose in each app. |
 
 ### By device
@@ -54,6 +61,8 @@ SyncMaison is built so that **nobody but you** can see your data, even on your o
 | Encrypted clipboard | ✅ | ✅ | ✅ | ✅ | ✅ (button) |
 | Contacts and calendars | ✅ | — | ✅ (profile) | ✅ | ✅ (profile) |
 | Apps, settings, Wi-Fi, Bluetooth | ✅ | — | — | Wi-Fi, Bluetooth | — |
+| Vaults, links, shared folders | ✅ | ✅ | ✅ | ✅ | links, shared folders |
+| Files on demand, block-level sync | ✅ | ✅ | ✅ | ✅ | — |
 | Can be the **server** | ✅ (Raspberry Pi) | ✅ | ✅ (Apple silicon and Intel) | — | — |
 
 ## Tested devices
@@ -180,6 +189,15 @@ At home, everything works without opening anything. To sync outside, two choices
 - **With an Internet address (Raspberry Pi)**: create a free address at [duckdns.org](https://www.duckdns.org), run `sudo ./activer-https.sh` in `syncmaison/serveur` to get a Let's Encrypt certificate, and **only then** forward TCP port **8770** on your router to the server.
 
 ⚠️ Never open port 8770 before HTTPS is active.
+
+## Vaults and NAS encryption
+
+**Vault:** in the app (Linux, Windows, Mac or Android) › *Encrypted vaults* › **Create a vault**. Choose a long passphrase you don't use anywhere else, then **write the recovery code on paper**: without the passphrase OR that code, nobody (not even you) can reopen the vault. On your other devices: *Encrypted vaults* › **Open**. The folder appears in `Coffres/<name>`.
+
+**Encrypted NAS (Raspberry Pi):** Pi Console › SyncMaison › *NAS encryption* › **Encrypt the NAS** (or `sudo /opt/syncmaison/chiffrer-nas.sh`). Files are copied into an encrypted folder, then checked one by one; nothing is erased. At the end:
+
+1. **Write down the master key** shown by the Console, then click "Noted". If the Pi's card dies, it's the only way to read your files again.
+2. When everything works, delete the old `….avant-chiffrement` folder and empty the NAS trash and snapshots, so nothing remains unencrypted.
 
 ## Updates
 

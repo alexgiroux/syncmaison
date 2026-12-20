@@ -5,6 +5,7 @@ from .langue import T
 import base64
 import hashlib
 import json
+import logging
 import ssl
 from pathlib import Path
 import re
@@ -12,6 +13,39 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 import requests
 from requests.adapters import HTTPAdapter
+
+log = logging.getLogger("syncmaison.api")
+
+
+DELTA_MIN = 4 * 1024 * 1024  # en dessous, on envoie le fichier en entier
+TAILLE_BLOC_DELTA = 1024 * 1024
+
+
+def empreintes_blocs(chemin: Path) -> list[str]:
+    sortie = []
+    with open(chemin, "rb") as f:
+        for bloc in iter(lambda: f.read(TAILLE_BLOC_DELTA), b""):
+            sortie.append(hashlib.sha256(bloc).hexdigest()[:32])
+    return sortie
+
+
+class CorpsDelta:
+    """Corps d'un envoi par morceaux : longueur du plan, plan JSON, puis les blocs neufs (lus au fur et à mesure)."""
+
+    def __init__(self, fichier: Path, plan: list, neufs: list):
+        p = json.dumps({"taille": fichier.stat().st_size, "plan": plan}).encode()
+        self.entete = len(p).to_bytes(4, "big") + p
+        self.fichier, self.neufs = fichier, neufs
+
+    def __len__(self):
+        return len(self.entete) + sum(n for _d, n in self.neufs)
+
+    def __iter__(self):
+        yield self.entete
+        with open(self.fichier, "rb") as f:
+            for debut, n in self.neufs:
+                f.seek(debut)
+                yield f.read(n)
 
 
 class Conflit(Exception):
@@ -214,18 +248,77 @@ class Api:
         r = self.session.get(self._url(f"dossiers/{dossier}/entree"), params={"chemin": chemin}, timeout=self.delai)
         return self._verifier(r).json()["entree"]
 
-    def envoyer(self, dossier: str, chemin: str, fichier: Path, base: int, hash_: str, mtime: float) -> dict:
+    def envoyer(self, dossier: str, chemin: str, fichier: Path, base: int, hash_: str, mtime: float | None,
+                meta: str | None = None, delta: bool = True) -> dict:
+        """Envoie un fichier. S'il est gros et que le serveur en a déjà une version,
+        seuls les blocs de 1 Mio qui ont changé voyagent (synchro par morceaux)."""
+        taille = fichier.stat().st_size
+        if delta and base and taille >= DELTA_MIN and meta is None:
+            try:
+                rep = self._envoyer_delta(dossier, chemin, fichier, base, hash_, mtime)
+                if rep is not None:
+                    return rep
+            except Conflit:
+                raise
+            except (RuntimeError, OSError, ValueError, requests.RequestException) as e:
+                log.info("Envoi par morceaux impossible pour %s (%s) : envoi complet.", chemin, e)
+        params = {"chemin": chemin, "base": base, "hash": hash_}
+        if mtime is not None:
+            params["mtime"] = repr(mtime)
         with open(fichier, "rb") as f:
             # Fichier vide : on envoie b"" pour avoir un Content-Length (pas d'envoi « chunked »).
-            corps = f if fichier.stat().st_size > 0 else b""
-            r = self.session.put(
-                self._url(f"dossiers/{dossier}/fichier"),
-                params={"chemin": chemin, "base": base, "hash": hash_, "mtime": repr(mtime)},
-                data=corps, timeout=self.delai * 10)
+            corps = f if taille > 0 else b""
+            r = self.session.put(self._url(f"dossiers/{dossier}/fichier"), params=params, data=corps,
+                                 timeout=self.delai * 10, headers={"X-Meta": meta} if meta else None)
         return self._verifier(r).json()
 
-    def telecharger(self, dossier: str, chemin: str, destination: Path) -> str:
-        """Télécharge dans « destination ». Retourne l'empreinte annoncée par le serveur."""
+    def blocs(self, dossier: str, chemin: str) -> dict | None:
+        r = self.session.get(self._url(f"dossiers/{dossier}/blocs"), params={"chemin": chemin}, timeout=self.delai * 4)
+        if r.status_code == 404:
+            return None
+        return self._verifier(r).json()
+
+    def _envoyer_delta(self, dossier, chemin, fichier: Path, base, hash_, mtime) -> dict | None:
+        b = self.blocs(dossier, chemin)
+        if not b or b["version"] != base or b.get("bloc") != TAILLE_BLOC_DELTA:
+            return None  # le serveur a autre chose : l'envoi normal gérera le conflit
+        connus = {}
+        for i, e in enumerate(b["blocs"]):
+            connus.setdefault(e, i)
+        plan, neufs = [], []
+        for i, e in enumerate(empreintes_blocs(fichier)):
+            if e in connus:
+                plan.append(["a", connus[e]])
+            else:
+                debut = i * TAILLE_BLOC_DELTA
+                longueur = min(TAILLE_BLOC_DELTA, fichier.stat().st_size - debut)
+                plan.append(["n", longueur])
+                neufs.append((debut, longueur))
+        if len(neufs) * 4 > len(plan) * 3:
+            return None  # presque tout a changé : autant tout envoyer
+        corps = CorpsDelta(fichier, plan, neufs)
+        params = {"chemin": chemin, "base": base, "hash": hash_}
+        if mtime is not None:
+            params["mtime"] = repr(mtime)
+        r = self.session.put(self._url(f"dossiers/{dossier}/delta"), params=params, data=corps,
+                             timeout=self.delai * 10, headers={"Content-Length": str(len(corps))})
+        if r.status_code == 400:
+            return None
+        rep = self._verifier(r).json()
+        log.info("↑ %s : %d bloc(s) sur %d envoyés", chemin, len(neufs), len(plan))
+        return rep
+
+    def telecharger(self, dossier: str, chemin: str, destination: Path, ancien: Path | None = None) -> str:
+        """Télécharge dans « destination ». Retourne l'empreinte annoncée par le serveur.
+        Avec « ancien » (la copie locale actuelle), seuls les blocs qui ont changé sont téléchargés."""
+        if ancien is not None:
+            try:
+                if ancien.is_file() and ancien.stat().st_size >= DELTA_MIN:
+                    h = self._telecharger_delta(dossier, chemin, destination, ancien)
+                    if h:
+                        return h
+            except (RuntimeError, OSError, ValueError, requests.RequestException) as e:
+                log.info("Téléchargement par morceaux impossible pour %s (%s).", chemin, e)
         with self.session.get(self._url(f"dossiers/{dossier}/fichier"), params={"chemin": chemin},
                               stream=True, timeout=self.delai * 10) as r:
             self._verifier(r)
@@ -233,6 +326,69 @@ class Api:
                 for bloc in r.iter_content(1024 * 1024):
                     f.write(bloc)
             return r.headers.get("X-Hash", "")
+
+    def _telecharger_delta(self, dossier, chemin, destination: Path, ancien: Path) -> str | None:
+        b = self.blocs(dossier, chemin)
+        if not b or b.get("bloc") != TAILLE_BLOC_DELTA or not b["blocs"]:
+            return None
+        locaux = {}
+        for i, e in enumerate(empreintes_blocs(ancien)):
+            locaux.setdefault(e, i)
+        manquants = [j for j, e in enumerate(b["blocs"]) if e not in locaux]
+        if len(manquants) * 4 > len(b["blocs"]) * 3:
+            return None
+        url = self._url(f"dossiers/{dossier}/fichier")
+        with open(ancien, "rb") as src, open(destination, "wb") as f:
+            j = 0
+            while j < len(b["blocs"]):
+                e = b["blocs"][j]
+                if e in locaux:
+                    src.seek(locaux[e] * TAILLE_BLOC_DELTA)
+                    f.write(src.read(TAILLE_BLOC_DELTA))
+                    j += 1
+                    continue
+                fin = j  # blocs manquants à la suite : une seule requête
+                while fin + 1 < len(b["blocs"]) and b["blocs"][fin + 1] not in locaux:
+                    fin += 1
+                debut_o, fin_o = j * TAILLE_BLOC_DELTA, min((fin + 1) * TAILLE_BLOC_DELTA, b["taille"]) - 1
+                with self.session.get(url, params={"chemin": chemin}, stream=True, timeout=self.delai * 10,
+                                      headers={"Range": f"bytes={debut_o}-{fin_o}"}) as r:
+                    self._verifier(r)
+                    if r.status_code != 206 or r.headers.get("X-Version") != str(b["version"]):
+                        return None  # a changé entre-temps
+                    for morceau in r.iter_content(1024 * 1024):
+                        f.write(morceau)
+                j = fin + 1
+            f.truncate(b["taille"])
+        log.info("↓ %s : %d bloc(s) sur %d téléchargés", chemin, len(manquants), len(b["blocs"]))
+        return b["hash"]
+
+    # -- dossiers partagés, liens, édition --------------------------------------
+    def partages(self) -> list[dict]:
+        r = self.session.get(self._url("partages"), timeout=self.delai)
+        if r.status_code == 404:
+            return []  # serveur d'avant la 1.18
+        return self._verifier(r).json()["partages"]
+
+    def creer_lien(self, dossier: str, chemin: str, dossier_entier=False, jours=7, mot_de_passe=None,
+                   maximum=0) -> dict:
+        r = self.session.post(self._url("liens"), json={
+            "dossier": dossier, "chemin": chemin, "dossier_entier": dossier_entier, "jours": jours,
+            "mot_de_passe": mot_de_passe or None, "max": maximum}, timeout=self.delai * 3)
+        d = self._verifier(r).json()
+        d["url"] = self.publique + d["url"]
+        return d
+
+    def liens(self) -> list[dict]:
+        return self._verifier(self.session.get(self._url("liens"), timeout=self.delai)).json()["liens"]
+
+    def retirer_lien(self, ident: str) -> bool:
+        return self._verifier(self.session.delete(self._url(f"liens/{ident}"), timeout=self.delai)).json()["retire"]
+
+    def session_web(self) -> str:
+        """Adresse de l'app web (12 h) pour ouvrir l'éditeur dans le navigateur de cet ordinateur."""
+        d = self._verifier(self.session.post(self._url("session-web"), data=b"", timeout=self.delai)).json()
+        return self.serveur + d["url"]
 
     def supprimer(self, dossier: str, chemin: str, base: int) -> dict:
         r = self.session.delete(self._url(f"dossiers/{dossier}/fichier"),

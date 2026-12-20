@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -261,6 +262,9 @@ def lancer():
             demarrer_service()
             l_etat.config(text=T("Synchronisation…"))
         ttk.Button(boutons, text=T("Synchroniser maintenant"), command=maintenant).pack(side="left")
+        ttk.Button(boutons, text=T("Partage et coffres…"),
+                   command=lambda: fenetre_espaces(racine, lambda: (arreter_service(), racine.after(800, demarrer_service)))
+                   ).pack(side="left", padx=8)
 
         # Dossiers
         ttk.Label(cadre, text=T("Dossiers synchronisés"), font=("TkDefaultFont", 11, "bold")).pack(
@@ -378,3 +382,221 @@ def lancer():
     else:
         ecran_relier()
     racine.mainloop()
+
+
+def fenetre_espaces(racine, apres_changement):
+    """Fenêtre « Partage et coffres » (Windows, macOS) : dossiers partagés, fichiers à la demande,
+    coffres chiffrés et liens de partage."""
+    import threading
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, simpledialog, ttk
+
+    from . import coffre, espaces
+    from .principal import creer_api
+
+    f = tk.Toplevel(racine)
+    f.title(T("Partage et coffres"))
+    f.geometry("560x640")
+    cadre = ttk.Frame(f, padding=16)
+    cadre.pack(fill="both", expand=True)
+    config = Config.charger()
+
+    def api():
+        a = creer_api(config, 30)
+        a.choisir()
+        return a
+
+    def en_fond(travail, fini):
+        resultat = {}
+
+        def tache():
+            try:
+                resultat["r"] = travail()
+            except BaseException as e:  # noqa: BLE001
+                resultat["e"] = str(e) or e.__class__.__name__
+        t = threading.Thread(target=tache, daemon=True)
+        t.start()
+
+        def attendre():
+            if t.is_alive():
+                f.after(150, attendre)
+            elif f.winfo_exists():
+                fini(resultat.get("r"), resultat.get("e"))
+        f.after(150, attendre)
+
+    def titre(texte):
+        ttk.Label(cadre, text=T(texte), font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(10, 2))
+
+    def enregistrer():
+        sauver(config)
+        apres_changement()
+
+    # Dossiers partagés
+    titre("Dossiers partagés")
+    v_partages = tk.BooleanVar(value=config.sync_partages)
+
+    def changer_partages():
+        config.sync_partages = v_partages.get()
+        enregistrer()
+    ttk.Checkbutton(cadre, text=T("Synchroniser les dossiers partagés") + f"  ({config.dossier_partages})",
+                    variable=v_partages, command=changer_partages).pack(anchor="w")
+    liste_partages = espaces.partages(None, rafraichir=False)
+    for p in liste_partages:
+        ligne = ttk.Frame(cadre)
+        ligne.pack(fill="x")
+        ttk.Label(ligne, text="👪 " + p["nom"] + "  (" + ", ".join(p.get("membres", [])) + ")").pack(side="left")
+        ttk.Button(ligne, text="↗", width=3,
+                   command=lambda n=p["nom"]: ouvrir(config.dossier_partages / espaces.nom_sur(n))).pack(side="right")
+
+    # Fichiers à la demande
+    titre("Fichiers à la demande")
+    ttk.Label(cadre, style="Gris.TLabel", wraplength=510, text=T(
+        "Les fichiers restent sur le serveur : un petit fichier « .enligne » les remplace. "
+        "Double-clic dessus pour le télécharger et l'ouvrir.")).pack(anchor="w")
+    demande = {}
+    choix = [(i, T(NOMS_DOSSIERS[i])) for i in DOSSIERS_XDG if i in config.dossiers]
+    choix += [(p["id"], p["nom"]) for p in liste_partages] if config.sync_partages else []
+    lignes = ttk.Frame(cadre)
+    lignes.pack(fill="x")
+    for n, (ident, nom) in enumerate(choix):
+        v = tk.BooleanVar(value=ident in config.a_la_demande)
+        demande[ident] = v
+
+        def changer(i=ident):
+            config.a_la_demande = sorted(k for k, var in demande.items() if var.get())
+            enregistrer()
+        ttk.Checkbutton(lignes, text=nom, variable=v, command=changer).grid(row=n // 3, column=n % 3, sticky="w", padx=(0, 14))
+
+    def liberer():
+        chemin = filedialog.askdirectory(parent=f, title=T("Dossier à libérer")) or ""
+        if chemin:
+            en_fond(lambda: espaces.liberer(config, api(), Path(chemin)),
+                    lambda n, e: messagebox.showinfo("SyncMaison", e or T(f"{n} fichier(s) libéré(s)."), parent=f))
+    ttk.Button(cadre, text=T("Libérer de l'espace…"), command=liberer).pack(anchor="w", pady=4)
+
+    # Coffres
+    titre("Coffres chiffrés")
+    ttk.Label(cadre, style="Gris.TLabel", wraplength=510, text=T(
+        "Chiffrés sur tes appareils avant l'envoi : ni le serveur ni le NAS ne peuvent les lire. "
+        "Sans la phrase NI le code de secours, personne ne peut les ouvrir.")).pack(anchor="w")
+    boite_coffres = ttk.Frame(cadre)
+    boite_coffres.pack(fill="x")
+
+    def charger_coffres():
+        def travail():
+            return [(i, coffre.nom_coffre(i, o, coffre.lire_cle(i)) if coffre.lire_cle(i) else None)
+                    for i, o in espaces.coffres_du_serveur(api()).items()]
+
+        def fini(liste, erreur):
+            for w in boite_coffres.winfo_children():
+                w.destroy()
+            if erreur:
+                ttk.Label(boite_coffres, text=erreur, style="Gris.TLabel").pack(anchor="w")
+            for ident, nom in liste or []:
+                ligne = ttk.Frame(boite_coffres)
+                ligne.pack(fill="x", pady=1)
+                ouvert = nom is not None and ident in config.coffres
+                ttk.Label(ligne, text=("🔓 " + nom) if ouvert else ("🔒 " + T("Coffre verrouillé"))).pack(side="left")
+                if ouvert:
+                    ttk.Button(ligne, text="↗", width=3, command=lambda i=ident: ouvrir(config.coffres[i])).pack(side="right")
+                    ttk.Button(ligne, text=T("Verrouiller"), command=lambda i=ident: verrouiller(i)).pack(side="right")
+                else:
+                    ttk.Button(ligne, text=T("Ouvrir…"), command=lambda i=ident: ouvrir_coffre(i)).pack(side="right")
+            ttk.Button(boite_coffres, text=T("Créer un coffre…"), command=creer).pack(anchor="w", pady=4)
+        en_fond(travail, fini)
+
+    def montrer_code(code):
+        d = tk.Toplevel(f)
+        d.title(T("Code de secours"))
+        ttk.Label(d, wraplength=420, padding=12, text=T(
+            "Si tu oublies la phrase, ce code est le SEUL moyen d'ouvrir le coffre. "
+            "Écris-le sur papier et range-le en lieu sûr. Il ne sera plus affiché.")).pack()
+        e = ttk.Entry(d, width=44, font=("Courier", 14))
+        e.insert(0, code)
+        e.config(state="readonly")
+        e.pack(padx=12)
+        ttk.Button(d, text=T("Copier"), command=lambda: (d.clipboard_clear(), d.clipboard_append(code))).pack(pady=6)
+        ttk.Button(d, text=T("Je l'ai noté"), command=d.destroy).pack(pady=(0, 12))
+        d.transient(f)
+        d.grab_set()
+
+    def creer():
+        nom = simpledialog.askstring(T("Nouveau coffre"), T("Nom du coffre (ex. Papiers importants) :"), parent=f)
+        if not nom:
+            return
+        p1 = simpledialog.askstring(T("Nouveau coffre"), T("Phrase du coffre (10 caractères ou plus) :"), show="•", parent=f)
+        if not p1:
+            return
+        if simpledialog.askstring(T("Nouveau coffre"), T("Encore une fois :"), show="•", parent=f) != p1:
+            return messagebox.showerror("SyncMaison", T("Les deux phrases sont différentes."), parent=f)
+
+        def fini(r, e):
+            if e:
+                return messagebox.showerror("SyncMaison", e, parent=f)
+            enregistrer()
+            montrer_code(r[1])
+            charger_coffres()
+        en_fond(lambda: espaces.creer_coffre(config, api(), nom.strip(), p1), fini)
+
+    def ouvrir_coffre(ident):
+        texte = simpledialog.askstring(T("Ouvrir le coffre"), T("Phrase du coffre, ou code de secours :"), show="•", parent=f)
+        if not texte:
+            return
+        secours = bool(re.fullmatch(r"[A-Za-z2-7]{4}(-[A-Za-z2-7]{4}){7}", texte.strip()))
+
+        def fini(nom, e):
+            if e:
+                return messagebox.showerror("SyncMaison", e, parent=f)
+            enregistrer()
+            charger_coffres()
+        en_fond(lambda: espaces.ouvrir_coffre(config, api(), ident, phrase=None if secours else texte,
+                                              secours=texte if secours else None), fini)
+
+    def verrouiller(ident):
+        espaces.verrouiller_coffre(config, ident)
+        apres_changement()
+        charger_coffres()
+
+    # Liens
+    titre("Liens de partage")
+    boite_liens = ttk.Frame(cadre)
+    boite_liens.pack(fill="x")
+
+    def charger_liens():
+        def fini(liste, erreur):
+            for w in boite_liens.winfo_children():
+                w.destroy()
+            for lien in liste or []:
+                ligne = ttk.Frame(boite_liens)
+                ligne.pack(fill="x")
+                nom = T("🔐 Fichier d'un coffre") if lien["chiffre"] else (lien["chemin"] or lien["dossier"])
+                fin = time.strftime("%Y-%m-%d", time.localtime(lien["expire"]))
+                ttk.Label(ligne, text=f"{'🔒 ' if lien['mot_de_passe'] else ''}{nom}  ({fin})").pack(side="left")
+                ttk.Button(ligne, text=T("Désactiver"), command=lambda i=lien["id"]: en_fond(
+                    lambda: api().retirer_lien(i), lambda *_: charger_liens())).pack(side="right")
+            ttk.Button(boite_liens, text=T("Créer un lien…"), command=creer_lien).pack(anchor="w", pady=4)
+        en_fond(lambda: api().liens(), fini)
+
+    def creer_lien():
+        chemin = filedialog.askopenfilename(parent=f, title=T("Fichier à partager"))
+        if not chemin:
+            return
+        jours = simpledialog.askinteger(T("Lien de partage"), T("Valable combien de jours ?"), initialvalue=7,
+                                        minvalue=1, maxvalue=365, parent=f)
+        if not jours:
+            return
+        mdp = simpledialog.askstring(T("Lien de partage"), T("Mot de passe (laisser vide pour aucun) :"), show="•",
+                                     parent=f)
+
+        def fini(lien, e):
+            if e:
+                return messagebox.showerror("SyncMaison", e, parent=f)
+            f.clipboard_clear()
+            f.clipboard_append(lien["url"])
+            messagebox.showinfo("SyncMaison", T("Lien copié : colle-le dans un courriel ou un message.") + "\n\n" +
+                                lien["url"], parent=f)
+            charger_liens()
+        en_fond(lambda: espaces.creer_lien(config, api(), Path(chemin), jours, mdp or None), fini)
+
+    charger_coffres()
+    charger_liens()

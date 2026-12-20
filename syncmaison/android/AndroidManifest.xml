@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.syncmaison.android"
-    android:versionCode="27"
-    android:versionName="1.19.0">
+    android:versionCode="28"
+    android:versionName="1.20.0">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
@@ -48,6 +48,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="false"
+        android:largeHeap="true"
         android:requestLegacyExternalStorage="true"
         android:networkSecurityConfig="@xml/securite_reseau"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
@@ -187,6 +188,35 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- Fichier « à la demande » (marque .enligne) touché dans un gestionnaire de fichiers -->
+        <activity
+            android:name=".OuvrirEnLigne"
+            android:exported="true"
+            android:label="SyncMaison : télécharger et ouvrir"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.enligne" />
+                <data android:pathPattern=".*\\..*\\.enligne" />
+                <data android:pathPattern=".*\\..*\\..*\\.enligne" />
+            </intent-filter>
+        </activity>
+
+        <!-- Fichiers donnés en lecture à l'app qui les ouvre (non exporté) -->
+        <provider
+            android:name=".Fournisseur"
+            android:authorities="io.github.syncmaison.android.fichiers"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <receiver
             android:name=".Demarrage"

@@ -232,6 +232,10 @@ class FenetrePrincipale(Adw.ApplicationWindow):
         self._groupe_apps()
         self._groupe_bluetooth()
         self._groupe_dossiers()
+        self._groupe_partages()
+        self._groupe_coffres()
+        self._groupe_a_la_demande()
+        self._groupe_liens()
         self._groupe_options()
         self._groupe_connexion()
 
@@ -356,6 +360,276 @@ class FenetrePrincipale(Adw.ApplicationWindow):
             row.connect("notify::active", self._changer_dossier, ident, reglage)
             g.add(row)
         self.page.add(g)
+
+    # -- dossiers partagés, fichiers à la demande, coffres, liens (1.17) ----------
+    def _api(self):
+        from .principal import creer_api
+        api = creer_api(self.config, 30)
+        api.choisir()
+        return api
+
+    def _en_fond(self, travail, fini):
+        """Fait « travail » hors de la fenêtre, puis fini(résultat, erreur) dans la fenêtre."""
+        def tache():
+            try:
+                r, e = travail(), None
+            except BaseException as x:  # noqa: BLE001 (SystemExit compris : message pour la personne)
+                r, e = None, str(x) or x.__class__.__name__
+            GLib.idle_add(lambda: fini(r, e) and False)
+        threading.Thread(target=tache, daemon=True).start()
+
+    def _alerte(self, titre, texte):
+        d = Adw.AlertDialog(heading=titre, body=texte)
+        d.add_response("ok", "OK")
+        d.present(self)
+
+    def _groupe_partages(self):
+        from .espaces import partages, nom_sur
+        g = Adw.PreferencesGroup(title=T("Dossiers partagés"),
+                                 description=T("Créés sur le serveur (Console Pi) pour partager avec ta famille."))
+        row = Adw.SwitchRow(title=T("Synchroniser les dossiers partagés"),
+                            subtitle=str(self.config.dossier_partages), active=self.config.sync_partages)
+        row.add_prefix(Gtk.Image(icon_name="folder-publicshare-symbolic"))
+        row.connect("notify::active", self._changer_option, "sync_partages")
+        g.add(row)
+        for p in partages(None, rafraichir=False):
+            r = Adw.ActionRow(title=GLib.markup_escape_text(p["nom"]),
+                              subtitle=GLib.markup_escape_text(T("Avec : ") + ", ".join(p.get("membres", []))))
+            r.add_prefix(Gtk.Image(icon_name="folder-symbolic"))
+            chemin = self.config.dossier_partages / nom_sur(p["nom"])
+            b = Gtk.Button(icon_name="folder-open-symbolic", valign=Gtk.Align.CENTER, tooltip_text=T("Ouvrir"))
+            b.add_css_class("flat")
+            b.connect("clicked", lambda _b, c=chemin: Gio.AppInfo.launch_default_for_uri(c.as_uri(), None))
+            r.add_suffix(b)
+            g.add(r)
+        self.page.add(g)
+
+    def _groupe_a_la_demande(self):
+        from .espaces import partages
+        g = Adw.PreferencesGroup(
+            title=T("Fichiers à la demande"),
+            description=T("Les fichiers de ces dossiers restent sur le serveur : un petit fichier « .enligne » les "
+                          "remplace. Double-clic pour l'ouvrir. Clic droit › Scripts › « Libérer de l'espace » "
+                          "pour renvoyer un fichier sur le serveur."))
+        choix = [(i, DOSSIERS[i][0]) for i in DOSSIERS if i in self.config.dossiers]
+        choix += [(p["id"], p["nom"]) for p in partages(None, rafraichir=False)] if self.config.sync_partages else []
+        for ident, titre in choix:
+            row = Adw.SwitchRow(title=GLib.markup_escape_text(titre), active=ident in self.config.a_la_demande)
+            row.add_prefix(Gtk.Image(icon_name="weather-overcast-symbolic"))
+            row.connect("notify::active", self._changer_a_la_demande, ident)
+            g.add(row)
+        self.page.add(g)
+
+    def _changer_a_la_demande(self, row, _pspec, ident):
+        ids = set(self.config.a_la_demande)
+        (ids.add if row.get_active() else ids.discard)(ident)
+        self.config.a_la_demande = sorted(ids)
+        self._enregistrer(T("Les nouveaux fichiers resteront sur le serveur") if row.get_active() else None)
+
+    def _groupe_coffres(self):
+        self.g_coffres = Adw.PreferencesGroup(
+            title=T("Coffres chiffrés"),
+            description=T("Chiffrés sur tes appareils avant l'envoi : ni le serveur ni le NAS ne peuvent lire "
+                          "les noms ou le contenu. Sans la phrase NI le code de secours, personne ne peut les ouvrir."))
+        b = Gtk.Button(label=T("Créer un coffre…"), valign=Gtk.Align.CENTER)
+        b.connect("clicked", self._dialogue_creer_coffre)
+        self.g_coffres.set_header_suffix(b)
+        self.lignes_coffres: list = []
+        self.page.add(self.g_coffres)
+        self._charger_coffres()
+
+    def _charger_coffres(self):
+        from . import coffre
+        from .espaces import coffres_du_serveur
+
+        def travail():
+            liste = []
+            for ident, objet in coffres_du_serveur(self._api()).items():
+                k = coffre.lire_cle(ident)
+                liste.append((ident, coffre.nom_coffre(ident, objet, k) if k else None, objet))
+            return liste
+
+        def fini(liste, erreur):
+            for r in self.lignes_coffres:
+                self.g_coffres.remove(r)
+            self.lignes_coffres = []
+            for ident, nom, _objet in (liste or []):
+                ouvert = nom is not None and ident in self.config.coffres
+                r = Adw.ActionRow(title=GLib.markup_escape_text(nom or T("Coffre verrouillé")),
+                                  subtitle=GLib.markup_escape_text(str(self.config.coffres[ident]) if ouvert
+                                                                   else T("Verrouillé sur ce PC")))
+                r.add_prefix(Gtk.Image(icon_name="changes-allow-symbolic" if ouvert else "changes-prevent-symbolic"))
+                b = Gtk.Button(label=T("Verrouiller") if ouvert else T("Ouvrir…"), valign=Gtk.Align.CENTER)
+                b.connect("clicked", self._verrouiller_coffre if ouvert else self._dialogue_ouvrir_coffre, ident)
+                r.add_suffix(b)
+                self.g_coffres.add(r)
+                self.lignes_coffres.append(r)
+            if erreur:
+                r = Adw.ActionRow(title=T("Liste des coffres indisponible"), subtitle=GLib.markup_escape_text(erreur))
+                self.g_coffres.add(r)
+                self.lignes_coffres.append(r)
+        self._en_fond(travail, fini)
+
+    def _dialogue_creer_coffre(self, *_):
+        d = Adw.AlertDialog(heading=T("Nouveau coffre chiffré"),
+                            body=T("Choisis une phrase longue que tu n'utilises nulle part ailleurs (10 caractères ou plus)."))
+        boite = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        boite.add_css_class("boxed-list")
+        nom = Adw.EntryRow(title=T("Nom du coffre (ex. Papiers importants)"))
+        p1 = Adw.PasswordEntryRow(title=T("Phrase du coffre"))
+        p2 = Adw.PasswordEntryRow(title=T("Encore une fois"))
+        for w in (nom, p1, p2):
+            boite.append(w)
+        d.set_extra_child(boite)
+        d.add_response("non", T("Annuler"))
+        d.add_response("oui", T("Créer"))
+        d.set_response_appearance("oui", Adw.ResponseAppearance.SUGGESTED)
+
+        def reponse(_d, r):
+            if r != "oui":
+                return
+            if p1.get_text() != p2.get_text():
+                return self._alerte(T("Coffre non créé"), T("Les deux phrases sont différentes."))
+            if not nom.get_text().strip():
+                return self._alerte(T("Coffre non créé"), T("Donne un nom au coffre."))
+            from .espaces import creer_coffre
+            self.toasts.add_toast(Adw.Toast(title=T("Création du coffre…"), timeout=2))
+            self._en_fond(lambda: creer_coffre(self.config, self._api(), nom.get_text().strip(), p1.get_text()),
+                          self._coffre_cree)
+        d.connect("response", reponse)
+        d.present(self)
+
+    def _coffre_cree(self, r, erreur):
+        if erreur:
+            return self._alerte(T("Coffre non créé"), erreur)
+        ident, secours = r
+        d = Adw.AlertDialog(
+            heading=T("Note ton code de secours"),
+            body=T("Si tu oublies la phrase, ce code est le SEUL moyen d'ouvrir le coffre. "
+                   "Écris-le sur papier et range-le en lieu sûr. Il ne sera plus affiché."))
+        code = Gtk.Label(label=secours, selectable=True, wrap=True)
+        code.add_css_class("title-3")
+        code.add_css_class("monospace")
+        d.set_extra_child(code)
+        d.add_response("copier", T("Copier et fermer"))
+        d.add_response("ok", T("Je l'ai noté"))
+        d.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
+        d.set_close_response("ok")
+        d.connect("response", lambda _d, rep: rep == "copier" and self.get_clipboard().set(secours))
+        d.present(self)
+        systemctl("restart", "syncmaison.service")
+        self._charger_coffres()
+
+    def _dialogue_ouvrir_coffre(self, _b, ident):
+        d = Adw.AlertDialog(heading=T("Ouvrir le coffre sur ce PC"),
+                            body=T("Entre la phrase du coffre, ou ton code de secours."))
+        boite = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        boite.add_css_class("boxed-list")
+        phrase = Adw.PasswordEntryRow(title=T("Phrase du coffre"))
+        secours = Adw.EntryRow(title=T("ou code de secours (XXXX-XXXX-…)"))
+        boite.append(phrase)
+        boite.append(secours)
+        d.set_extra_child(boite)
+        d.add_response("non", T("Annuler"))
+        d.add_response("oui", T("Ouvrir"))
+        d.set_response_appearance("oui", Adw.ResponseAppearance.SUGGESTED)
+
+        def reponse(_d, r):
+            if r != "oui":
+                return
+            from .espaces import ouvrir_coffre
+            s = secours.get_text().strip()
+            self._en_fond(lambda: ouvrir_coffre(self.config, self._api(), ident,
+                                                phrase=None if s else phrase.get_text(), secours=s or None),
+                          lambda nom, e: self._alerte(T("Coffre non ouvert"), e) if e else (
+                              systemctl("restart", "syncmaison.service"),
+                              self.toasts.add_toast(Adw.Toast(title=T(f"Coffre « {nom} » ouvert"))),
+                              self._charger_coffres()))
+        d.connect("response", reponse)
+        d.present(self)
+
+    def _verrouiller_coffre(self, _b, ident):
+        from .espaces import verrouiller_coffre
+        verrouiller_coffre(self.config, ident)
+        systemctl("restart", "syncmaison.service")
+        self.toasts.add_toast(Adw.Toast(title=T("Coffre verrouillé sur ce PC (tes fichiers restent ici)")))
+        self._charger_coffres()
+
+    def _groupe_liens(self):
+        self.g_liens = Adw.PreferencesGroup(
+            title=T("Liens de partage"),
+            description=T("Pour envoyer un fichier à quelqu'un sans compte. Clic droit dans Fichiers › Scripts › "
+                          "« SyncMaison - Lien de partage », ou ce bouton."))
+        b = Gtk.Button(label=T("Créer un lien…"), valign=Gtk.Align.CENTER)
+        b.connect("clicked", self._choisir_fichier_lien)
+        self.g_liens.set_header_suffix(b)
+        self.lignes_liens: list = []
+        self.page.add(self.g_liens)
+        self._charger_liens()
+
+    def _charger_liens(self):
+        def fini(liste, erreur):
+            for r in self.lignes_liens:
+                self.g_liens.remove(r)
+            self.lignes_liens = []
+            for lien in (liste or []):
+                fin = time.strftime("%Y-%m-%d", time.localtime(lien["expire"]))
+                r = Adw.ActionRow(
+                    title=GLib.markup_escape_text(T("🔐 Fichier d'un coffre") if lien["chiffre"]
+                                                  else (lien["chemin"] or lien["dossier"])),
+                    subtitle=GLib.markup_escape_text(T(f"Jusqu'au {fin}") + (" · 🔒" if lien["mot_de_passe"] else "")
+                                                     + f" · {lien['nb']}" + (f"/{lien['max']}" if lien["max"] else "")
+                                                     + " " + T("téléchargement(s)")))
+                b = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER, tooltip_text=T("Désactiver"))
+                b.add_css_class("flat")
+                b.connect("clicked", self._retirer_lien, lien["id"])
+                r.add_suffix(b)
+                self.g_liens.add(r)
+                self.lignes_liens.append(r)
+        self._en_fond(lambda: self._api().liens(), fini)
+
+    def _retirer_lien(self, _b, ident):
+        self._en_fond(lambda: self._api().retirer_lien(ident), lambda _r, _e: self._charger_liens())
+
+    def _choisir_fichier_lien(self, *_):
+        dialogue = Gtk.FileDialog(title=T("Fichier à partager"))
+        dialogue.open(self, None, self._fichier_choisi)
+
+    def _fichier_choisi(self, dialogue, resultat):
+        try:
+            f = dialogue.open_finish(resultat)
+        except GLib.Error:
+            return
+        chemin = Path(f.get_path())
+        d = Adw.AlertDialog(heading=T("Lien de partage"), body=GLib.markup_escape_text(chemin.name))
+        boite = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        boite.add_css_class("boxed-list")
+        jours = Adw.SpinRow.new_with_range(1, 365, 1)
+        jours.set_title(T("Valable (jours)"))
+        jours.set_value(7)
+        mdp = Adw.PasswordEntryRow(title=T("Mot de passe (facultatif)"))
+        boite.append(jours)
+        boite.append(mdp)
+        d.set_extra_child(boite)
+        d.add_response("non", T("Annuler"))
+        d.add_response("oui", T("Créer le lien"))
+        d.set_response_appearance("oui", Adw.ResponseAppearance.SUGGESTED)
+
+        def reponse(_d, r):
+            if r != "oui":
+                return
+            from .espaces import creer_lien
+
+            def fini(lien, erreur):
+                if erreur:
+                    return self._alerte(T("Lien non créé"), erreur)
+                self.get_clipboard().set(lien["url"])
+                self.toasts.add_toast(Adw.Toast(title=T("Lien copié : colle-le dans un courriel ou un message")))
+                self._charger_liens()
+            self._en_fond(lambda: creer_lien(self.config, self._api(), chemin, int(jours.get_value()),
+                                             mdp.get_text() or None), fini)
+        d.connect("response", reponse)
+        d.present(self)
 
     def _groupe_options(self):
         g = Adw.PreferencesGroup(title=T("Synchroniser aussi"))
@@ -553,10 +827,10 @@ class FenetrePrincipale(Adw.ApplicationWindow):
         self._enregistrer(T("Adresse enregistrée"))
 
     # -- actions -----------------------------------------------------------
-    def _enregistrer(self, message=T("Réglage enregistré")):
+    def _enregistrer(self, message=None):
         sauver(self.config)
         systemctl("restart", "syncmaison.service")
-        self.toasts.add_toast(Adw.Toast(title=message, timeout=2))
+        self.toasts.add_toast(Adw.Toast(title=message or T("Réglage enregistré"), timeout=2))
 
     def _changer_dossier(self, row, _pspec, ident, ancien):
         if row.get_active():

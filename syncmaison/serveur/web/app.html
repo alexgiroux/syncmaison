@@ -18,7 +18,8 @@ small,.g{color:var(--g)}nav{position:fixed;bottom:0;left:0;right:0;display:flex;
 padding-bottom:env(safe-area-inset-bottom)}nav button{flex:1;background:none;color:var(--g);border-radius:0;padding:.6em 0;font-size:.8em;font-weight:500}
 nav button.on{color:var(--b)}nav b{display:block;font-size:1.5em}
 ul.liste{list-style:none;padding:0;margin:0}ul.liste li{padding:.75em .2em;border-bottom:1px solid #8883;display:flex;gap:.6em;align-items:center;cursor:pointer}
-ul.liste li span:last-child{margin-left:auto;font-size:.85em}.barre{height:8px;background:#8883;border-radius:4px;overflow:hidden}
+ul.liste li span:last-child{margin-left:auto;font-size:.85em}.actions{display:flex;flex-wrap:wrap;gap:.5em;margin:.6em 0}
+.actions button{padding:.55em 1em}label.l{display:block;margin:.5em 0 .2em}.barre{height:8px;background:#8883;border-radius:4px;overflow:hidden}
 .barre div{height:100%;background:var(--b);width:0}img.apercu{max-width:100%;border-radius:10px}
 </style>
 <header id="titre">SyncMaison</header>
@@ -52,6 +53,7 @@ ul.liste li span:last-child{margin-left:auto;font-size:.85em}.barre{height:8px;b
 <button id="b-profil">Installer le profil</button>
 <ol class="g"><li>Touche « Autoriser », puis ouvre Réglages › Profil téléchargé › Installer.</li>
 <li>Réglages › Général › Informations › Réglages des certificats : active « SyncMaison » (seulement si ton serveur n'a pas de domaine).</li></ol></div>
+<div class="carte"><p><b>Mes liens de partage</b></p><ul class="liste" id="liens"></ul></div>
 <div class="carte"><p><b>Cet appareil</b> : <span id="moi"></span></p><button class="s" id="b-oublier">Oublier ce serveur</button></div>
 </section>
 </main>
@@ -60,8 +62,8 @@ ul.liste li span:last-child{margin-left:auto;font-size:.85em}.barre{height:8px;b
 <script>
 "use strict";
 const TR = {
-en: {"Entre le code de jumelage affiché sur le serveur (Console Pi ou page « Serveur » de ton ordinateur).":"Enter the pairing code shown on the server (Pi Console or the “Server” page on your computer).","Relier":"Link","🔒 Tes fichiers restent sur ton serveur, à la maison. Aucun nuage, aucun abonnement.":"🔒 Your files stay on your server, at home. No cloud, no subscription.","Envoie les photos et vidéos de cet appareil dans":"Send this device's photos and videos to","sur ton serveur.":"on your server.","Choisir des photos":"Choose photos","Les photos déjà envoyées sont sautées. Garde l'app ouverte pendant l'envoi.":"Photos already sent are skipped. Keep the app open while sending.","Le presse-papier est chiffré avec ta phrase secrète (la même que sur tes autres appareils). Le serveur ne peut pas le lire.":"The clipboard is encrypted with your passphrase (the same as on your other devices). The server can't read it.","Phrase secrète":"Passphrase","Enregistrer":"Save","Recevoir":"Receive","Copier":"Copy","Texte à envoyer à tes appareils":"Text to send to your devices","Envoyer":"Send","Contacts, agendas et icône":"Contacts, calendars and icon","Installe le profil SyncMaison : tes contacts et agendas arrivent dans les apps d'Apple, et l'icône SyncMaison sur l'écran d'accueil.":"Install the SyncMaison profile: your contacts and calendars appear in Apple's apps, and the SyncMaison icon on your Home Screen.","Installer le profil":"Install the profile","Touche « Autoriser », puis ouvre Réglages › Profil téléchargé › Installer.":"Tap “Allow”, then open Settings › Profile Downloaded › Install.","Réglages › Général › Informations › Réglages des certificats : active « SyncMaison » (seulement si ton serveur n'a pas de domaine).":"Settings › General › About › Certificate Trust Settings: turn on “SyncMaison” (only if your server has no domain).","Cet appareil":"This device","Oublier ce serveur":"Forget this server","Fichiers":"Files","Photos":"Photos","Presse-papier":"Clipboard","Réglages":"Settings","Bureau":"Desktop","Documents":"Documents","Musique":"Music","Images":"Pictures","Vidéos":"Videos","Téléchargements":"Downloads","(vide)":"(empty)","Envoi de":"Sending","sur":"of","Terminé :":"Done:","envoyées,":"sent,","déjà là.":"already there.","Envoyé ✔":"Sent ✔","Rien de nouveau.":"Nothing new.","Copié ✔":"Copied ✔","Phrase secrète incorrecte ?":"Wrong passphrase?","Code invalide ou expiré.":"Invalid or expired code.","Serveur injoignable.":"Server unreachable.","Oublier ce serveur ? Touche encore pour confirmer.":"Forget this server? Tap again to confirm.","de":"from","Ouvrir":"Open"},
-es: {"Entre le code de jumelage affiché sur le serveur (Console Pi ou page « Serveur » de ton ordinateur).":"Introduce el código de vinculación que muestra el servidor (Consola Pi o la página «Servidor» de tu ordenador).","Relier":"Vincular","🔒 Tes fichiers restent sur ton serveur, à la maison. Aucun nuage, aucun abonnement.":"🔒 Tus archivos se quedan en tu servidor, en casa. Sin nube, sin suscripción.","Envoie les photos et vidéos de cet appareil dans":"Envía las fotos y vídeos de este dispositivo a","sur ton serveur.":"en tu servidor.","Choisir des photos":"Elegir fotos","Les photos déjà envoyées sont sautées. Garde l'app ouverte pendant l'envoi.":"Las fotos ya enviadas se omiten. Mantén la app abierta durante el envío.","Le presse-papier est chiffré avec ta phrase secrète (la même que sur tes autres appareils). Le serveur ne peut pas le lire.":"El portapapeles se cifra con tu frase secreta (la misma que en tus otros dispositivos). El servidor no puede leerlo.","Phrase secrète":"Frase secreta","Enregistrer":"Guardar","Recevoir":"Recibir","Copier":"Copiar","Texte à envoyer à tes appareils":"Texto para enviar a tus dispositivos","Envoyer":"Enviar","Contacts, agendas et icône":"Contactos, calendarios e icono","Installe le profil SyncMaison : tes contacts et agendas arrivent dans les apps d'Apple, et l'icône SyncMaison sur l'écran d'accueil.":"Instala el perfil SyncMaison: tus contactos y calendarios aparecen en las apps de Apple, y el icono SyncMaison en la pantalla de inicio.","Installer le profil":"Instalar el perfil","Touche « Autoriser », puis ouvre Réglages › Profil téléchargé › Installer.":"Toca «Permitir» y abre Ajustes › Perfil descargado › Instalar.","Réglages › Général › Informations › Réglages des certificats : active « SyncMaison » (seulement si ton serveur n'a pas de domaine).":"Ajustes › General › Información › Ajustes de confianza de certificados: activa «SyncMaison» (solo si tu servidor no tiene dominio).","Cet appareil":"Este dispositivo","Oublier ce serveur":"Olvidar este servidor","Fichiers":"Archivos","Photos":"Fotos","Presse-papier":"Portapapeles","Réglages":"Ajustes","Bureau":"Escritorio","Documents":"Documentos","Musique":"Música","Images":"Imágenes","Vidéos":"Vídeos","Téléchargements":"Descargas","(vide)":"(vacío)","Envoi de":"Enviando","sur":"de","Terminé :":"Listo:","envoyées,":"enviadas,","déjà là.":"ya estaban.","Envoyé ✔":"Enviado ✔","Rien de nouveau.":"Nada nuevo.","Copié ✔":"Copiado ✔","Phrase secrète incorrecte ?":"¿Frase secreta incorrecta?","Code invalide ou expiré.":"Código no válido o caducado.","Serveur injoignable.":"Servidor inaccesible.","Oublier ce serveur ? Touche encore pour confirmer.":"¿Olvidar este servidor? Toca otra vez para confirmar.","de":"de","Ouvrir":"Abrir"}
+en: {"Entre le code de jumelage affiché sur le serveur (Console Pi ou page « Serveur » de ton ordinateur).":"Enter the pairing code shown on the server (Pi Console or the “Server” page on your computer).","Relier":"Link","🔒 Tes fichiers restent sur ton serveur, à la maison. Aucun nuage, aucun abonnement.":"🔒 Your files stay on your server, at home. No cloud, no subscription.","Envoie les photos et vidéos de cet appareil dans":"Send this device's photos and videos to","sur ton serveur.":"on your server.","Choisir des photos":"Choose photos","Les photos déjà envoyées sont sautées. Garde l'app ouverte pendant l'envoi.":"Photos already sent are skipped. Keep the app open while sending.","Le presse-papier est chiffré avec ta phrase secrète (la même que sur tes autres appareils). Le serveur ne peut pas le lire.":"The clipboard is encrypted with your passphrase (the same as on your other devices). The server can't read it.","Phrase secrète":"Passphrase","Enregistrer":"Save","Recevoir":"Receive","Copier":"Copy","Texte à envoyer à tes appareils":"Text to send to your devices","Envoyer":"Send","Contacts, agendas et icône":"Contacts, calendars and icon","Installe le profil SyncMaison : tes contacts et agendas arrivent dans les apps d'Apple, et l'icône SyncMaison sur l'écran d'accueil.":"Install the SyncMaison profile: your contacts and calendars appear in Apple's apps, and the SyncMaison icon on your Home Screen.","Installer le profil":"Install the profile","Touche « Autoriser », puis ouvre Réglages › Profil téléchargé › Installer.":"Tap “Allow”, then open Settings › Profile Downloaded › Install.","Réglages › Général › Informations › Réglages des certificats : active « SyncMaison » (seulement si ton serveur n'a pas de domaine).":"Settings › General › About › Certificate Trust Settings: turn on “SyncMaison” (only if your server has no domain).","Cet appareil":"This device","Oublier ce serveur":"Forget this server","Fichiers":"Files","Photos":"Photos","Presse-papier":"Clipboard","Réglages":"Settings","Bureau":"Desktop","Documents":"Documents","Musique":"Music","Images":"Pictures","Vidéos":"Videos","Téléchargements":"Downloads","(vide)":"(empty)","Envoi de":"Sending","sur":"of","Terminé :":"Done:","envoyées,":"sent,","déjà là.":"already there.","Envoyé ✔":"Sent ✔","Rien de nouveau.":"Nothing new.","Copié ✔":"Copied ✔","Phrase secrète incorrecte ?":"Wrong passphrase?","Code invalide ou expiré.":"Invalid or expired code.","Serveur injoignable.":"Server unreachable.","Oublier ce serveur ? Touche encore pour confirmer.":"Forget this server? Tap again to confirm.","de":"from","Ouvrir":"Open","Mes liens de partage":"My share links","Lien de partage":"Share link","Modifier à plusieurs":"Edit together","Créer le lien":"Create link","Valable (jours)":"Valid (days)","Mot de passe (facultatif)":"Password (optional)","Téléchargements permis (0 = sans limite)":"Downloads allowed (0 = no limit)","Lien copié ✔":"Link copied ✔","Partager le lien":"Share link","Désactiver":"Turn off","Aucun lien.":"No links.","jusqu’au":"until","Partagés":"Shared","Partager ce dossier":"Share this folder"},
+es: {"Entre le code de jumelage affiché sur le serveur (Console Pi ou page « Serveur » de ton ordinateur).":"Introduce el código de vinculación que muestra el servidor (Consola Pi o la página «Servidor» de tu ordenador).","Relier":"Vincular","🔒 Tes fichiers restent sur ton serveur, à la maison. Aucun nuage, aucun abonnement.":"🔒 Tus archivos se quedan en tu servidor, en casa. Sin nube, sin suscripción.","Envoie les photos et vidéos de cet appareil dans":"Envía las fotos y vídeos de este dispositivo a","sur ton serveur.":"en tu servidor.","Choisir des photos":"Elegir fotos","Les photos déjà envoyées sont sautées. Garde l'app ouverte pendant l'envoi.":"Las fotos ya enviadas se omiten. Mantén la app abierta durante el envío.","Le presse-papier est chiffré avec ta phrase secrète (la même que sur tes autres appareils). Le serveur ne peut pas le lire.":"El portapapeles se cifra con tu frase secreta (la misma que en tus otros dispositivos). El servidor no puede leerlo.","Phrase secrète":"Frase secreta","Enregistrer":"Guardar","Recevoir":"Recibir","Copier":"Copiar","Texte à envoyer à tes appareils":"Texto para enviar a tus dispositivos","Envoyer":"Enviar","Contacts, agendas et icône":"Contactos, calendarios e icono","Installe le profil SyncMaison : tes contacts et agendas arrivent dans les apps d'Apple, et l'icône SyncMaison sur l'écran d'accueil.":"Instala el perfil SyncMaison: tus contactos y calendarios aparecen en las apps de Apple, y el icono SyncMaison en la pantalla de inicio.","Installer le profil":"Instalar el perfil","Touche « Autoriser », puis ouvre Réglages › Profil téléchargé › Installer.":"Toca «Permitir» y abre Ajustes › Perfil descargado › Instalar.","Réglages › Général › Informations › Réglages des certificats : active « SyncMaison » (seulement si ton serveur n'a pas de domaine).":"Ajustes › General › Información › Ajustes de confianza de certificados: activa «SyncMaison» (solo si tu servidor no tiene dominio).","Cet appareil":"Este dispositivo","Oublier ce serveur":"Olvidar este servidor","Fichiers":"Archivos","Photos":"Fotos","Presse-papier":"Portapapeles","Réglages":"Ajustes","Bureau":"Escritorio","Documents":"Documentos","Musique":"Música","Images":"Imágenes","Vidéos":"Vídeos","Téléchargements":"Descargas","(vide)":"(vacío)","Envoi de":"Enviando","sur":"de","Terminé :":"Listo:","envoyées,":"enviadas,","déjà là.":"ya estaban.","Envoyé ✔":"Enviado ✔","Rien de nouveau.":"Nada nuevo.","Copié ✔":"Copiado ✔","Phrase secrète incorrecte ?":"¿Frase secreta incorrecta?","Code invalide ou expiré.":"Código no válido o caducado.","Serveur injoignable.":"Servidor inaccesible.","Oublier ce serveur ? Touche encore pour confirmer.":"¿Olvidar este servidor? Toca otra vez para confirmar.","de":"de","Ouvrir":"Abrir","Mes liens de partage":"Mis enlaces compartidos","Lien de partage":"Enlace para compartir","Modifier à plusieurs":"Editar juntos","Créer le lien":"Crear enlace","Valable (jours)":"Válido (días)","Mot de passe (facultatif)":"Contraseña (opcional)","Téléchargements permis (0 = sans limite)":"Descargas permitidas (0 = sin límite)","Lien copié ✔":"Enlace copiado ✔","Partager le lien":"Compartir enlace","Désactiver":"Desactivar","Aucun lien.":"Sin enlaces.","jusqu’au":"hasta","Partagés":"Compartidos","Partager ce dossier":"Compartir esta carpeta"}
 }[(navigator.language || "fr").slice(0, 2)] || {};
 const T = t => TR[t] || t;
 for (const e of document.querySelectorAll("p,b,small,button,li,label,span,header")) for (const n of e.childNodes)
@@ -70,7 +72,7 @@ for (const e of document.querySelectorAll("[placeholder]")) e.placeholder = T(e.
 
 const $ = id => document.getElementById(id);
 const DOSSIERS = {bureau: "Bureau", documents: "Documents", musique: "Musique", images: "Images", videos: "Vidéos", telechargements: "Téléchargements"};
-let jeton = localStorage.getItem("jeton"), appareil = localStorage.getItem("appareil") || "";
+let jeton = localStorage.getItem("jeton") || sessionStorage.getItem("jeton"), appareil = localStorage.getItem("appareil") || "";
 
 async function api(chemin, options = {}) {
   const r = await fetch("/api/" + chemin, {...options, headers: {...(options.headers || {}), Authorization: "Bearer " + jeton}});
@@ -81,9 +83,10 @@ function voir(nom) {
   for (const s of document.querySelectorAll("main section")) s.hidden = s.id !== "v-" + nom;
   for (const b of document.querySelectorAll("nav button")) b.classList.toggle("on", b.dataset.v === nom);
   if (nom === "fichiers") lister();
+  if (nom === "reglages") listerLiens().catch(() => {});
   if (nom === "pp") { $("pp-phrase").hidden = !!localStorage.getItem("phrase"); $("pp-ok").hidden = !localStorage.getItem("phrase"); }
 }
-function oublier() { localStorage.clear(); jeton = null; demarrer(); }
+function oublier() { localStorage.clear(); sessionStorage.clear(); jeton = null; demarrer(); }
 
 // --- jumelage --------------------------------------------------------------
 async function relier(code) {
@@ -101,8 +104,12 @@ $("b-relier").onclick = () => relier($("code").value);
 
 // --- fichiers --------------------------------------------------------------
 let entrees = [], dossierCourant = "documents", sous = "";
-$("dossier").replaceChildren(...Object.entries(DOSSIERS).map(([k, v]) => new Option(T(v), k)));
-$("dossier").value = dossierCourant;
+function remplirDossiers(partages = []) {
+  $("dossier").replaceChildren(...Object.entries(DOSSIERS).map(([k, v]) => new Option(T(v), k)),
+    ...partages.map(p => new Option("👪 " + p.nom, p.id)));
+  $("dossier").value = dossierCourant;
+}
+remplirDossiers();
 $("dossier").onchange = () => { dossierCourant = $("dossier").value; sous = ""; lister(); };
 async function lister(recharger = true) {
   if (recharger) {
@@ -124,12 +131,62 @@ async function lister(recharger = true) {
     li.onclick = action; ul.append(li);
   };
   if (sous) ligne("⬆️", "..", "", () => { sous = sous.includes("/") ? sous.slice(0, sous.lastIndexOf("/")) : ""; lister(false); });
+  if (sous) ligne("🔗", T("Partager ce dossier"), "", () => formulaireLien({chemin: sous, dossier_entier: true}));
   for (const d of [...dossiers].sort((a, b) => a.localeCompare(b))) ligne("📁", d, "", () => { sous = prefixe + d; lister(false); });
   for (const f of fichiers.sort((a, b) => a.chemin.localeCompare(b.chemin)))
-    ligne(/\.(jpe?g|png|heic|gif|webp)$/i.test(f.chemin) ? "🖼️" : "📄", f.chemin.slice(prefixe.length), taille(f.taille), () => ouvrir(f));
+    ligne(/\.(jpe?g|png|heic|gif|webp)$/i.test(f.chemin) ? "🖼️" : "📄", f.chemin.slice(prefixe.length), taille(f.taille), () => actions(f));
   if (!ul.children.length) ul.append(Object.assign(document.createElement("li"), {textContent: T("(vide)"), className: "g"}));
 }
 const taille = o => o > 1e9 ? (o / 1e9).toFixed(1) + " Go" : o > 1e6 ? (o / 1e6).toFixed(1) + " Mo" : Math.ceil(o / 1e3) + " ko";
+const TEXTE = /\.(txt|md|markdown|csv|tsv|json|xml|html?|css|js|py|sh|ini|toml|ya?ml|log|tex|srt|vtt|conf|org|rst)$/i;
+function actions(f) {
+  const div = document.createElement("div"); div.className = "carte";
+  div.append(Object.assign(document.createElement("b"), {textContent: f.chemin.split("/").pop()}));
+  const barre = document.createElement("div"); barre.className = "actions";
+  const bouton = (t, action, s) => { const b = Object.assign(document.createElement("button"), {textContent: T(t)}); if (s) b.className = "s"; b.onclick = action; barre.append(b); };
+  bouton("Ouvrir", () => ouvrir(f));
+  bouton("Lien de partage", () => formulaireLien({chemin: f.chemin}), true);
+  if (TEXTE.test(f.chemin) && f.taille < 2e6) bouton("Modifier à plusieurs", () => {
+    sessionStorage.setItem("jeton", jeton);
+    location.href = "/app/editeur.html#d=" + encodeURIComponent(dossierCourant) + "&c=" + encodeURIComponent(f.chemin);
+  }, true);
+  div.append(barre); $("apercu").replaceChildren(div); scrollTo(0, 0);
+}
+function formulaireLien(cible) {
+  const div = document.createElement("div"); div.className = "carte";
+  const champ = (texte, attrs) => { div.append(Object.assign(document.createElement("label"), {className: "l", textContent: T(texte)})); const i = Object.assign(document.createElement("input"), attrs); div.append(i); return i; };
+  div.append(Object.assign(document.createElement("b"), {textContent: "🔗 " + (cible.chemin.split("/").pop() || T(DOSSIERS[dossierCourant] || ""))}));
+  const jours = champ("Valable (jours)", {type: "number", min: 1, max: 365, value: 7});
+  const mdp = champ("Mot de passe (facultatif)", {type: "password", autocomplete: "new-password"});
+  const max = champ("Téléchargements permis (0 = sans limite)", {type: "number", min: 0, value: 0});
+  const barre = document.createElement("div"); barre.className = "actions";
+  const b = Object.assign(document.createElement("button"), {textContent: T("Créer le lien")});
+  const sortie = Object.assign(document.createElement("p"), {className: "g"});
+  b.onclick = async () => {
+    const r = await api("liens", {method: "POST", body: JSON.stringify({dossier: dossierCourant, chemin: cible.chemin, dossier_entier: !!cible.dossier_entier,
+      jours: +jours.value || 7, mot_de_passe: mdp.value || null, max: +max.value || 0})});
+    const d = await r.json();
+    if (!r.ok) { sortie.textContent = d.erreur; return; }
+    const url = location.origin + d.url;
+    sortie.replaceChildren(Object.assign(document.createElement("input"), {value: url, readOnly: true}));
+    try { await navigator.clipboard.writeText(url); sortie.append(T("Lien copié ✔")); } catch (e) {}
+    if (navigator.share) { const p = Object.assign(document.createElement("button"), {textContent: T("Partager le lien")}); p.onclick = () => navigator.share({url}).catch(() => {}); sortie.append(" ", p); }
+  };
+  barre.append(b); div.append(barre, sortie); $("apercu").replaceChildren(div); scrollTo(0, 0);
+}
+async function listerLiens() {
+  const ul = $("liens"); ul.replaceChildren();
+  const d = await (await api("liens")).json();
+  for (const l of d.liens) {
+    const li = document.createElement("li");
+    li.append(Object.assign(document.createElement("span"), {textContent: (l.mot_de_passe ? "🔒 " : "🔗 ") + (l.chiffre ? "🔐" : (l.chemin || l.dossier))}),
+      Object.assign(document.createElement("span"), {className: "g", textContent: T("jusqu’au") + " " + new Date(l.expire * 1000).toLocaleDateString()}));
+    const b = Object.assign(document.createElement("button"), {textContent: T("Désactiver"), className: "s"});
+    b.onclick = async e => { e.stopPropagation(); await api("liens/" + l.id, {method: "DELETE"}); listerLiens(); };
+    li.append(b); ul.append(li);
+  }
+  if (!d.liens.length) ul.append(Object.assign(document.createElement("li"), {textContent: T("Aucun lien."), className: "g"}));
+}
 async function ouvrir(f) {
   const r = await api(`dossiers/${dossierCourant}/fichier?chemin=${encodeURIComponent(f.chemin)}`);
   const nom = f.chemin.split("/").pop(), blob = await r.blob();
@@ -222,6 +279,7 @@ for (const b of document.querySelectorAll("nav button")) b.onclick = () => voir(
 function demarrer() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (p.get("j")) { jeton = p.get("j"); localStorage.setItem("jeton", jeton); }  // icône installée par le profil
+  if (p.get("w")) { jeton = p.get("w"); sessionStorage.setItem("jeton", jeton); }  // ouvert depuis l'app d'un ordinateur (12 h)
   if (location.hash) history.replaceState(null, "", location.pathname);  // ni code ni clé dans l'historique
   $("nav").hidden = !jeton;
   if (!jeton) {
@@ -231,6 +289,7 @@ function demarrer() {
   }
   if (!appareil) api("moi").then(r => r.json()).then(d => { appareil = d.appareil; localStorage.setItem("appareil", appareil); $("moi").textContent = appareil; });
   $("moi").textContent = appareil;
+  api("partages").then(r => r.json()).then(d => remplirDossiers(d.partages || [])).catch(() => {});
   voir("fichiers");
 }
 demarrer();
