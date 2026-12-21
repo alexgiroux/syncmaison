@@ -212,7 +212,7 @@ En casa todo funciona sin abrir nada. Para sincronizar fuera, dos opciones:
 
 ## Actualizaciones
 
-- **Raspberry Pi:** deja `syncmaison.zip` y `piadmin.zip` en *Documents › Mises à jour Pi* y luego **Consola Pi › Actualizaciones** (actualiza primero la Consola).
+- **Raspberry Pi:** deja `syncmaison.zip` y `piadmin.zip` en *Documents › Mises à jour Pi* y luego **Consola Pi › Actualizaciones** (actualiza primero la Consola). Con el cifrado completo activado, usa *Carpetas compartidas › Mises à jour Pi* (se crea sola): el Pi ya no puede leer tus Documentos.
 - **Apps Linux y Android:** botón **Actualizaciones** en cada app.
 - **Windows y Mac:** descarga la versión nueva y reemplaza la anterior. Tus ajustes se conservan.
 

@@ -47,7 +47,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "1.12.1"
+VERSION = "1.12.2"
 CONFIG_DEFAUT = "/etc/piadmin/config.toml"
 ICI = Path(__file__).resolve().parent
 
@@ -136,6 +136,12 @@ class Config:
         stockage = sm.get("stockage", "/srv/syncmaison/synchronisation/principal")
         self.mises_a_jour = [Path(p) for p in d.get("mises_a_jour", [
             f"{stockage}/fichiers/documents/Mises à jour Pi", f"{stockage}/fichiers/telechargements"])]
+        # Chiffrement complet : Documents est illisible pour le Pi ; le dossier partagé « Mises à jour Pi »
+        # (jamais chiffré) sert alors. Toujours cherché, même avec une liste écrite dans config.toml.
+        racine = Path(sm.get("racine") or Path(stockage).parent)
+        partage_maj = racine / "Dossiers partagés" / "Mises à jour Pi"
+        if partage_maj not in self.mises_a_jour:
+            self.mises_a_jour.append(partage_maj)
         # Explorateur de fichiers : suppression permise seulement dans ces dossiers.
         self.zones_suppression = [Path(p) for p in d.get("zones_suppression", [
             "/home", "/tmp", "/var/tmp", "/var/log", "/mnt", "/media", "/srv",

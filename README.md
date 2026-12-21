@@ -212,7 +212,7 @@ At home, everything works without opening anything. To sync outside, two choices
 
 ## Updates
 
-- **Raspberry Pi:** put `syncmaison.zip` and `piadmin.zip` in *Documents › Mises à jour Pi*, then **Pi Console › Updates** (update the Console first).
+- **Raspberry Pi:** put `syncmaison.zip` and `piadmin.zip` in *Documents › Mises à jour Pi*, then **Pi Console › Updates** (update the Console first). With full encryption turned on, use *Shared folders › Mises à jour Pi* instead (created automatically): the Pi can no longer read your Documents.
 - **Linux and Android apps:** **Updates** button in each app.
 - **Windows and Mac:** download the new version and replace the old one. Your settings are kept.
 

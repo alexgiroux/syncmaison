@@ -100,7 +100,7 @@ RE_COFFRE = re.compile(r"^coffre-[a-z0-9]{8,32}$")
 RE_PARTAGE = re.compile(r"^partage-[a-z0-9][a-z0-9-]{0,39}$")
 DOSSIER_PARTAGES = "Dossiers partagés"
 TAILLE_BLOC = 1024 * 1024
-VERSION = "1.19.1"  # version du serveur (lue aussi par la Console Pi)
+VERSION = "1.19.2"  # version du serveur (lue aussi par la Console Pi)
 
 
 # --------------------------------------------------------------------------
@@ -218,9 +218,25 @@ def lire_zip_maj(chemin: Path) -> dict | None:
         return None
 
 
+PARTAGE_MAJ = "Mises à jour Pi"  # dossier partagé (jamais chiffré) pour les mises à jour quand tout est chiffré
+
+
 def dossiers_maj(config: "Config") -> list[Path]:
     f = config.stockage / "fichiers"
-    return [f / "documents" / "Mises à jour Pi", f / "telechargements"]
+    return [f / "documents" / "Mises à jour Pi", f / "telechargements", config.racine / DOSSIER_PARTAGES / PARTAGE_MAJ]
+
+
+def assurer_partage_maj(config: "Config", utilisateur: str):
+    """Chiffrement complet du propriétaire du serveur : Documents est chiffré, le Pi ne peut plus y lire les
+    zips de mise à jour. Un dossier partagé « Mises à jour Pi » (pour lui seul) les remplace."""
+    if utilisateur != config.utilisateur_principal:
+        return
+    try:
+        if not any(p["nom"].lower() == PARTAGE_MAJ.lower() for p in lire_partages(config).values()):
+            creer_partage(config, PARTAGE_MAJ, [utilisateur])
+            print(f"Dossier partagé « {PARTAGE_MAJ} » créé pour les mises à jour", flush=True)
+    except Exception as e:
+        print(f"Dossier « {PARTAGE_MAJ} » : {e}", file=sys.stderr, flush=True)
 
 
 def meilleure_maj(config: "Config") -> dict | None:
@@ -2054,6 +2070,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
         """Chiffrement complet de cet utilisateur : état, activation, purge de l'ancien mode."""
         d = self.depot
         if p == [] and methode == "GET":
+            if d.chiffre():
+                assurer_partage_maj(self.config, self.utilisateur)
             return self._json(HTTPStatus.OK, {"actif": d.chiffre(),
                                            "cle": d.lire_objet("profil", "cle") is not None})
         if p == [] and methode == "PUT":
@@ -2062,6 +2080,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if actif and d.lire_objet("profil", "cle") is None:
                 raise ValueError("crée d'abord la clé de secours (objet profil/cle)")
             d.regler("chiffrement", "oui" if actif else "non")
+            if actif:
+                assurer_partage_maj(self.config, self.utilisateur)
             print(f"{appareil} : chiffrement complet {'activé' if actif else 'désactivé'} pour {self.utilisateur}",
                   flush=True)
             # Contacts et calendriers : chiffrés (ou non) au repos sur le stockage, sans faire attendre l'app.

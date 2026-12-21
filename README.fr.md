@@ -212,7 +212,7 @@ L'icône **SyncMaison** apparaît sur l'écran d'accueil. Tes contacts et calend
 
 ## Mises à jour
 
-- **Raspberry Pi :** dépose `syncmaison.zip` et `piadmin.zip` dans *Documents › Mises à jour Pi*, puis **Console Pi › Mises à jour** (mets la Console à jour en premier).
+- **Raspberry Pi :** dépose `syncmaison.zip` et `piadmin.zip` dans *Documents › Mises à jour Pi*, puis **Console Pi › Mises à jour** (mets la Console à jour en premier). Si le chiffrement complet est activé, utilise plutôt *Dossiers partagés › Mises à jour Pi* (créé tout seul) : le Pi ne peut plus lire tes Documents.
 - **Apps Linux et Android :** bouton **Mises à jour** dans chaque app.
 - **Windows et Mac :** télécharge la nouvelle version et remplace l'ancienne. Tes réglages sont gardés.
 

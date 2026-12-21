@@ -164,6 +164,9 @@ class TestChiffrementComplet(Banc):
                 profil.recuperer_acces(self.api["portable"], "portable")
         d = srv.Depot(self.cfg)
         self.assertEqual(tri.Trieur(d).mode(), "non")
+        # Les mises à jour passent par un dossier partagé (jamais chiffré) : Documents est chiffré.
+        self.assertIn(srv.PARTAGE_MAJ, [p["nom"] for p in srv.lire_partages(self.cfg).values()])
+        self.assertIn(self.cfg.racine / srv.DOSSIER_PARTAGES / srv.PARTAGE_MAJ, srv.dossiers_maj(self.cfg))
         # Résumé pour les fenêtres : le portable refusé, le bureau sans demande.
         from syncmaison import espaces
         cfg_p = mock.Mock(nom_appareil="nom-local-different")  # renommé dans la Console
