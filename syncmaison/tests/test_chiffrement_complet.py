@@ -137,6 +137,18 @@ class TestChiffrementComplet(Banc):
         self.sync("portable")
         self.assertEqual((self.racine("portable") / "nouveau.txt").read_text(), "écrit sur le portable")
 
+    def test_appareil_renomme(self):
+        """Le PC s'appelle autrement sur le serveur (renommé dans la Console) : la demande marche quand même."""
+        from syncmaison import espaces
+        with self.tr["bureau"]:
+            profil.activer(self.api["bureau"], "principal")
+        with self.tr["portable"]:
+            r = espaces.resume_chiffrement(mock.Mock(nom_appareil="alex-X870-local"), self.api["portable"])
+            self.assertTrue(r["code"])
+        with self.tr["bureau"]:
+            self.assertEqual([(d["appareil"], d["code"]) for d in profil.demandes(self.api["bureau"], "bureau")],
+                             [("portable", r["code"])])
+
     def test_refus_et_tri(self):
         import syncmaison_serveur as srv
         import tri
@@ -154,11 +166,11 @@ class TestChiffrementComplet(Banc):
         self.assertEqual(tri.Trieur(d).mode(), "non")
         # Résumé pour les fenêtres : le portable refusé, le bureau sans demande.
         from syncmaison import espaces
-        cfg_p = mock.Mock(nom_appareil="portable")
+        cfg_p = mock.Mock(nom_appareil="nom-local-different")  # renommé dans la Console
         with self.tr["portable"]:
             self.assertTrue(espaces.resume_chiffrement(cfg_p, self.api["portable"])["refuse"])
         with self.tr["bureau"]:
-            r = espaces.resume_chiffrement(mock.Mock(nom_appareil="bureau"), self.api["bureau"])
+            r = espaces.resume_chiffrement(mock.Mock(nom_appareil="autre-nom"), self.api["bureau"])
             self.assertEqual((r["actif"], r["a_cle"], r["demandes"]), (True, True, []))
         # Désactivé puis réactivé depuis un appareil sans la clé : refusé (sinon une 2e clé serait créée).
         self.api["bureau"].regler_chiffrement(False)

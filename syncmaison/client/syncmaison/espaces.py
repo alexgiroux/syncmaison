@@ -89,6 +89,22 @@ def etat_chiffrement(api, rafraichir=True) -> dict:
         return {"actif": False}
 
 
+def nom_profil(config: Config, api) -> str:
+    """Nom de cet appareil tel que le serveur le connaît (il peut avoir été renommé dans la Console) :
+    c'est lui qui sert pour les demandes d'accès. Gardé pour les moments sans réseau."""
+    try:
+        nom = api.moi().get("appareil") or ""
+        if nom:
+            _noter_chiffrement(nom_serveur=nom)
+            return nom
+    except Exception as e:
+        log.debug("Nom de l'appareil sur le serveur : %s", e)
+    try:
+        return json.loads(FICHIER_CHIFFREMENT.read_text()).get("nom_serveur") or config.nom_appareil
+    except (OSError, ValueError):
+        return config.nom_appareil
+
+
 def _noter_chiffrement(**valeurs):
     e = json.loads(FICHIER_CHIFFREMENT.read_text()) if FICHIER_CHIFFREMENT.exists() else {}
     e.update(valeurs)
@@ -104,11 +120,12 @@ def chiffrement_complet(config: Config, api, dossiers: dict, apis: dict, rafraic
     e = etat_chiffrement(api, rafraichir)
     actif = bool(e.get("actif"))
     k = profil.cle_locale() if actif else None
+    nom = nom_profil(config, api) if actif and rafraichir else config.nom_appareil
     if actif and k is None and rafraichir:
         try:
-            k = profil.recuperer_acces(api, config.nom_appareil)
+            k = profil.recuperer_acces(api, nom)
             if k is None:
-                code = profil.demander_acces(api, config.nom_appareil)
+                code = profil.demander_acces(api, nom)
                 if e.get("code") != code:
                     _noter_chiffrement(code=code)
                     notifier(T("SyncMaison : approbation nécessaire"),
@@ -118,7 +135,7 @@ def chiffrement_complet(config: Config, api, dossiers: dict, apis: dict, rafraic
     if actif and k is not None and rafraichir:
         try:  # un nouvel appareil demande l'accès : notification (une fois par demande)
             vues = set(e.get("notifies", []))
-            for dm in profil.demandes(api, config.nom_appareil):
+            for dm in profil.demandes(api, nom):
                 if dm["cle"] + dm["code"] in vues:
                     continue
                 notifier(T("SyncMaison : nouvel appareil"),
@@ -343,22 +360,23 @@ def resume_chiffrement(config: Config, api) -> dict:
     api.choisir()
     e = api.chiffrement()
     a_cle = profil.cle_locale() is not None
+    nom = nom_profil(config, api)
     r = {"actif": e["actif"], "cle_serveur": e.get("cle", False), "ancien": e.get("ancien", False),
          "a_cle": a_cle, "code": None, "demandes": [], "refuse": False}
     if e["actif"] and not a_cle:
         try:
-            if profil.recuperer_acces(api, config.nom_appareil) is not None:
+            if profil.recuperer_acces(api, nom) is not None:
                 r["a_cle"] = True
             else:
-                r["code"] = profil.demander_acces(api, config.nom_appareil)
+                r["code"] = profil.demander_acces(api, nom)
         except profil.ProfilErreur:
             r["refuse"] = True
     if r["a_cle"]:
-        r["demandes"] = profil.demandes(api, config.nom_appareil)
+        r["demandes"] = profil.demandes(api, nom)
     return r
 
 
-def repondre_demande(config: Config, api, demande: dict, accepter: bool):
+def repondre_demande(config: Config, api, demande: dict, accepter: bool):  # noqa: ARG001
     from . import profil
     k = profil.cle_locale()
     if k is None:

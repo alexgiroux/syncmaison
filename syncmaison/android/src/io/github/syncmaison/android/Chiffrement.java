@@ -81,6 +81,21 @@ final class Chiffrement {
         }
     }
 
+    /** Nom de ce téléphone tel que le serveur le connaît (renommé dans la Console ?) : sert aux demandes d'accès. */
+    static String nom(Context ctx, Reglages r, Api api) {
+        SharedPreferences s = etat(ctx);
+        try {
+            String n = api.moi(15000).optString("appareil");
+            if (!n.isEmpty()) {
+                s.edit().putString("nom_serveur", n).apply();
+                return n;
+            }
+        } catch (Exception e) {
+            // hors ligne : dernier nom connu
+        }
+        return s.getString("nom_serveur", r.appareil());
+    }
+
     /**
      * Avant une synchro : met l'état à jour, récupère la clé si un autre appareil l'a donnée, sinon demande
      * l'accès (notification avec le code). Avertit aussi des demandes d'autres appareils. Rend la clé ou null.
@@ -97,11 +112,12 @@ final class Chiffrement {
         if (!s.getBoolean("actif", false)) return null;
         Profil.Trousseau t = trousseau(ctx);
         byte[] k = t.lire(Profil.NOM_CLE);
+        String nom = nom(ctx, r, api);
         try {
             if (k == null) {
-                k = Profil.recupererAcces(api, t, r.appareil());
+                k = Profil.recupererAcces(api, t, nom);
                 if (k == null) {
-                    String code = Profil.demanderAcces(api, t, r.appareil());
+                    String code = Profil.demanderAcces(api, t, nom);
                     if (!code.equals(s.getString("code", ""))) {
                         s.edit().putString("code", code).apply();
                         notifier(ctx, 0, T.t("SyncMaison : approbation nécessaire"),
@@ -120,7 +136,7 @@ final class Chiffrement {
             try {
                 JSONArray vues = new JSONArray(s.getString("notifies", "[]"));
                 String deja = vues.toString();
-                List<Profil.Demande> l = Profil.demandes(api, r.appareil());
+                List<Profil.Demande> l = Profil.demandes(api, nom);
                 for (Profil.Demande d : l) {
                     String cle = d.cle + d.code;
                     if (deja.contains("\"" + cle + "\"")) continue;

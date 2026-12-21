@@ -292,7 +292,7 @@ def commandes_espaces(args, config: Config):
             print(T("Chiffrement complet : ") + (T("activé") if e["actif"] else T("désactivé")))
             if e["actif"]:
                 print(T("Cet appareil a la clé.") if profil.cle_locale() else
-                      T("Cet appareil attend son approbation. Code : ") + profil.demander_acces(api, config.nom_appareil))
+                      T("Cet appareil attend son approbation. Code : ") + profil.demander_acces(api, espaces.nom_profil(config, api)))
         elif c == "chiffrement-activer":
             api.choisir()
             print(T("Activation et recopie chiffrée des fichiers du serveur (peut être long)…"))
@@ -332,7 +332,7 @@ def commandes_espaces(args, config: Config):
             k = profil.cle_locale()
             if k is None:
                 raise SystemExit(T("Cet appareil n'a pas la clé : il ne peut pas en approuver d'autres."))
-            liste = profil.demandes(api, config.nom_appareil)
+            liste = profil.demandes(api, espaces.nom_profil(config, api))
             if not liste:
                 print(T("Aucune demande en attente."))
             for dm in liste:

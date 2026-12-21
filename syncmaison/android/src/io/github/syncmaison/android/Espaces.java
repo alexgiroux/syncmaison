@@ -206,7 +206,7 @@ class Espaces {
                 try {
                     Api api = Moteur.api(a);
                     Chiffrement.preparer(a, r, api);
-                    res[1] = Chiffrement.cle(a) != null ? Profil.demandes(api, r.appareil()) : null;
+                    res[1] = Chiffrement.cle(a) != null ? Profil.demandes(api, Chiffrement.nom(a, r, api)) : null;
                 } catch (Exception e) {
                     res[2] = e.getMessage();
                 }
