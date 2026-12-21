@@ -69,8 +69,36 @@ public class Moteur {
         js.schedule(info);
     }
 
+    /** Apps installées par l'utilisateur (pas celles du système), par nom de paquet. */
+    static java.util.Set<String> appsInstallees(Context ctx) {
+        java.util.Set<String> s = new java.util.HashSet<>();
+        PackageManager pm = ctx.getPackageManager();
+        for (android.content.pm.ApplicationInfo a : pm.getInstalledApplications(0)) {
+            if ((a.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) continue;
+            if (a.packageName.equals(ctx.getPackageName()) || pm.getLaunchIntentForPackage(a.packageName) == null) continue;
+            s.add(a.packageName);
+        }
+        return s;
+    }
+
+    /** Apps de tes autres appareils : annonce les nouvelles d'ici, recueille celles des autres. */
+    static void synchroniserApps(Context ctx, Reglages r, Api api) {
+        if (!r.p.getBoolean("sync_apps", true)) return;
+        try {
+            JSONObject etat = new JSONObject(r.p.getString("apps", "{}"));
+            int n = Apps.synchroniser(api, r.appareil(), appsInstallees(ctx), etat,
+                    new JSONArray(lireAsset(ctx, "equivalents-apps.json")));
+            r.p.edit().putString("apps", etat.toString()).apply();
+            if (n > 0) Chiffrement.notifier(ctx, 5, T.t("SyncMaison : apps de tes autres appareils"),
+                    T.t("De nouvelles apps sont proposées. Ouvre SyncMaison pour les installer (ou dire non)."));
+        } catch (Exception e) {
+            journal(ctx, T.t("Erreur apps : ") + e.getMessage());
+        }
+    }
+
     /** Bluetooth et Wi-Fi (seulement si la phrase secrète est entrée). */
     static void synchroniserReste(Context ctx, Reglages r, Api api, SharedPreferences s) {
+        synchroniserApps(ctx, r, api);
         Fernet f = r.fernet();
         if (f == null || SyncDossier.arreter) return;
         if (r.p.getBoolean("sync_bluetooth", true) && BluetoothLocal.disponible(ctx)) {

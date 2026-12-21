@@ -762,9 +762,15 @@ class FenetrePrincipale(Adw.ApplicationWindow):
             title=T("Liens de partage"),
             description=T("Pour envoyer un fichier à quelqu'un sans compte. Clic droit dans Fichiers › Scripts › "
                           "« SyncMaison - Lien de partage », ou ce bouton."))
-        b = Gtk.Button(label=T("Créer un lien…"), valign=Gtk.Align.CENTER)
+        boite = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
+        b = Gtk.Button(label=T("Créer un lien…"))
         b.connect("clicked", self._choisir_fichier_lien)
-        self.g_liens.set_header_suffix(b)
+        e = Gtk.Button(label=T("Modifier à plusieurs…"),
+                       tooltip_text=T("Ouvre un fichier texte dans le navigateur : tes appareils le modifient en même temps"))
+        e.connect("clicked", self._choisir_fichier_editer)
+        boite.append(b)
+        boite.append(e)
+        self.g_liens.set_header_suffix(boite)
         self.lignes_liens: list = []
         self.page.add(self.g_liens)
         self._charger_liens()
@@ -792,6 +798,24 @@ class FenetrePrincipale(Adw.ApplicationWindow):
 
     def _retirer_lien(self, _b, ident):
         self._en_fond(lambda: self._api().retirer_lien(ident), lambda _r, _e: self._charger_liens())
+
+    def _choisir_fichier_editer(self, *_):
+        dialogue = Gtk.FileDialog(title=T("Fichier texte à modifier à plusieurs"))
+        dialogue.open(self, None, self._fichier_editer_choisi)
+
+    def _fichier_editer_choisi(self, dialogue, resultat):
+        try:
+            f = dialogue.open_finish(resultat)
+        except GLib.Error:
+            return
+        from .espaces import editer
+        chemin = Path(f.get_path())
+
+        def fini(_url, erreur):
+            if erreur:
+                return self._alerte(T("Modifier à plusieurs"), erreur)
+            self.toasts.add_toast(Adw.Toast(title=T("Ouvert dans ton navigateur")))
+        self._en_fond(lambda: editer(self.config, self._api(), chemin), fini)
 
     def _choisir_fichier_lien(self, *_):
         dialogue = Gtk.FileDialog(title=T("Fichier à partager"))
@@ -836,7 +860,7 @@ class FenetrePrincipale(Adw.ApplicationWindow):
     def _groupe_options(self):
         g = Adw.PreferencesGroup(title=T("Synchroniser aussi"))
         options = [
-            ("sync_apps", T("Applications"), T("Te proposer les apps installées sur tes autres PC"), "view-app-grid-symbolic"),
+            ("sync_apps", T("Applications"), T("Te proposer les apps installées sur tes autres PC et ton téléphone"), "view-app-grid-symbolic"),
             ("sync_parametres", T("Réglages GNOME"), T("Thème, fond d'écran, dock, raccourcis…"), "preferences-desktop-appearance-symbolic"),
             ("sync_wifi", T("Réseaux Wi-Fi"), T("Mots de passe chiffrés avec ta phrase secrète"), "network-wireless-symbolic"),
             ("sync_bluetooth", T("Appareils Bluetooth"), T("Te proposer de jumeler ceux de tes autres PC"), "bluetooth-active-symbolic"),

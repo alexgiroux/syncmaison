@@ -535,3 +535,41 @@ class TestAndroid121(BancAndroid):
         self.assertTrue((dcim / "sans.jpg").exists())
         self.assertTrue((dcim / "Mes choses" / "gps3.jpg").exists())
         self.assertTrue((videos / "film.mp4").exists())
+
+
+@unittest.skipUnless(CLASSES, "CLASSES_ANDROID non défini")
+class TestAndroidApps(BancAndroid):
+    def apps(self, appareil, installees, *refuser):
+        jeton = self.jeton if appareil == "telephone" else self.jeton_tablette
+        env = {**os.environ, "JAVA_TOOL_OPTIONS": "", "_JAVA_OPTIONS": ""}
+        table = ICI / "client" / "syncmaison" / "equivalents-apps.json"
+        r = subprocess.run(["java", "-cp", f"{CLASSES}:{ANDROID_JAR}", "OutilApps", self.url, jeton, appareil,
+                            str(Path(self.tmp.name) / f"apps-{appareil}.json"), ",".join(installees), str(table),
+                            *refuser], capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        import json
+        return int(r.stdout), json.loads((Path(self.tmp.name) / f"apps-{appareil}.json").read_text())
+
+    def test_apps_entre_telephone_tablette_et_pc(self):
+        import syncmaison_serveur as srv
+        self.jeton_tablette = srv.ajouter_appareil(self.cfg, "tablette")
+        # 1er tour : on mémorise sans rien annoncer.
+        self.assertEqual(self.apps("telephone", ["com.ancienne"])[0], 0)
+        self.assertEqual(self.apps("tablette", [])[0], 0)
+        # Le téléphone installe Discord ; un PC installe Spotify (Flatpak) et GIMP (pas sur Android).
+        self.apps("telephone", ["com.ancienne", "com.discord"])
+        self.pc["bureau"][0].api.annoncer_apps([{"source": "flatpak", "nom": "com.spotify.Client"},
+                                                {"source": "flatpak", "nom": "org.gimp.GIMP"}])
+        n, etat = self.apps("tablette", [])
+        self.assertEqual(n, 2)
+        self.assertEqual(sorted((p["paquet"], p["appareil"]) for p in etat["en_attente"]),
+                         [("com.discord", "telephone"), ("com.spotify.music", "bureau")])
+        # « Non » à Spotify : plus jamais proposé ; Discord installé : disparaît de la liste.
+        self.apps("tablette", [], "com.spotify.music")
+        n, etat = self.apps("tablette", ["com.discord"])
+        self.assertEqual(n, 0)
+        self.assertEqual(etat["en_attente"], [])
+        self.assertEqual(etat["refusees"], ["com.spotify.music"])
+        # Le téléphone ne se fait pas proposer sa propre app ; il voit Spotify du PC.
+        n, etat = self.apps("telephone", ["com.ancienne", "com.discord"])
+        self.assertEqual([p["paquet"] for p in etat["en_attente"]], ["com.spotify.music"])

@@ -334,6 +334,9 @@ def editer(config: Config, api, chemin: Path):
     sd, rel = trouver(config, api, chemin)
     if sd.dossier.startswith("coffre-"):
         raise SystemExit(T("Un fichier de coffre est chiffré : il s'ouvre seulement sur tes appareils."))
+    if sd.dossier.startswith("c:") or type(sd.api).__name__ == "ApiCoffre":
+        raise SystemExit(T("Chiffrement complet : ce fichier est chiffré, le navigateur ne peut pas l'ouvrir. "
+                           "Modifie-le ici, il se synchronise tout seul."))
     api.choisir()
     url = api.session_web()
     jeton = url.split("#w=", 1)[1]

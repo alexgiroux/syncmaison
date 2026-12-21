@@ -151,6 +151,8 @@ def lancer():
     from tkinter import ttk
 
     langue.choisir(langue_enregistree())
+    from .autres import nettoyer_ancienne_version
+    nettoyer_ancienne_version()
     racine = tk.Tk()
     racine.title("SyncMaison")
     racine.geometry("560x620")
@@ -265,6 +267,9 @@ def lancer():
         ttk.Button(boutons, text=T("Partage et coffres…"),
                    command=lambda: fenetre_espaces(racine, lambda: (arreter_service(), racine.after(800, demarrer_service)))
                    ).pack(side="left", padx=8)
+        ttk.Button(boutons, text=T("Apps, Wi-Fi et plus…"),
+                   command=lambda: fenetre_plus(racine, lambda: (arreter_service(), racine.after(800, demarrer_service)))
+                   ).pack(side="left")
 
         # Dossiers
         ttk.Label(cadre, text=T("Dossiers synchronisés"), font=("TkDefaultFont", 11, "bold")).pack(
@@ -699,8 +704,17 @@ def fenetre_espaces(racine, apres_changement):
                 ttk.Label(ligne, text=f"{'🔒 ' if lien['mot_de_passe'] else ''}{nom}  ({fin})").pack(side="left")
                 ttk.Button(ligne, text=T("Désactiver"), command=lambda i=lien["id"]: en_fond(
                     lambda: api().retirer_lien(i), lambda *_: charger_liens())).pack(side="right")
-            ttk.Button(boite_liens, text=T("Créer un lien…"), command=creer_lien).pack(anchor="w", pady=4)
+            bas = ttk.Frame(boite_liens)
+            bas.pack(anchor="w", pady=4)
+            ttk.Button(bas, text=T("Créer un lien…"), command=creer_lien).pack(side="left")
+            ttk.Button(bas, text=T("Modifier à plusieurs…"), command=editer).pack(side="left", padx=8)
         en_fond(lambda: api().liens(), fini)
+
+    def editer():
+        chemin = filedialog.askopenfilename(parent=f, title=T("Fichier texte à modifier à plusieurs"))
+        if chemin:
+            en_fond(lambda: espaces.editer(config, api(), Path(chemin)),
+                    lambda _u, e: messagebox.showerror("SyncMaison", e, parent=f) if e else None)
 
     def creer_lien():
         chemin = filedialog.askopenfilename(parent=f, title=T("Fichier à partager"))
@@ -725,3 +739,186 @@ def fenetre_espaces(racine, apres_changement):
 
     charger_coffres()
     charger_liens()
+
+
+def fenetre_plus(racine, apres_changement):
+    """Fenêtre « Apps, Wi-Fi et plus » (Windows, macOS) : mises à jour, apps de tes autres appareils, Wi-Fi,
+    contacts et agendas, Internet mobile (Windows)."""
+    import threading
+    import tkinter as tk
+    from tkinter import messagebox, ttk
+
+    from . import autres
+    from .principal import creer_api
+
+    f = tk.Toplevel(racine)
+    f.title(T("Apps, Wi-Fi et plus"))
+    f.geometry("600x760")
+    cadre = ttk.Frame(f, padding=16)
+    cadre.pack(fill="both", expand=True)
+    config = Config.charger()
+
+    def en_fond(travail, fini):
+        resultat = {}
+
+        def tache():
+            try:
+                resultat["r"] = travail()
+            except BaseException as e:  # noqa: BLE001
+                resultat["e"] = str(e) or e.__class__.__name__
+        t = threading.Thread(target=tache, daemon=True)
+        t.start()
+
+        def attendre():
+            if t.is_alive():
+                f.after(150, attendre)
+            elif f.winfo_exists():
+                fini(resultat.get("r"), resultat.get("e"))
+        f.after(150, attendre)
+
+    def titre(texte):
+        ttk.Label(cadre, text=T(texte), font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(12, 2))
+
+    def gris(texte):
+        ttk.Label(cadre, text=texte, style="Gris.TLabel", wraplength=550).pack(anchor="w")
+
+    def option(nom, texte):
+        v = tk.BooleanVar(value=getattr(config, nom))
+
+        def changer():
+            setattr(config, nom, v.get())
+            sauver(config)
+            apres_changement()
+        ttk.Checkbutton(cadre, text=texte, variable=v, command=changer).pack(anchor="w")
+
+    # -- mises à jour -------------------------------------------------------------------------
+    titre("Mises à jour")
+    ligne_maj = ttk.Frame(cadre)
+    ligne_maj.pack(fill="x")
+    l_maj = ttk.Label(ligne_maj, text=T(f"Version {__version__} installée"))
+    l_maj.pack(side="left")
+    b_maj = ttk.Button(ligne_maj, text=T("Vérifier"))
+    b_maj.pack(side="right")
+    info_maj: dict = {}
+
+    def verifier():
+        b_maj.state(["disabled"])
+        l_maj.config(text=T("Recherche…"))
+
+        def fini(info, e):
+            b_maj.state(["!disabled"])
+            if e:
+                return l_maj.config(text=T("Vérification impossible : ") + e)
+            if not info:
+                return l_maj.config(text=T(f"Version {__version__} : à jour"))
+            info_maj.update(info)
+            l_maj.config(text=T(f"La version {info['version']} est prête."))
+            b_maj.config(text=T("Installer"), command=installer)
+        en_fond(autres.verifier_maj, fini)
+
+    def installer():
+        b_maj.state(["disabled"])
+        l_maj.config(text=T("Téléchargement…"))
+
+        def progres(x):
+            f.after(0, lambda: l_maj.config(text=T("Téléchargement…") + f" {int(x * 100)} %"))
+
+        def fini(chemin, e):
+            if e:
+                b_maj.state(["!disabled"])
+                return l_maj.config(text=T("Mise à jour impossible : ") + e)
+            arreter_service()
+            autres.relancer(chemin)
+            racine.after(300, racine.destroy)
+        en_fond(lambda: autres.installer_maj(info_maj, progres), fini)
+    b_maj.config(command=verifier)
+    gris(T("La nouvelle version vient de GitHub (vérifiée avant d'être installée), puis l'app se relance."))
+
+    # -- apps -------------------------------------------------------------------------------------
+    titre("Apps de tes autres appareils")
+    gris(T("Une app installée sur un autre appareil (PC, téléphone, tablette) est proposée ici si elle existe pour "
+           "cet ordinateur. Rien ne s'installe sans toi.") + " " +
+         (T("L'installation passe par winget (App Installer).") if SYSTEME == "windows"
+          else T("L'installation passe par Homebrew (sinon, la page de l'app s'ouvre).")))
+    option("sync_apps", T("Proposer les apps de mes autres appareils"))
+    boite_apps = ttk.Frame(cadre)
+    boite_apps.pack(fill="x")
+
+    def charger_apps():
+        for w in boite_apps.winfo_children():
+            w.destroy()
+        sa = autres.SyncAppsAutres(None, config.nom_appareil, config.donnees / "apps.json")
+        for p in sa.etat["en_attente"]:
+            lg = ttk.Frame(boite_apps)
+            lg.pack(fill="x", pady=1)
+            ttk.Label(lg, text=f"{p['nom']}  ({T('de')} {p['appareil']})").pack(side="left")
+            ttk.Button(lg, text=T("Installer"), command=lambda c=p["cle"]: installer_app(c)).pack(side="right")
+            ttk.Button(lg, text=T("Non"), command=lambda c=p["cle"]: (sa.refuser(c), charger_apps())).pack(side="right")
+        if not sa.etat["en_attente"]:
+            ttk.Label(boite_apps, text=T("Aucune app à proposer pour l'instant."), style="Gris.TLabel").pack(anchor="w")
+
+    def installer_app(cle):
+        try:
+            autres.installer_app(cle)
+        except Exception as e:
+            messagebox.showerror("SyncMaison", str(e), parent=f)
+    charger_apps()
+
+    # -- Wi-Fi ------------------------------------------------------------------------------------
+    titre("Réseaux Wi-Fi")
+    gris(T("Les réseaux de tes autres appareils sont ajoutés ici (mots de passe chiffrés avec ta phrase secrète).") +
+         " " + (T("Les réseaux de ce PC sont aussi envoyés aux autres.") if SYSTEME == "windows"
+                else T("Le Mac reçoit seulement : il ne peut pas lire ses mots de passe sans ton mot de passe "
+                       "administrateur.")))
+    if config.phrase_wifi:
+        option("sync_wifi", T("Synchroniser les réseaux Wi-Fi"))
+    else:
+        gris(T("Il faut la phrase secrète : relie de nouveau l'ordinateur en l'entrant."))
+
+    # -- contacts -------------------------------------------------------------------------------
+    titre("Contacts et agendas")
+    if SYSTEME == "mac":
+        gris(T("Installe le profil SyncMaison : tes contacts et agendas arrivent dans Contacts et Calendrier."))
+
+        def profil():
+            en_fond(lambda: autres.installer_profil_mac(creer_api(config, 30)),
+                    lambda _r, e: messagebox.showinfo("SyncMaison", e or T(
+                        "Ouvre Réglages Système › Général › Gestion des appareils (ou Profils), puis installe "
+                        "« SyncMaison »."), parent=f))
+        ttk.Button(cadre, text=T("Installer le profil"), command=profil).pack(anchor="w", pady=4)
+    else:
+        gris(T("Windows n'a pas d'app de contacts compatible : utilise Thunderbird (gratuit). Dans Thunderbird : "
+               "Carnet d'adresses › Nouveau carnet CardDAV, puis Agenda › Nouvel agenda › Sur le réseau. "
+               "Entre ces informations :"))
+        infos = autres.infos_thunderbird(config)
+        for cle_info, texte in (("adresse", T("Adresse")), ("utilisateur", T("Nom d'utilisateur")),
+                                ("mot_de_passe", T("Mot de passe"))):
+            lg = ttk.Frame(cadre)
+            lg.pack(fill="x", pady=1)
+            valeur = infos[cle_info]
+            montre = valeur if cle_info != "mot_de_passe" else "•" * 12
+            ttk.Label(lg, text=f"{texte} : {montre}").pack(side="left")
+            ttk.Button(lg, text=T("Copier"), command=lambda v=valeur: (f.clipboard_clear(), f.clipboard_append(v))
+                       ).pack(side="right")
+
+    # -- Internet mobile ----------------------------------------------------------------------
+    titre("Internet mobile")
+    if SYSTEME == "windows":
+        gris(T("Demande à ton téléphone (par Bluetooth) d'allumer son point d'accès. Il faut le téléphone jumelé à ce "
+               "PC et « Partager la connexion de cet appareil » activé dans SyncMaison sur le téléphone."))
+        l_net = ttk.Label(cadre, text="", wraplength=550)
+        lg = ttk.Frame(cadre)
+        lg.pack(anchor="w", pady=4)
+
+        def partage(commande):
+            if not config.phrase_wifi:
+                return l_net.config(text=T("Il faut la phrase secrète : relie de nouveau l'ordinateur en l'entrant."))
+            l_net.config(text=T("Recherche du téléphone…"))
+            en_fond(lambda: autres.internet_mobile_windows(config.phrase_wifi, commande),
+                    lambda r, e: l_net.config(text=e or r))
+        ttk.Button(lg, text=T("Allumer le point d'accès du téléphone"), command=lambda: partage("ALLUMER")).pack(side="left")
+        ttk.Button(lg, text=T("Éteindre"), command=lambda: partage("ETEINDRE")).pack(side="left", padx=8)
+        l_net.pack(anchor="w")
+    else:
+        gris(T("Sur le Mac, Python n'a pas accès au Bluetooth classique : utilise le partage de connexion du "
+               "téléphone directement (ou la tuile « Internet mobile » sur la tablette)."))

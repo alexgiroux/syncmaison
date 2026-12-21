@@ -73,6 +73,32 @@ class TestApps(Banc):
             self.assertFalse(EXCLUS.match(x), x)
 
 
+class TestAppsTelephone(Banc):
+    def test_app_du_telephone_proposee_au_pc(self):
+        t = Path(self.tmp.name)
+        a = SyncApps(api(self, "bureau"), "bureau", t / "a.json")
+        a.outils = {"flatpak", "apt-app"}
+        a.synchroniser(set())
+        # Le téléphone annonce VLC (existe sur Ubuntu), WhatsApp (non) et un nom bizarre.
+        api(self, "portable").annoncer_apps([{"source": "android", "nom": n}
+                                             for n in ("org.videolan.vlc", "com.whatsapp", "com.spotify.music")])
+        vues = []
+        a.synchroniser({"snap:spotify"}, demander_fn=lambda p: vues.extend(p) or None)
+        # Spotify est déjà là en Snap : pas proposé une 2e fois en Flatpak.
+        self.assertEqual([(p["source"], p["nom"], p["appareil"]) for p in vues],
+                         [("flatpak", "org.videolan.VLC", "portable")])
+
+    def test_tableau_des_equivalents(self):
+        from syncmaison.apps import equivalents
+        vus = set()
+        for e in equivalents():
+            self.assertTrue(e["nom"] and e["android"], e)
+            for c in e["pc"]:
+                self.assertIn(c.partition(":")[0], ("flatpak", "snap", "apt-app"), c)
+                self.assertNotIn(c, vus, c)
+                vus.add(c)
+
+
 class TestFiltreApps(Banc):
     def test_vieux_paquets_techniques_ignores(self):
         import syncmaison.apps as m

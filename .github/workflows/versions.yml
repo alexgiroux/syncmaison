@@ -52,6 +52,7 @@ jobs:
           pyinstaller --noconfirm $MODE --windowed --name SyncMaison \
             --icon ../serveur/web/icone.png --collect-submodules syncmaison \
             --add-data "syncmaison/langues${SEP}syncmaison/langues" \
+            --add-data "syncmaison/equivalents-apps.json${SEP}syncmaison" \
             --osx-bundle-identifier io.github.syncmaison.client lanceur.py
       - name: Paquets
         shell: bash
@@ -76,6 +77,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Zips Linux (Raspberry Pi, PC GNOME, mises à jour)
         run: python3 outils/paquets.py sortie
+      - name: versions.json (mises à jour des apps Windows et Mac)
+        run: python3 outils/versions_json.py > sortie/versions.json && cat sortie/versions.json
       - uses: actions/upload-artifact@v4
         with:
           name: linux

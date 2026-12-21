@@ -93,12 +93,59 @@ def catalogue_applications() -> set[str]:
     return paquets
 
 
+SOURCES_PC = ("apt", "apt-app", "snap", "flatpak")
+_EQUIVALENTS: list[dict] | None = None
+
+
+def equivalents() -> list[dict]:
+    """Même app sur Android, Ubuntu (Flatpak, Snap, apt), Windows (winget) et Mac (Homebrew)."""
+    global _EQUIVALENTS
+    if _EQUIVALENTS is None:
+        try:
+            _EQUIVALENTS = json.loads((Path(__file__).resolve().parent / "equivalents-apps.json").read_text())
+        except (OSError, ValueError):
+            _EQUIVALENTS = []
+    return _EQUIVALENTS
+
+
+def equivalent_de(cle: str) -> dict | None:
+    """L'entrée du tableau des équivalents qui contient cette app (« android:… », « flatpak:… »…)."""
+    source, _, nom = cle.partition(":")
+    for e in equivalents():
+        if (source == "android" and e.get("android") == nom) or cle in e.get("pc", []) \
+                or (source in ("winget", "brew") and e.get(source) == nom):
+            return e
+    return None
+
+
+def outils_disponibles() -> set[str]:
+    return {s for s, outil in (("flatpak", "flatpak"), ("snap", "snap"), ("apt-app", "apt-get"))
+            if shutil.which(outil)}
+
+
+def cle_pour_ce_pc(cle: str, outils: set[str] | None = None) -> str | None:
+    """Une app d'un autre type d'appareil (téléphone Android…) : la même app pour Ubuntu, ou None."""
+    source = cle.partition(":")[0]
+    if source in SOURCES_PC:
+        return cle
+    e = equivalent_de(cle)
+    if not e:
+        return None
+    outils = outils_disponibles() if outils is None else outils
+    for c in e.get("pc", []):
+        if c.partition(":")[0] in outils:
+            return c
+    return None
+
+
 def est_application(cle: str) -> bool:
     """Garde les vraies applications. Les anciens paquets « apt » (sans vérification
     d'icône) ne passent que s'ils sont dans le catalogue d'applications d'Ubuntu."""
     if EXCLUS.match(cle):
         return False
     source, _, nom = cle.partition(":")
+    if source not in SOURCES_PC:
+        return False  # app Android, Windows ou Mac : passe d'abord par cle_pour_ce_pc
     if source == "apt":
         return nom in catalogue_applications()
     return True
@@ -225,6 +272,7 @@ def notifier(titre: str, texte: str):
 class SyncApps:
     def __init__(self, api: Api, appareil: str, fichier_etat: Path):
         self.api, self.appareil, self.fichier = api, appareil, fichier_etat
+        self.outils: set[str] | None = None  # None = ceux installés sur ce PC
         self.etat = {"inventaire": None, "curseur": 0, "refusees": [], "en_attente": [], "derniere_question": 0}
         if fichier_etat.exists():
             self.etat.update(json.loads(fichier_etat.read_text()))
@@ -237,6 +285,9 @@ class SyncApps:
 
     @staticmethod
     def _installee(cle: str, actuel: set[str]) -> bool:
+        e = equivalent_de(cle)
+        if e and any(c in actuel for c in e.get("pc", []) if c != cle):
+            return True  # la même app est déjà là, par un autre moyen (ex. Snap au lieu de Flatpak)
         source, _, nom = cle.partition(":")
         if source in ("apt", "apt-app"):
             return f"apt:{nom}" in actuel or f"apt-app:{nom}" in actuel or _paquet_installe(nom)
@@ -301,7 +352,10 @@ class SyncApps:
         # 2. Recueillir ce que les autres PC ont installé.
         for ev in self.api.evenements_apps(self.etat["curseur"]):
             self.etat["curseur"] = ev["id"]
-            cle = f"{ev['source']}:{ev['nom']}"
+            cle = cle_pour_ce_pc(f"{ev['source']}:{ev['nom']}", self.outils)
+            if cle is None:
+                continue  # app d'un téléphone sans équivalent pour Ubuntu
+            ev = dict(ev, source=cle.partition(":")[0], nom=cle.partition(":")[2])
             if (ev["appareil"] == self.appareil or cle in actuel or cle in self.etat["refusees"]
                     or not est_application(cle) or self._installee(cle, actuel)):
                 continue

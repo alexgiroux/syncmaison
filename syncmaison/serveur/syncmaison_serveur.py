@@ -100,7 +100,7 @@ RE_COFFRE = re.compile(r"^coffre-[a-z0-9]{8,32}$")
 RE_PARTAGE = re.compile(r"^partage-[a-z0-9][a-z0-9-]{0,39}$")
 DOSSIER_PARTAGES = "Dossiers partagés"
 TAILLE_BLOC = 1024 * 1024
-VERSION = "1.19.2"  # version du serveur (lue aussi par la Console Pi)
+VERSION = "1.19.3"  # version du serveur (lue aussi par la Console Pi)
 
 
 # --------------------------------------------------------------------------
@@ -1943,7 +1943,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
         if len(p) >= 3 and p[0] == "dossiers":
             d, dossier = self._depot_dossier(p[1])
             if dossier in DOSSIERS and d is self.depot and d.chiffre():
-                # Chiffrement complet : seulement les apps qui chiffrent (jamais l'app web, jamais en clair).
+                # Chiffrement complet : seulement les apps qui chiffrent elles-mêmes (PC, Android, app iPhone 1.19.3).
                 if self.headers.get("X-Chiffrement") != "1":
                     self._vider_corps()
                     return self._json(HTTPStatus.UPGRADE_REQUIRED, {
@@ -2409,7 +2409,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     ("manifest.json",): ("manifest.json", "application/manifest+json"),
                     ("icone.png",): ("icone.png", "image/png"), ("icone.svg",): ("icone.svg", "image/svg+xml"),
                     ("editeur.html",): ("editeur.html", "text/html; charset=utf-8"),
-                    ("ot.js",): ("ot.js", "text/javascript; charset=utf-8")}
+                    ("ot.js",): ("ot.js", "text/javascript; charset=utf-8"),
+                    ("chiffre.js",): ("chiffre.js", "text/javascript; charset=utf-8")}
         nom, type_ = fichiers.get(tuple(p), (None, None))
         if not nom or not (DOSSIER_WEB / nom).exists():
             return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})

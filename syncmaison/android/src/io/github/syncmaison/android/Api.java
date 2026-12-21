@@ -626,6 +626,25 @@ public class Api implements Distant {
         }
     }
 
+    // -- apps (comme les PC) --------------------------------------------------
+    public void annoncerApps(org.json.JSONArray apps) throws IOException {
+        HttpURLConnection c = ouvrir("POST", "apps/evenements", null, 30000);
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        byte[] b = apps.toString().getBytes(StandardCharsets.UTF_8);
+        c.setFixedLengthStreamingMode(b.length);
+        OutputStream out = c.getOutputStream();
+        out.write(b);
+        out.close();
+        sansConflit(c);
+    }
+
+    public org.json.JSONArray evenementsApps(long depuis) throws IOException {
+        org.json.JSONArray l = sansConflit(ouvrir("GET", "apps/evenements", params("depuis", Long.toString(depuis)),
+                30000)).optJSONArray("evenements");
+        return l != null ? l : new org.json.JSONArray();
+    }
+
     // -- mises à jour (zip déposé sur le NAS) ---------------------------------
     public JSONObject misesAJour() throws IOException {
         return sansConflit(ouvrir("GET", "mises-a-jour", null, 30000));

@@ -48,25 +48,37 @@ ul.liste li span:last-child{margin-left:auto;font-size:.85em}.actions{display:fl
 <p><button id="b-envoyer">Envoyer</button> <span id="etat-pp" class="g"></span></p></div></section>
 
 <section id="v-reglages" hidden>
+<div class="carte"><p><b>Chiffrement complet</b></p><div id="chiffrement"><p class="g">…</p></div></div>
+<div class="carte"><p><b>Coffres chiffrés</b></p>
+<p class="g">Chiffrés sur tes appareils avant l'envoi : ni le serveur ni le NAS ne peuvent les lire.</p>
+<ul class="liste" id="coffres"></ul><div id="coffre-form"></div></div>
 <div class="carte"><p><b>Contacts, agendas et icône</b></p>
 <p class="g">Installe le profil SyncMaison : tes contacts et agendas arrivent dans les apps d'Apple, et l'icône SyncMaison sur l'écran d'accueil.</p>
 <button id="b-profil">Installer le profil</button>
 <ol class="g"><li>Touche « Autoriser », puis ouvre Réglages › Profil téléchargé › Installer.</li>
 <li>Réglages › Général › Informations › Réglages des certificats : active « SyncMaison » (seulement si ton serveur n'a pas de domaine).</li></ol></div>
 <div class="carte"><p><b>Mes liens de partage</b></p><ul class="liste" id="liens"></ul></div>
+<div class="carte"><p><b>Langue</b></p><select id="langue"><option value="">Langue de l'iPhone</option>
+<option value="fr">Français</option><option value="en">English</option><option value="es">Español</option></select></div>
 <div class="carte"><p><b>Cet appareil</b> : <span id="moi"></span></p><button class="s" id="b-oublier">Oublier ce serveur</button></div>
 </section>
 </main>
 <nav id="nav" hidden><button data-v="fichiers"><b>📁</b>Fichiers</button><button data-v="photos"><b>📷</b>Photos</button>
 <button data-v="pp"><b>📋</b>Presse-papier</button><button data-v="reglages"><b>⚙️</b>Réglages</button></nav>
+<script src="/app/chiffre.js"></script>
 <script>
 "use strict";
+const CODE_LANGUE = localStorage.getItem("langue") || (navigator.language || "fr").slice(0, 2);
 const TR = {
 en: {"Entre le code de jumelage affiché sur le serveur (Console Pi ou page « Serveur » de ton ordinateur).":"Enter the pairing code shown on the server (Pi Console or the “Server” page on your computer).","Relier":"Link","🔒 Tes fichiers restent sur ton serveur, à la maison. Aucun nuage, aucun abonnement.":"🔒 Your files stay on your server, at home. No cloud, no subscription.","Envoie les photos et vidéos de cet appareil dans":"Send this device's photos and videos to","sur ton serveur.":"on your server.","Choisir des photos":"Choose photos","Les photos déjà envoyées sont sautées. Garde l'app ouverte pendant l'envoi.":"Photos already sent are skipped. Keep the app open while sending.","Le presse-papier est chiffré avec ta phrase secrète (la même que sur tes autres appareils). Le serveur ne peut pas le lire.":"The clipboard is encrypted with your passphrase (the same as on your other devices). The server can't read it.","Phrase secrète":"Passphrase","Enregistrer":"Save","Recevoir":"Receive","Copier":"Copy","Texte à envoyer à tes appareils":"Text to send to your devices","Envoyer":"Send","Contacts, agendas et icône":"Contacts, calendars and icon","Installe le profil SyncMaison : tes contacts et agendas arrivent dans les apps d'Apple, et l'icône SyncMaison sur l'écran d'accueil.":"Install the SyncMaison profile: your contacts and calendars appear in Apple's apps, and the SyncMaison icon on your Home Screen.","Installer le profil":"Install the profile","Touche « Autoriser », puis ouvre Réglages › Profil téléchargé › Installer.":"Tap “Allow”, then open Settings › Profile Downloaded › Install.","Réglages › Général › Informations › Réglages des certificats : active « SyncMaison » (seulement si ton serveur n'a pas de domaine).":"Settings › General › About › Certificate Trust Settings: turn on “SyncMaison” (only if your server has no domain).","Cet appareil":"This device","Oublier ce serveur":"Forget this server","Fichiers":"Files","Photos":"Photos","Presse-papier":"Clipboard","Réglages":"Settings","Bureau":"Desktop","Documents":"Documents","Musique":"Music","Images":"Pictures","Vidéos":"Videos","Téléchargements":"Downloads","(vide)":"(empty)","Envoi de":"Sending","sur":"of","Terminé :":"Done:","envoyées,":"sent,","déjà là.":"already there.","Envoyé ✔":"Sent ✔","Rien de nouveau.":"Nothing new.","Copié ✔":"Copied ✔","Phrase secrète incorrecte ?":"Wrong passphrase?","Code invalide ou expiré.":"Invalid or expired code.","Serveur injoignable.":"Server unreachable.","Oublier ce serveur ? Touche encore pour confirmer.":"Forget this server? Tap again to confirm.","de":"from","Ouvrir":"Open","Mes liens de partage":"My share links","Lien de partage":"Share link","Modifier à plusieurs":"Edit together","Créer le lien":"Create link","Valable (jours)":"Valid (days)","Mot de passe (facultatif)":"Password (optional)","Téléchargements permis (0 = sans limite)":"Downloads allowed (0 = no limit)","Lien copié ✔":"Link copied ✔","Partager le lien":"Share link","Désactiver":"Turn off","Aucun lien.":"No links.","jusqu’au":"until","Partagés":"Shared","Partager ce dossier":"Share this folder"},
 es: {"Entre le code de jumelage affiché sur le serveur (Console Pi ou page « Serveur » de ton ordinateur).":"Introduce el código de vinculación que muestra el servidor (Consola Pi o la página «Servidor» de tu ordenador).","Relier":"Vincular","🔒 Tes fichiers restent sur ton serveur, à la maison. Aucun nuage, aucun abonnement.":"🔒 Tus archivos se quedan en tu servidor, en casa. Sin nube, sin suscripción.","Envoie les photos et vidéos de cet appareil dans":"Envía las fotos y vídeos de este dispositivo a","sur ton serveur.":"en tu servidor.","Choisir des photos":"Elegir fotos","Les photos déjà envoyées sont sautées. Garde l'app ouverte pendant l'envoi.":"Las fotos ya enviadas se omiten. Mantén la app abierta durante el envío.","Le presse-papier est chiffré avec ta phrase secrète (la même que sur tes autres appareils). Le serveur ne peut pas le lire.":"El portapapeles se cifra con tu frase secreta (la misma que en tus otros dispositivos). El servidor no puede leerlo.","Phrase secrète":"Frase secreta","Enregistrer":"Guardar","Recevoir":"Recibir","Copier":"Copiar","Texte à envoyer à tes appareils":"Texto para enviar a tus dispositivos","Envoyer":"Enviar","Contacts, agendas et icône":"Contactos, calendarios e icono","Installe le profil SyncMaison : tes contacts et agendas arrivent dans les apps d'Apple, et l'icône SyncMaison sur l'écran d'accueil.":"Instala el perfil SyncMaison: tus contactos y calendarios aparecen en las apps de Apple, y el icono SyncMaison en la pantalla de inicio.","Installer le profil":"Instalar el perfil","Touche « Autoriser », puis ouvre Réglages › Profil téléchargé › Installer.":"Toca «Permitir» y abre Ajustes › Perfil descargado › Instalar.","Réglages › Général › Informations › Réglages des certificats : active « SyncMaison » (seulement si ton serveur n'a pas de domaine).":"Ajustes › General › Información › Ajustes de confianza de certificados: activa «SyncMaison» (solo si tu servidor no tiene dominio).","Cet appareil":"Este dispositivo","Oublier ce serveur":"Olvidar este servidor","Fichiers":"Archivos","Photos":"Fotos","Presse-papier":"Portapapeles","Réglages":"Ajustes","Bureau":"Escritorio","Documents":"Documentos","Musique":"Música","Images":"Imágenes","Vidéos":"Vídeos","Téléchargements":"Descargas","(vide)":"(vacío)","Envoi de":"Enviando","sur":"de","Terminé :":"Listo:","envoyées,":"enviadas,","déjà là.":"ya estaban.","Envoyé ✔":"Enviado ✔","Rien de nouveau.":"Nada nuevo.","Copié ✔":"Copiado ✔","Phrase secrète incorrecte ?":"¿Frase secreta incorrecta?","Code invalide ou expiré.":"Código no válido o caducado.","Serveur injoignable.":"Servidor inaccesible.","Oublier ce serveur ? Touche encore pour confirmer.":"¿Olvidar este servidor? Toca otra vez para confirmar.","de":"de","Ouvrir":"Abrir","Mes liens de partage":"Mis enlaces compartidos","Lien de partage":"Enlace para compartir","Modifier à plusieurs":"Editar juntos","Créer le lien":"Crear enlace","Valable (jours)":"Válido (días)","Mot de passe (facultatif)":"Contraseña (opcional)","Téléchargements permis (0 = sans limite)":"Descargas permitidas (0 = sin límite)","Lien copié ✔":"Enlace copiado ✔","Partager le lien":"Compartir enlace","Désactiver":"Desactivar","Aucun lien.":"Sin enlaces.","jusqu’au":"hasta","Partagés":"Compartidos","Partager ce dossier":"Compartir esta carpeta"}
-}[(navigator.language || "fr").slice(0, 2)] || {};
+}[CODE_LANGUE] || {};
+Object.assign(TR, {
+en: {"Chiffrement complet":"Full encryption","Coffres chiffrés":"Encrypted vaults","Chiffrés sur tes appareils avant l'envoi : ni le serveur ni le NAS ne peuvent les lire.":"Encrypted on your devices before sending: neither the server nor the NAS can read them.","Langue":"Language","Langue de l'iPhone":"iPhone language","🔓 Désactivé. Pour l'activer, utilise l'app SyncMaison d'un ordinateur ou d'un téléphone Android.":"🔓 Off. To turn it on, use the SyncMaison app on a computer or an Android phone.","🔐 Activé : cet appareil a la clé.":"🔐 On: this device has the key.","⏳ Activé : cet appareil n'a pas encore la clé. Demande l'accès, puis approuve-le sur un appareil qui l'a déjà (même code des deux côtés).":"⏳ On: this device doesn't have the key yet. Ask for access, then approve it on a device that already has it (same code on both).","Demander l'accès":"Ask for access","Code à vérifier :":"Code to check:","En attente d'approbation…":"Waiting for approval…","Clé de secours":"Recovery key","Utiliser la clé de secours":"Use the recovery key","⛔ Accès refusé par un de tes appareils.":"⛔ Access refused by one of your devices.","demande l'accès. Code :":"is asking for access. Code:","Approuver":"Approve","Refuser":"Refuse","Le code affiché sur l'autre appareil est-il bien":"Is the code shown on the other device really","Oublier la clé sur cet appareil":"Forget the key on this device","Ouvert depuis un ordinateur : le chiffrement se gère dans l'app de l'ordinateur.":"Opened from a computer: encryption is managed in the computer's app.","Ouverture… (quelques secondes)":"Opening… (a few seconds)","Cet appareil n'a pas encore la clé : va dans Réglages › Chiffrement complet.":"This device doesn't have the key yet: go to Settings › Full encryption.","🔒 Coffre verrouillé":"🔒 Locked vault","Ouvrir":"Open","Verrouiller":"Lock","Phrase du coffre, ou code de secours":"Vault passphrase, or recovery code","Créer un coffre":"Create a vault","Nom du coffre":"Vault name","Phrase du coffre (10 caractères ou plus)":"Vault passphrase (10 characters or more)","Encore une fois":"Once more","Les deux phrases sont différentes.":"The two passphrases are different.","Créer":"Create","Si tu oublies la phrase, ce code est le SEUL moyen d'ouvrir le coffre. Écris-le sur papier :":"If you forget the passphrase, this code is the ONLY way to open the vault. Write it on paper:","Aucun coffre.":"No vaults.","Chiffrement…":"Encrypting…","Déchiffrement…":"Decrypting…"},
+es: {"Chiffrement complet":"Cifrado completo","Coffres chiffrés":"Cofres cifrados","Chiffrés sur tes appareils avant l'envoi : ni le serveur ni le NAS ne peuvent les lire.":"Cifrados en tus dispositivos antes del envío: ni el servidor ni el NAS pueden leerlos.","Langue":"Idioma","Langue de l'iPhone":"Idioma del iPhone","🔓 Désactivé. Pour l'activer, utilise l'app SyncMaison d'un ordinateur ou d'un téléphone Android.":"🔓 Desactivado. Para activarlo, usa la app SyncMaison de un ordenador o de un teléfono Android.","🔐 Activé : cet appareil a la clé.":"🔐 Activado: este dispositivo tiene la clave.","⏳ Activé : cet appareil n'a pas encore la clé. Demande l'accès, puis approuve-le sur un appareil qui l'a déjà (même code des deux côtés).":"⏳ Activado: este dispositivo aún no tiene la clave. Pide acceso y apruébalo en un dispositivo que ya la tenga (mismo código en ambos).","Demander l'accès":"Pedir acceso","Code à vérifier :":"Código a verificar:","En attente d'approbation…":"Esperando aprobación…","Clé de secours":"Clave de recuperación","Utiliser la clé de secours":"Usar la clave de recuperación","⛔ Accès refusé par un de tes appareils.":"⛔ Acceso rechazado por uno de tus dispositivos.","demande l'accès. Code :":"pide acceso. Código:","Approuver":"Aprobar","Refuser":"Rechazar","Le code affiché sur l'autre appareil est-il bien":"¿El código que muestra el otro dispositivo es","Oublier la clé sur cet appareil":"Olvidar la clave en este dispositivo","Ouvert depuis un ordinateur : le chiffrement se gère dans l'app de l'ordinateur.":"Abierto desde un ordenador: el cifrado se gestiona en la app del ordenador.","Ouverture… (quelques secondes)":"Abriendo… (unos segundos)","Cet appareil n'a pas encore la clé : va dans Réglages › Chiffrement complet.":"Este dispositivo aún no tiene la clave: ve a Ajustes › Cifrado completo.","🔒 Coffre verrouillé":"🔒 Cofre bloqueado","Ouvrir":"Abrir","Verrouiller":"Bloquear","Phrase du coffre, ou code de secours":"Frase del cofre, o código de recuperación","Créer un coffre":"Crear un cofre","Nom du coffre":"Nombre del cofre","Phrase du coffre (10 caractères ou plus)":"Frase del cofre (10 caracteres o más)","Encore une fois":"Otra vez","Les deux phrases sont différentes.":"Las dos frases son diferentes.","Créer":"Crear","Si tu oublies la phrase, ce code est le SEUL moyen d'ouvrir le coffre. Écris-le sur papier :":"Si olvidas la frase, este código es la ÚNICA forma de abrir el cofre. Escríbelo en papel:","Aucun coffre.":"Ningún cofre.","Chiffrement…":"Cifrando…","Déchiffrement…":"Descifrando…"}
+}[CODE_LANGUE] || {});
 const T = t => TR[t] || t;
-for (const e of document.querySelectorAll("p,b,small,button,li,label,span,header")) for (const n of e.childNodes)
+for (const e of document.querySelectorAll("p,b,small,button,li,label,span,header,option")) for (const n of e.childNodes)
   if (n.nodeType === 3 && n.textContent.trim() && TR[n.textContent.trim()]) n.textContent = n.textContent.replace(n.textContent.trim(), TR[n.textContent.trim()]);
 for (const e of document.querySelectorAll("[placeholder]")) e.placeholder = T(e.placeholder);
 
@@ -74,8 +86,14 @@ const $ = id => document.getElementById(id);
 const DOSSIERS = {bureau: "Bureau", documents: "Documents", musique: "Musique", images: "Images", videos: "Vidéos", telechargements: "Téléchargements"};
 let jeton = localStorage.getItem("jeton") || sessionStorage.getItem("jeton"), appareil = localStorage.getItem("appareil") || "";
 
+// Ouvert depuis l'app d'un ordinateur (#w=…, 12 h) : l'appareil est l'ordinateur, il garde ses propres clés.
+const sessionOrdi = () => !localStorage.getItem("jeton") && !!sessionStorage.getItem("jeton");
+let etatChiffre = {actif: false}, cleK = null;
+const clesDossiers = {};  // dossier -> SM.Cle (chiffrement complet ou coffre)
 async function api(chemin, options = {}) {
-  const r = await fetch("/api/" + chemin, {...options, headers: {...(options.headers || {}), Authorization: "Bearer " + jeton}});
+  const entetes = {...(options.headers || {}), Authorization: "Bearer " + jeton};
+  if (etatChiffre.actif) entetes["X-Chiffrement"] = "1";  // cette app chiffre elle-même
+  const r = await fetch("/api/" + chemin, {...options, headers: entetes});
   if (r.status === 401) { oublier(); throw new Error("401"); }
   return r;
 }
@@ -83,10 +101,10 @@ function voir(nom) {
   for (const s of document.querySelectorAll("main section")) s.hidden = s.id !== "v-" + nom;
   for (const b of document.querySelectorAll("nav button")) b.classList.toggle("on", b.dataset.v === nom);
   if (nom === "fichiers") lister();
-  if (nom === "reglages") listerLiens().catch(() => {});
+  if (nom === "reglages") { listerLiens().catch(() => {}); afficherChiffrement(); listerCoffres(); }
   if (nom === "pp") { $("pp-phrase").hidden = !!localStorage.getItem("phrase"); $("pp-ok").hidden = !localStorage.getItem("phrase"); }
 }
-function oublier() { localStorage.clear(); sessionStorage.clear(); jeton = null; demarrer(); }
+function oublier() { localStorage.clear(); sessionStorage.clear(); SM.effacerTout().catch(() => {}); jeton = null; cleK = null; demarrer(); }
 
 // --- jumelage --------------------------------------------------------------
 async function relier(code) {
@@ -104,17 +122,56 @@ $("b-relier").onclick = () => relier($("code").value);
 
 // --- fichiers --------------------------------------------------------------
 let entrees = [], dossierCourant = "documents", sous = "";
-function remplirDossiers(partages = []) {
+let partagesConnus = [], coffresOuverts = [];
+function remplirDossiers(partages = partagesConnus) {
+  partagesConnus = partages;
   $("dossier").replaceChildren(...Object.entries(DOSSIERS).map(([k, v]) => new Option(T(v), k)),
-    ...partages.map(p => new Option("👪 " + p.nom, p.id)));
+    ...partages.map(p => new Option("👪 " + p.nom, p.id)), ...coffresOuverts.map(c => new Option("🔐 " + c.nom, c.id)));
   $("dossier").value = dossierCourant;
 }
+// Clé du dossier : coffre ouvert ici, ou dossier de l'utilisateur quand le chiffrement complet est actif.
+// null = dossier en clair ; « false » = chiffré mais cet appareil n'a pas la clé.
+async function cleDe(dossier) {
+  if (clesDossiers[dossier]) return clesDossiers[dossier];
+  let k = null;
+  if (dossier.startsWith("coffre-")) k = await SM.lire("coffre:" + dossier);
+  else if (DOSSIERS[dossier] && etatChiffre.actif) { if (!cleK) return false; k = await SM.cleDossier(cleK, dossier); }
+  if (!k) return dossier.startsWith("coffre-") ? false : null;
+  return clesDossiers[dossier] = await SM.Cle.de(k);
+}
+async function clairs(cle, liste) {  // entrées chiffrées -> vrais noms (celles sans « meta » sont ignorées)
+  const sortie = [];
+  for (let i = 0; i < liste.length; i += 200) {
+    const lot = await Promise.all(liste.slice(i, i + 200).filter(e => e.meta).map(async e => {
+      try {
+        const m = await cle.dechiffrerMeta(e.chemin, e.meta);
+        return {chemin: m.c, taille: m.t || 0, ident: e.chemin, supprime: e.supprime, version: e.version};
+      } catch (x) { return null; }
+    }));
+    sortie.push(...lot.filter(Boolean));
+  }
+  return sortie;
+}
+const TYPES = {jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", heic: "image/heic", gif: "image/gif", webp: "image/webp",
+  mp4: "video/mp4", mov: "video/quicktime", m4v: "video/mp4", pdf: "application/pdf", txt: "text/plain", mp3: "audio/mpeg",
+  m4a: "audio/mp4", md: "text/plain", csv: "text/csv", html: "text/html", json: "application/json"};
+const typeDe = nom => TYPES[(nom.split(".").pop() || "").toLowerCase()] || "application/octet-stream";
 remplirDossiers();
 $("dossier").onchange = () => { dossierCourant = $("dossier").value; sous = ""; lister(); };
+let pret = Promise.resolve();  // état du chiffrement connu (au démarrage)
 async function lister(recharger = true) {
+  await pret;
+  const cle = await cleDe(dossierCourant);
+  if (cle === false) {
+    entrees = [];
+    $("apercu").replaceChildren(Object.assign(document.createElement("div"), {className: "carte",
+      textContent: T("Cet appareil n'a pas encore la clé : va dans Réglages › Chiffrement complet.")}));
+    $("liste").replaceChildren(); return;
+  }
   if (recharger) {
     const r = await api(`dossiers/${dossierCourant}/changements?depuis=0`);
-    entrees = (await r.json()).entrees.filter(e => !e.supprime);
+    const brutes = (await r.json()).entrees;
+    entrees = (cle ? await clairs(cle, brutes) : brutes.filter(e => !e.meta)).filter(e => !e.supprime);
   }
   $("chemin").textContent = sous ? "/" + sous : "";
   $("apercu").replaceChildren();
@@ -131,7 +188,7 @@ async function lister(recharger = true) {
     li.onclick = action; ul.append(li);
   };
   if (sous) ligne("⬆️", "..", "", () => { sous = sous.includes("/") ? sous.slice(0, sous.lastIndexOf("/")) : ""; lister(false); });
-  if (sous) ligne("🔗", T("Partager ce dossier"), "", () => formulaireLien({chemin: sous, dossier_entier: true}));
+  if (sous && !cle) ligne("🔗", T("Partager ce dossier"), "", () => formulaireLien({chemin: sous, dossier_entier: true}));
   for (const d of [...dossiers].sort((a, b) => a.localeCompare(b))) ligne("📁", d, "", () => { sous = prefixe + d; lister(false); });
   for (const f of fichiers.sort((a, b) => a.chemin.localeCompare(b.chemin)))
     ligne(/\.(jpe?g|png|heic|gif|webp)$/i.test(f.chemin) ? "🖼️" : "📄", f.chemin.slice(prefixe.length), taille(f.taille), () => actions(f));
@@ -145,8 +202,8 @@ function actions(f) {
   const barre = document.createElement("div"); barre.className = "actions";
   const bouton = (t, action, s) => { const b = Object.assign(document.createElement("button"), {textContent: T(t)}); if (s) b.className = "s"; b.onclick = action; barre.append(b); };
   bouton("Ouvrir", () => ouvrir(f));
-  bouton("Lien de partage", () => formulaireLien({chemin: f.chemin}), true);
-  if (TEXTE.test(f.chemin) && f.taille < 2e6) bouton("Modifier à plusieurs", () => {
+  bouton("Lien de partage", () => formulaireLien({chemin: f.chemin, ident: f.ident}), true);
+  if (!f.ident && TEXTE.test(f.chemin) && f.taille < 2e6) bouton("Modifier à plusieurs", () => {
     sessionStorage.setItem("jeton", jeton);
     location.href = "/app/editeur.html#d=" + encodeURIComponent(dossierCourant) + "&c=" + encodeURIComponent(f.chemin);
   }, true);
@@ -163,11 +220,17 @@ function formulaireLien(cible) {
   const b = Object.assign(document.createElement("button"), {textContent: T("Créer le lien")});
   const sortie = Object.assign(document.createElement("p"), {className: "g"});
   b.onclick = async () => {
-    const r = await api("liens", {method: "POST", body: JSON.stringify({dossier: dossierCourant, chemin: cible.chemin, dossier_entier: !!cible.dossier_entier,
+    let suite = "";  // fichier chiffré : sa clé va après « # » (jamais envoyée au serveur)
+    if (cible.ident) {
+      const cle = await cleDe(dossierCourant);
+      const blob = await (await api(`dossiers/${dossierCourant}/fichier?chemin=${encodeURIComponent(cible.ident)}`)).blob();
+      suite = "#k=" + SM.b64(await cle.cleFichier(blob, cible.ident)) + "&n=" + SM.b64(new TextEncoder().encode(cible.chemin.split("/").pop()));
+    }
+    const r = await api("liens", {method: "POST", body: JSON.stringify({dossier: dossierCourant, chemin: cible.ident || cible.chemin, dossier_entier: !!cible.dossier_entier,
       jours: +jours.value || 7, mot_de_passe: mdp.value || null, max: +max.value || 0})});
     const d = await r.json();
     if (!r.ok) { sortie.textContent = d.erreur; return; }
-    const url = location.origin + d.url;
+    const url = location.origin + d.url + suite;
     sortie.replaceChildren(Object.assign(document.createElement("input"), {value: url, readOnly: true}));
     try { await navigator.clipboard.writeText(url); sortie.append(T("Lien copié ✔")); } catch (e) {}
     if (navigator.share) { const p = Object.assign(document.createElement("button"), {textContent: T("Partager le lien")}); p.onclick = () => navigator.share({url}).catch(() => {}); sortie.append(" ", p); }
@@ -188,8 +251,13 @@ async function listerLiens() {
   if (!d.liens.length) ul.append(Object.assign(document.createElement("li"), {textContent: T("Aucun lien."), className: "g"}));
 }
 async function ouvrir(f) {
-  const r = await api(`dossiers/${dossierCourant}/fichier?chemin=${encodeURIComponent(f.chemin)}`);
-  const nom = f.chemin.split("/").pop(), blob = await r.blob();
+  const r = await api(`dossiers/${dossierCourant}/fichier?chemin=${encodeURIComponent(f.ident || f.chemin)}`);
+  const nom = f.chemin.split("/").pop();
+  let blob = await r.blob();
+  if (f.ident) {
+    $("apercu").replaceChildren(Object.assign(document.createElement("p"), {className: "g", textContent: T("Déchiffrement…")}));
+    blob = await (await cleDe(dossierCourant)).dechiffrer(blob, f.ident, typeDe(nom));
+  }
   const fichier = new File([blob], nom, {type: blob.type});
   if (navigator.canShare && navigator.canShare({files: [fichier]})) {  // Enregistrer dans Fichiers ou Photos
     try { await navigator.share({files: [fichier]}); return; } catch (e) { if (e.name === "AbortError") return; }
@@ -202,13 +270,28 @@ async function ouvrir(f) {
 $("photos").onchange = async () => {
   const liste = [...$("photos").files]; let envoyees = 0, deja = 0;
   const dossierPhotos = "Appareil photo " + appareil;
+  const cle = await cleDe("images");
+  if (cle === false) { $("etat-photos").textContent = T("Cet appareil n'a pas encore la clé : va dans Réglages › Chiffrement complet."); $("photos").value = ""; return; }
   for (const [i, f] of liste.entries()) {
     $("etat-photos").textContent = `${T("Envoi de")} ${f.name} (${i + 1} ${T("sur")} ${liste.length})`;
     $("barre").style.width = (100 * i / liste.length) + "%";
-    const chemin = dossierPhotos + "/" + f.name;
+    const chemin = dossierPhotos + "/" + f.name, mtime = (f.lastModified || Date.now()) / 1000;
+    if (cle) {  // chiffré ici avant l'envoi : le serveur ne voit ni le nom ni le contenu
+      const ident = await cle.ident(chemin);
+      const e = (await (await api(`dossiers/images/entree?chemin=${encodeURIComponent(ident)}`)).json()).entree;
+      if (e && !e.supprime && e.meta) {
+        try { if ((await cle.dechiffrerMeta(ident, e.meta)).t === f.size) { deja++; continue; } } catch (x) {}
+      }
+      const c = await cle.chiffrer(f, ident, x => $("barre").style.width = (100 * (i + x) / liste.length) + "%");
+      const meta = await cle.chiffrerMeta(ident, {c: chemin.normalize("NFC"), h: c.hash, m: mtime, t: f.size});
+      const r = await api(`dossiers/images/fichier?${new URLSearchParams({chemin: ident, base: e ? e.version : 0})}`,
+        {method: "PUT", body: c.blob, headers: {"X-Meta": meta}});
+      if (r.ok) envoyees++;
+      continue;
+    }
     const e = (await (await api(`dossiers/images/entree?chemin=${encodeURIComponent(chemin)}`)).json()).entree;
     if (e && !e.supprime && e.taille === f.size) { deja++; continue; }
-    const q = new URLSearchParams({chemin, base: e ? e.version : 0, mtime: (f.lastModified || Date.now()) / 1000});
+    const q = new URLSearchParams({chemin, base: e ? e.version : 0, mtime});
     const r = await api(`dossiers/images/fichier?${q}`, {method: "PUT", body: f});
     if (r.ok) envoyees++;
   }
@@ -264,6 +347,178 @@ $("b-envoyer").onclick = async () => {
   }
 };
 
+// --- chiffrement complet ------------------------------------------------------
+const attendre = () => new Promise(r => setTimeout(r, 40));  // laisse l'écran se dessiner avant un long calcul
+const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
+async function objets(espace) {
+  const d = await (await api("objets/" + espace)).json(), sortie = {};
+  for (const o of d.objets || []) sortie[o.cle] = {...o, texte: new TextDecoder().decode(SM.deb64(o.contenu))};
+  return sortie;
+}
+async function ecrireObjet(espace, cle, base, texte) {
+  const r = await api(`objets/${espace}/${cle}?base=${base}`, {method: "PUT", body: texte});
+  if (!r.ok) throw new Error((await r.json()).erreur || r.status);
+}
+async function preparerChiffrement() {
+  if (sessionOrdi()) { etatChiffre = {actif: false}; return; }
+  if (!appareil) { try { appareil = (await (await api("moi")).json()).appareil; localStorage.setItem("appareil", appareil); } catch (x) { return; } }
+  try {
+    const r = await api("chiffrement");
+    etatChiffre = r.ok ? await r.json() : {actif: false};
+  } catch (x) { etatChiffre = {actif: false}; }
+  cleK = etatChiffre.actif ? (await SM.lire("profil")) || null : null;
+  if (etatChiffre.actif && !cleK) { try { await recupererAcces(); } catch (x) {} }
+}
+async function recupererAcces() {
+  const id = await SM.identAppareil(appareil), o = (await objets("profil"))["acces-" + id];
+  if (!o) return null;
+  const d = JSON.parse(o.texte || "{}");
+  if (d.refuse) throw new Error(T("⛔ Accès refusé par un de tes appareils."));
+  try { cleK = await SM.desenvelopperAppareil(d, appareil); } catch (x) { return null; }  // donnée pour une ancienne clé
+  await SM.ecrire("profil", cleK);
+  for (const k in clesDossiers) delete clesDossiers[k];
+  return cleK;
+}
+async function demanderAcces() {
+  const moi = await SM.cleAppareil(), id = await SM.identAppareil(appareil), cle = "demande-" + id;
+  const o = (await objets("profil"))[cle], pub = SM.b64(moi.pub);
+  if (!o || JSON.parse(o.texte || "{}").pub !== pub)
+    await ecrireObjet("profil", cle, o ? o.version : 0, JSON.stringify({appareil, pub, quand: Date.now() / 1000}));
+  return SM.codeVerification(moi.pub);
+}
+let attenteAcces = null;
+async function afficherChiffrement() {
+  const boite = $("chiffrement");
+  const texte = t => boite.append(el("p", {className: "g", textContent: t}));
+  boite.replaceChildren();
+  if (sessionOrdi()) return texte(T("Ouvert depuis un ordinateur : le chiffrement se gère dans l'app de l'ordinateur."));
+  await preparerChiffrement();
+  boite.replaceChildren();
+  if (!etatChiffre.actif) return texte(T("🔓 Désactivé. Pour l'activer, utilise l'app SyncMaison d'un ordinateur ou d'un téléphone Android."));
+  if (cleK) {
+    texte(T("🔐 Activé : cet appareil a la clé."));
+    await listerDemandes(boite);
+    const b = el("button", {className: "s", textContent: T("Oublier la clé sur cet appareil")});
+    b.onclick = async () => { await SM.effacer("profil"); cleK = null; for (const k in clesDossiers) delete clesDossiers[k]; afficherChiffrement(); };
+    boite.append(el("div", {className: "actions"}, b));
+    return;
+  }
+  try { await recupererAcces(); } catch (x) { return texte(x.message); }
+  if (cleK) return afficherChiffrement();
+  texte(T("⏳ Activé : cet appareil n'a pas encore la clé. Demande l'accès, puis approuve-le sur un appareil qui l'a déjà (même code des deux côtés)."));
+  const code = el("p"), demander = el("button", {textContent: T("Demander l'accès")});
+  demander.onclick = async () => {
+    code.replaceChildren(T("Code à vérifier :") + " ", el("b", {textContent: await demanderAcces()}), el("br"), T("En attente d'approbation…"));
+    clearInterval(attenteAcces);
+    attenteAcces = setInterval(async () => {
+      if ($("v-reglages").hidden) return clearInterval(attenteAcces);
+      try { if (await recupererAcces()) { clearInterval(attenteAcces); afficherChiffrement(); } }
+      catch (x) { clearInterval(attenteAcces); code.textContent = x.message; }
+    }, 5000);
+  };
+  const champ = el("input", {type: "password", autocomplete: "off", placeholder: T("Clé de secours")});
+  const secours = el("button", {className: "s", textContent: T("Utiliser la clé de secours")}), err = el("p", {style: "color:#e01b24"});
+  secours.onclick = async () => {
+    err.textContent = T("Ouverture… (quelques secondes)");
+    try {
+      const o = (await objets("profil")).cle, moi = await (await api("moi")).json();
+      cleK = await SM.ouvrirSecours(o.texte, champ.value, moi.utilisateur || "", attendre);
+      await SM.ecrire("profil", cleK);
+      afficherChiffrement();
+    } catch (x) { err.textContent = x.message; }
+  };
+  boite.append(el("div", {className: "actions"}, demander), code, champ, el("div", {className: "actions"}, secours), err);
+}
+async function listerDemandes(boite) {
+  const objs = await objets("profil");
+  for (const [cle, o] of Object.entries(objs)) {
+    if (!cle.startsWith("demande-")) continue;
+    let d;
+    try { d = JSON.parse(o.texte); } catch (x) { continue; }
+    if (!d.pub || d.appareil === appareil || o.appareil !== d.appareil) continue;  // la mienne, ou écrite par un autre
+    const acces = objs["acces-" + cle.slice(8)];
+    if (acces && acces.version > o.version) continue;  // déjà réglée
+    const pub = SM.deb64(d.pub), code = await SM.codeVerification(pub);
+    const repondre = async accepter => {
+      if (accepter && !confirm(`${T("Le code affiché sur l'autre appareil est-il bien")} ${code} ?`)) return;
+      const contenu = accepter ? await SM.envelopperPour(cleK, pub, d.appareil) : {refuse: true};
+      await ecrireObjet("profil", "acces-" + cle.slice(8), acces ? acces.version : 0, JSON.stringify(contenu));
+      afficherChiffrement();
+    };
+    const oui = el("button", {textContent: T("Approuver")}), non = el("button", {className: "s", textContent: T("Refuser")});
+    oui.onclick = () => repondre(true); non.onclick = () => repondre(false);
+    boite.append(el("p", {}, `« ${d.appareil} » ${T("demande l'accès. Code :")} `, el("b", {textContent: code})), el("div", {className: "actions"}, oui, non));
+  }
+}
+
+// --- coffres --------------------------------------------------------------------
+async function chargerCoffres() {
+  if (sessionOrdi()) return [];
+  const objs = await objets("coffres"), liste = [];
+  for (const [id, o] of Object.entries(objs)) {
+    const k = await SM.lire("coffre:" + id);
+    let nom = null;
+    if (k) { try { nom = await SM.nomCoffre(id, o.texte, k); } catch (x) {} }
+    liste.push({id, objet: o.texte, nom});
+  }
+  coffresOuverts = liste.filter(c => c.nom);
+  remplirDossiers();
+  return liste;
+}
+async function listerCoffres() {
+  const ul = $("coffres"), form = $("coffre-form");
+  ul.replaceChildren(); form.replaceChildren();
+  let liste;
+  try { liste = await chargerCoffres(); } catch (x) { return; }
+  for (const c of liste) {
+    const li = el("li", {}, el("span", {textContent: c.nom ? "🔓 " + c.nom : T("🔒 Coffre verrouillé")}));
+    const b = el("button", {className: "s", textContent: c.nom ? T("Verrouiller") : T("Ouvrir")});
+    b.onclick = async e => {
+      e.stopPropagation();
+      if (c.nom) { await SM.effacer("coffre:" + c.id); delete clesDossiers[c.id]; if (dossierCourant === c.id) dossierCourant = "documents"; return listerCoffres(); }
+      const champ = el("input", {type: "password", autocomplete: "off", placeholder: T("Phrase du coffre, ou code de secours")});
+      const ok = el("button", {textContent: T("Ouvrir")}), err = el("p", {className: "g"});
+      ok.onclick = async () => {
+        err.textContent = T("Ouverture… (quelques secondes)");
+        const t = champ.value.trim(), secours = /^[A-Za-z2-7]{4}(-[A-Za-z2-7]{4}){7}$/.test(t);
+        try {
+          const k = await SM.ouvrirCoffre(c.id, c.objet, secours ? null : champ.value, secours ? t : null, attendre);
+          await SM.ecrire("coffre:" + c.id, k);
+          listerCoffres();
+        } catch (x) { err.textContent = T(x.message); }
+      };
+      form.replaceChildren(el("p", {}, el("b", {textContent: T("Ouvrir")})), champ, el("div", {className: "actions"}, ok), err);
+    };
+    li.append(b); ul.append(li);
+  }
+  if (!liste.length) ul.append(el("li", {className: "g", textContent: T("Aucun coffre.")}));
+  const creer = el("button", {className: "s", textContent: T("Créer un coffre")});
+  creer.onclick = () => {
+    const nom = el("input", {placeholder: T("Nom du coffre")});
+    const p1 = el("input", {type: "password", autocomplete: "new-password", placeholder: T("Phrase du coffre (10 caractères ou plus)")});
+    const p2 = el("input", {type: "password", autocomplete: "new-password", placeholder: T("Encore une fois")});
+    const ok = el("button", {textContent: T("Créer")}), err = el("p", {className: "g"});
+    ok.onclick = async () => {
+      if (p1.value !== p2.value) { err.textContent = T("Les deux phrases sont différentes."); return; }
+      err.textContent = T("Ouverture… (quelques secondes)");
+      try {
+        const n = await SM.creerCoffre(nom.value.trim(), p1.value, attendre);
+        await ecrireObjet("coffres", n.ident, 0, n.objet);
+        await SM.ecrire("coffre:" + n.ident, n.k);
+        await listerCoffres();
+        $("coffre-form").replaceChildren(el("p", {textContent: T("Si tu oublies la phrase, ce code est le SEUL moyen d'ouvrir le coffre. Écris-le sur papier :")}),
+          el("input", {value: n.code, readOnly: true}));
+      } catch (x) { err.textContent = T(x.message); }
+    };
+    form.replaceChildren(nom, p1, p2, el("div", {className: "actions"}, ok), err);
+  };
+  ul.append(el("li", {}, creer));
+}
+
+// --- langue -------------------------------------------------------------------
+$("langue").value = localStorage.getItem("langue") || "";
+$("langue").onchange = () => { if ($("langue").value) localStorage.setItem("langue", $("langue").value); else localStorage.removeItem("langue"); location.reload(); };
+
 // --- réglages ----------------------------------------------------------------
 $("b-profil").onclick = async () => {
   const d = await (await api("profil-apple", {method: "POST"})).json();
@@ -290,6 +545,7 @@ function demarrer() {
   if (!appareil) api("moi").then(r => r.json()).then(d => { appareil = d.appareil; localStorage.setItem("appareil", appareil); $("moi").textContent = appareil; });
   $("moi").textContent = appareil;
   api("partages").then(r => r.json()).then(d => remplirDossiers(d.partages || [])).catch(() => {});
+  pret = preparerChiffrement().then(() => chargerCoffres().catch(() => {}));
   voir("fichiers");
 }
 demarrer();

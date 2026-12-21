@@ -39,7 +39,7 @@ import java.util.Locale;
 
 /** Écran unique de l'application : jumelage, puis état et réglages. */
 public class Principale extends Activity {
-    static final String VERSION = "1.21.3";
+    static final String VERSION = "1.22.0";
     static final int CODE = 28;
     static final String ACTION_MAJ = "io.github.syncmaison.android.MAJ";
 
@@ -458,6 +458,7 @@ public class Principale extends Activity {
         construirePartage(p);
         construirePressePapier(p);
         construireDav(p);
+        construireApps(p);
         construireTri(p);
         construireLangue(p);
 
@@ -839,6 +840,75 @@ public class Principale extends Activity {
         Api api = new Api(reglages.serveur(), reglages.jeton(), reglages.adresseLocale());
         api.choisir();
         return api;
+    }
+
+    // -- Apps de tes autres appareils (comme sur les PC) ---------------------------------------
+    private void construireApps(LinearLayout p) {
+        final LinearLayout c = carte(p, T.t("Apps de tes autres appareils"));
+        ligneInterrupteur(c, T.t("Proposer les apps de mes autres appareils"),
+                T.t("Une app installée sur ton téléphone, ta tablette ou un PC (si elle existe sur Android) est proposée ici. ")
+                        + T.t("Rien ne s'installe sans toi : « Installer » ouvre le Play Store."),
+                reglages.p.getBoolean("sync_apps", true), basculer("sync_apps"));
+        final LinearLayout liste = new LinearLayout(this);
+        liste.setOrientation(LinearLayout.VERTICAL);
+        c.addView(liste);
+        remplirApps(liste);
+    }
+
+    private void remplirApps(final LinearLayout liste) {
+        liste.removeAllViews();
+        JSONArray attente;
+        try {
+            attente = new JSONObject(reglages.p.getString("apps", "{}")).optJSONArray("en_attente");
+        } catch (Exception e) {
+            attente = null;
+        }
+        java.util.Set<String> ici = Moteur.appsInstallees(this);
+        int n = 0;
+        for (int i = 0; attente != null && i < attente.length(); i++) {
+            final JSONObject a = attente.optJSONObject(i);
+            if (a == null || ici.contains(a.optString("paquet"))) continue;
+            n++;
+            LinearLayout l = new LinearLayout(this);
+            l.setGravity(Gravity.CENTER_VERTICAL);
+            l.setPadding(0, dp(8), 0, dp(8));
+            LinearLayout textes = new LinearLayout(this);
+            textes.setOrientation(LinearLayout.VERTICAL);
+            textes.addView(texte(a.optString("nom"), 16, cTexte, false));
+            textes.addView(texte(T.t("de ") + a.optString("appareil"), 13, cDiscret, false));
+            l.addView(textes, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            Button oui = bouton(T.t("Installer"), true);
+            Button non = bouton(T.t("Non"), false);
+            l.addView(non);
+            l.addView(oui);
+            liste.addView(l);
+            oui.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    String paquet = a.optString("paquet");
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + paquet)));
+                    } catch (Exception e) {
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                                Uri.parse("https://play.google.com/store/apps/details?id=" + paquet)));
+                    }
+                }
+            });
+            non.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    try {
+                        JSONObject etat = new JSONObject(reglages.p.getString("apps", "{}"));
+                        Apps.refuser(etat, a.optString("paquet"));
+                        reglages.p.edit().putString("apps", etat.toString()).apply();
+                    } catch (Exception e) {
+                        // on garde la liste telle quelle
+                    }
+                    remplirApps(liste);
+                }
+            });
+        }
+        if (n == 0) liste.addView(texte(T.t("Aucune app à proposer pour l'instant."), 14, cDiscret, false));
     }
 
     // -- Tri des photos (fait par le Pi, réglage propre à chaque utilisateur) -----------------------

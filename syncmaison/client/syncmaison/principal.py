@@ -89,14 +89,20 @@ class Client:
         if linux and config.sync_apps:
             from .apps import SyncApps
             self.apps = SyncApps(self.api, config.nom_appareil, d / "apps.json")
+        elif config.sync_apps:  # Windows (winget), Mac (Homebrew) : la fenêtre montre les apps proposées
+            from .autres import SyncAppsAutres
+            self.apps = SyncAppsAutres(self.api, config.nom_appareil, d / "apps.json")
         if linux and config.sync_parametres:
             from .parametres import SyncParametres
             self.parametres = SyncParametres(self.api, d / "parametres.json", config.parametres_exclus,
                                              config.touches_f_locales)
         self.wifi = None
-        if linux and config.sync_wifi and config.phrase_wifi:
+        if config.sync_wifi and config.phrase_wifi:
             from .wifi import SyncWifi  # chargé seulement si utilisé
             self.wifi = SyncWifi(self.api, config.phrase_wifi, d / "wifi.json")
+            if not linux:
+                from . import autres
+                self.wifi.lire, self.wifi.ecrire = autres.wifi_locaux, autres.wifi_ajouter
         self.bluetooth = None
         if linux and config.sync_bluetooth and config.phrase_wifi and shutil.which("bluetoothctl"):
             from .bluetooth import SyncBluetooth
@@ -119,19 +125,31 @@ class Client:
             try:
                 if module is self.bluetooth:
                     module.synchroniser(notifier=notifier)
+                elif module is self.wifi and not hasattr(module, "lire"):
+                    module.synchroniser()
+                elif module is self.wifi:
+                    module.synchroniser(lire=module.lire, ecrire=module.ecrire)
+                elif module is self.apps and SYSTEME != "linux":
+                    if module.synchroniser():
+                        notifier(T("Apps de tes autres appareils"),
+                                 T("De nouvelles apps sont proposées. Ouvre SyncMaison pour les installer (ou dire non)."))
                 else:
                     module.synchroniser()
             except Exception as e:
                 log.error("Erreur %s : %s", nom, e)
 
     def verifier_maj(self):
-        """Toutes les 6 heures : y a-t-il une nouvelle version sur le NAS ?"""
+        """Toutes les 6 heures : y a-t-il une nouvelle version (sur le NAS ; sur GitHub pour Windows et Mac) ?"""
         if time.time() - self.derniere_verif_maj < 6 * 3600:
             return
         self.derniere_verif_maj = time.time()
         from .majs import nouvelle_version
         try:
-            v = nouvelle_version(self.api)
+            if SYSTEME == "linux":
+                v = nouvelle_version(self.api)
+            else:
+                from .autres import verifier_maj
+                v = (verifier_maj() or {}).get("version")
         except Exception as e:
             log.debug("Vérification des mises à jour impossible : %s", e)
             return
