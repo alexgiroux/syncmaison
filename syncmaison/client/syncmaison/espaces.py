@@ -165,8 +165,74 @@ def chiffrement_complet(config: Config, api, dossiers: dict, apis: dict, rafraic
             dossiers[cle_etat] = chemin
             apis[cle_etat] = coffre.ApiCoffre(api, coffre.CleCoffre(profil.cle_dossier(k, d)),
                                               DOSSIER_DONNEES / "coffres-tmp", serveur=d)
+            if rafraichir:
+                try:
+                    etat = etat or fichiers.Etat(config.donnees / "fichiers.db")
+                    retirer_copies_chiffrees(api, apis[cle_etat], etat, d, chemin)
+                except Exception as err:
+                    log.warning("Copies chiffrées dans %s : %s", d, err)
     if change:
         _noter_chiffrement(modes=modes)
+
+
+MOTIF_CHIFFRE = re.compile(r"([a-z2-7]{2})/(\1[a-z2-7]{30})")
+DOSSIER_RETIRES = DOSSIER_DONNEES / "copies-chiffrees-retirees"
+
+
+def retirer_copies_chiffrees(api, ac, etat, d: str, racine: Path) -> int:
+    """Corrige un bogue des versions 1.18.0 à 1.18.2 : un PC encore en mode normal pouvait télécharger
+    les fichiers chiffrés tels quels (dossiers « 2a », « 2b »… pleins de noms illisibles), puis les
+    renvoyer une fois approuvé. Ces copies illisibles sont déplacées hors du dossier (jamais effacées)
+    et leurs doubles sur le serveur vont dans « Fichiers supprimés ». Les vrais fichiers ne sont pas touchés."""
+    import shutil
+    if not racine.is_dir():
+        return 0
+    candidats = {}
+    for p in racine.glob("??/*"):
+        rel = p.relative_to(racine).as_posix()
+        if MOTIF_CHIFFRE.fullmatch(rel) and p.is_file():
+            candidats[rel] = p
+    try:
+        verifies = set(json.loads(FICHIER_CHIFFREMENT.read_text()).get("copies_verifiees", []))
+    except (OSError, ValueError):
+        verifies = set()
+    if not candidats and d in verifies:
+        return 0  # déjà vérifié et rien de neuf ici : pas besoin de relire tout le serveur
+    doubles = [e for e in ac.changements(d, 0)["entrees"]
+               if not e["supprime"] and MOTIF_CHIFFRE.fullmatch(e["chemin"])]
+    if not candidats and not doubles:
+        _noter_chiffrement(copies_verifiees=sorted(verifies | {d}))
+        return 0
+    chiffres = {e["chemin"] for e in api.changements(d, 0)["entrees"] if e.get("meta")}
+    n, echec = 0, False
+    for rel, p in candidats.items():
+        if rel not in chiffres:
+            continue  # un vrai fichier qui ressemble par hasard : on n'y touche pas
+        dest = DOSSIER_RETIRES / d / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists():
+            dest = dest.with_name(dest.name + "-" + str(os.getpid()))
+        shutil.move(str(p), str(dest))
+        n += 1
+        try:
+            p.parent.rmdir()
+        except OSError:
+            pass
+    for e in doubles:
+        if e["chemin"] not in chiffres:
+            continue
+        try:
+            ac.supprimer(d, e["chemin"], e["version"])
+        except Exception as err:
+            log.warning("Double chiffré %s/%s : %s", d, e["chemin"], err)
+            echec = True
+            continue
+        etat.oublier("c:" + d, e["chemin"])
+    if not echec:
+        _noter_chiffrement(copies_verifiees=sorted(verifies | {d}))
+    if n:
+        log.warning("%d copie(s) chiffrée(s) illisible(s) retirée(s) de %s (gardées dans %s).", n, racine, DOSSIER_RETIRES)
+    return n
 
 
 def fichiers_reguliers(config: Config) -> set:

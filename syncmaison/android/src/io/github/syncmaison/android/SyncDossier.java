@@ -408,6 +408,8 @@ public class SyncDossier {
             JSONArray entrees = reponse.getJSONArray("entrees");
             for (int i = 0; i < entrees.length(); i++) {
                 JSONObject e = entrees.getJSONObject(i);
+                // Entrée chiffrée (« meta ») : seule ApiCoffre, qui l'enlève, sait la lire. Jamais telle quelle.
+                if (!e.optString("meta", "").isEmpty()) continue;
                 String rel = c.versLocal(e.getString("chemin"));
                 if (rel != null && !rel.isEmpty()) distants.put(rel, e);
             }

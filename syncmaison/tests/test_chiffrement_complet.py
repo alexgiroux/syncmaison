@@ -137,6 +137,53 @@ class TestChiffrementComplet(Banc):
         self.sync("portable")
         self.assertEqual((self.racine("portable") / "nouveau.txt").read_text(), "écrit sur le portable")
 
+    def test_copies_chiffrees_brutes(self):
+        """Bogue 1.18.x : un PC en mode normal téléchargeait les fichiers chiffrés tels quels (dossiers 2a, 2b…)."""
+        from syncmaison import espaces
+        self.toucher(self.racine("bureau") / "Vacances" / "plage.jpg", "photo de plage")
+        self.sync("bureau")
+        self.sync("portable")
+        with self.tr["bureau"]:
+            profil.activer(self.api["bureau"], "principal")
+            k = profil.cle_locale()
+            profil.migrer(self.api["bureau"], k, "documents", True, self.t / "tmp")
+        b = self.sd_chiffre("bureau", k)
+        b.synchroniser()
+        self.toucher(self.racine("bureau") / "neuve.jpg", "photo neuve")
+        b.synchroniser()
+        # 1) Le mode normal n'applique plus jamais une entrée chiffrée.
+        self.sync("portable")
+        bruts = [p for p in self.racine("portable").glob("??/*") if espaces.MOTIF_CHIFFRE.fullmatch(
+            p.relative_to(self.racine("portable")).as_posix())]
+        self.assertEqual(bruts, [])
+        # 2) Réparer un PC déjà touché : copies brutes posées à la main, puis renvoyées chiffrées (ancien bogue).
+        chiffres = [e for e in self.api["portable"].changements("documents", 0)["entrees"] if e.get("meta")]
+        self.assertTrue(chiffres)
+        for e in chiffres:
+            dest = self.racine("portable") / e["chemin"]
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            self.api["portable"].telecharger("documents", e["chemin"], dest)
+        p = self.sd_chiffre("portable", k)
+        p.synchroniser()  # renvoie les doubles chiffrés (comme la 1.18.2)
+        b.synchroniser()
+        self.assertTrue(list(self.racine("bureau").glob("??/*")))
+        retires = self.t / "retires"
+        with mock.patch.object(espaces, "DOSSIER_RETIRES", retires), \
+                mock.patch.object(espaces, "FICHIER_CHIFFREMENT", self.t / "chiffrement.json"):
+            n = espaces.retirer_copies_chiffrees(self.api["portable"], p.api, self.pc["portable"][0].etat,
+                                                 "documents", self.racine("portable"))
+            self.assertEqual(n, len(chiffres))
+            self.assertEqual(espaces.retirer_copies_chiffrees(self.api["portable"], p.api, self.pc["portable"][0].etat,
+                                                              "documents", self.racine("portable")), 0)
+        self.assertEqual(len([f for f in retires.rglob("*") if f.is_file()]), len(chiffres))  # gardées, pas effacées
+        p.synchroniser()
+        b.synchroniser()
+        for n_ in ("bureau", "portable"):
+            r = self.racine(n_)
+            self.assertEqual([x for x in r.glob("??/*")], [], n_)
+            self.assertEqual((r / "Vacances" / "plage.jpg").read_text(), "photo de plage")
+            self.assertEqual((r / "neuve.jpg").read_text(), "photo neuve")
+
     def test_appareil_renomme(self):
         """Le PC s'appelle autrement sur le serveur (renommé dans la Console) : la demande marche quand même."""
         from syncmaison import espaces

@@ -39,7 +39,7 @@ import java.util.Locale;
 
 /** Écran unique de l'application : jumelage, puis état et réglages. */
 public class Principale extends Activity {
-    static final String VERSION = "1.21.2";
+    static final String VERSION = "1.21.3";
     static final int CODE = 28;
     static final String ACTION_MAJ = "io.github.syncmaison.android.MAJ";
 

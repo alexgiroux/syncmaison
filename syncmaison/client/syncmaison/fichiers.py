@@ -329,7 +329,9 @@ class SyncDossier:
 
         # Ce qui a changé sur le serveur.
         reponse = self.api.changements(self.dossier, self.etat.curseur(self.dossier))
-        distants = {e["chemin"]: e for e in reponse["entrees"]}
+        # Une entrée avec « meta » est chiffrée : seule l'Api d'un coffre (qui l'enlève) sait la lire.
+        # En mode normal, on ne la télécharge jamais telle quelle.
+        distants = {e["chemin"]: e for e in reponse["entrees"] if not e.get("meta")}
 
         for rel, distante in distants.items():
             if rel in instables:
