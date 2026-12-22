@@ -18,7 +18,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import __version__  # noqa: E402
 from .config import (ADRESSE_LOCALE_DEFAUT, nom_ordinateur, DOSSIER_DONNEES, DOSSIERS_XDG, FICHIER_CONFIG,  # noqa: E402
@@ -38,6 +38,39 @@ DOSSIERS = {  # identifiant -> (titre, icône)
     "telechargements": (T("Téléchargements"), "folder-download-symbolic"),
 }
 SOURCES = {"apt": T("Paquet Ubuntu"), "apt-app": T("Application Ubuntu"), "snap": "Snap", "flatpak": "Flatpak"}
+
+# Accueil (1.20) : identifiant, icône, titre, description (textes traduits à l'affichage).
+TUILES = [
+    ("dossiers", "folder-symbolic", "Mes dossiers", "Ce qui est copié sur ton serveur"),
+    ("apps", "view-app-grid-symbolic", "Applications", "Celles de tes autres appareils"),
+    ("reseau", "network-wireless-symbolic", "Wi-Fi et Bluetooth", "Réseaux, appareils, Internet mobile"),
+    ("copier", "edit-paste-symbolic", "Copier-coller", "Entre tes appareils"),
+    ("contacts", "x-office-address-book-symbolic", "Contacts et agendas", "Les mêmes partout"),
+    ("securite", "channel-secure-symbolic", "Sécurité", "Chiffrement et coffres"),
+    ("partager", "emblem-shared-symbolic", "Partager", "Liens et édition à plusieurs"),
+    ("plus", "emblem-system-symbolic", "Plus", "Mises à jour, langue, bureau, connexion"),
+]
+
+CSS = b"""
+.sm-bandeau { border-radius: 18px; padding: 16px 20px; color: white; }
+.sm-bandeau.sm-ok { background: #1a7f44; }
+.sm-bandeau.sm-attention { background: #b45309; }
+.sm-bandeau.sm-info { background: #1d5bc7; }
+.sm-etat { font-size: 1.35em; font-weight: 700; }
+.sm-maintenant { color: white; background: rgba(255,255,255,0.18); border-radius: 999px; padding: 6px 16px; }
+.sm-tuile { border-radius: 18px; padding: 16px; min-height: 96px; background: alpha(@window_fg_color, 0.06); }
+.sm-tuile:hover { background: alpha(@accent_bg_color, 0.14); }
+.sm-titre { font-size: 1.15em; font-weight: 700; }
+.sm-badge { color: #1a7f44; font-weight: 600; }
+.sm-badge.sm-avertir { color: #b45309; }
+"""
+
+
+def installer_css():
+    fournisseur = Gtk.CssProvider()
+    fournisseur.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), fournisseur,
+                                              Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
 
 def systemctl(*args):
@@ -221,43 +254,133 @@ class FenetrePrincipale(Adw.ApplicationWindow):
         entete = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="SyncMaison", subtitle=f"{self.config.nom_appareil} · version {__version__}"))
         rafraichir = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=T("Synchroniser maintenant"))
         rafraichir.connect("clicked", self._maintenant)
+        self.b_retour = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=T("Retour"), visible=False)
+        self.b_retour.connect("clicked", lambda *_: self.navigation.pop())
+        entete.pack_start(self.b_retour)
         entete.pack_start(rafraichir)
         menu = Gio.Menu()
         menu.append(T("Reconfigurer ce PC"), "app.reconfigurer")
         menu.append(T("À propos de SyncMaison"), "app.apropos")
         entete.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=T("Menu")))
 
-        self.page = Adw.PreferencesPage()
+        # 1.20 : accueil en grandes tuiles ; chaque tuile ouvre une page de réglages.
+        self.pages = {ident: Adw.PreferencesPage() for ident, *_ in TUILES}
+        self.pages_nav = {}
+        self._sur("plus")
         self._groupe_etat()
+        self._sur("apps")
         self._groupe_apps()
+        self._sur("reseau")
         self._groupe_bluetooth()
+        self._sur("dossiers")
         self._groupe_dossiers()
         self._groupe_partages()
+        self._groupe_a_la_demande()
+        self._sur("securite")
         self._groupe_chiffrement()
         self._groupe_coffres()
-        self._groupe_a_la_demande()
+        self._sur("partager")
         self._groupe_liens()
         self._groupe_options()
+        self._sur("plus")
         self._groupe_connexion()
 
+        self.navigation = Adw.NavigationView()
+        self.navigation.add(Adw.NavigationPage(title="SyncMaison", tag="accueil", child=self._accueil()))
         vue = Adw.ToolbarView()
         vue.add_top_bar(entete)
         self.banniere = Adw.Banner(title=T("Le serveur est injoignable. Nouvel essai bientôt."))
         vue.add_top_bar(self.banniere)
-        vue.set_content(self.page)
+        vue.set_content(self.navigation)
         self.toasts.set_child(vue)
         self.set_content(self.toasts)
+        self.navigation.connect("notify::visible-page", self._page_changee)
 
         self._rafraichir()
         GLib.timeout_add_seconds(2, self._rafraichir)
 
+    # -- accueil en tuiles (1.20) ------------------------------------------------
+    def _sur(self, ident):
+        """Les groupes créés ensuite vont dans la page de cette tuile."""
+        self.page = self.pages[ident]
+
+    def _accueil(self):
+        installer_css()
+        defil = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        clamp = Adw.Clamp(maximum_size=820)
+        boite = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14,
+                        margin_top=18, margin_bottom=24, margin_start=18, margin_end=18)
+        # Bandeau d'état
+        self.bandeau = Gtk.Box(spacing=14)
+        self.bandeau.add_css_class("sm-bandeau")
+        self.icone_etat = Gtk.Image(icon_name="emblem-synchronizing-symbolic", pixel_size=32)
+        textes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+        self.t_etat = Gtk.Label(label=T("Chargement…"), xalign=0, wrap=True)
+        self.t_etat.add_css_class("sm-etat")
+        self.t_etat_detail = Gtk.Label(xalign=0, wrap=True)
+        textes.append(self.t_etat)
+        textes.append(self.t_etat_detail)
+        maintenant = Gtk.Button(label=T("Synchroniser maintenant"), valign=Gtk.Align.CENTER)
+        maintenant.add_css_class("sm-maintenant")
+        maintenant.connect("clicked", self._maintenant)
+        self.bandeau.append(self.icone_etat)
+        self.bandeau.append(textes)
+        self.bandeau.append(maintenant)
+        boite.append(self.bandeau)
+        aide = Gtk.Label(label=T("Clique sur une tuile pour voir ou changer ce qui se passe."), xalign=0, wrap=True)
+        aide.add_css_class("dim-label")
+        boite.append(aide)
+        grille = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
+                             min_children_per_line=2, max_children_per_line=4,
+                             column_spacing=12, row_spacing=12)
+        self.badges = {}
+        for ident, icone, titre, detail in TUILES:
+            b = Gtk.Button()
+            b.add_css_class("sm-tuile")
+            c = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            c.append(Gtk.Image(icon_name=icone, pixel_size=32, halign=Gtk.Align.START))
+            t = Gtk.Label(label=T(titre), xalign=0, wrap=True)
+            t.add_css_class("sm-titre")
+            c.append(t)
+            d = Gtk.Label(label=T(detail), xalign=0, wrap=True)
+            d.add_css_class("dim-label")
+            c.append(d)
+            badge = Gtk.Label(xalign=0, visible=False)
+            badge.add_css_class("sm-badge")
+            c.append(badge)
+            self.badges[ident] = badge
+            b.set_child(c)
+            b.connect("clicked", self._ouvrir, ident)
+            grille.append(b)
+        boite.append(grille)
+        clamp.set_child(boite)
+        defil.set_child(clamp)
+        return defil
+
+    def _ouvrir(self, _b, ident):
+        if ident not in self.pages_nav:
+            titre = next(T(t) for i, _ic, t, _d in TUILES if i == ident)
+            self.pages_nav[ident] = Adw.NavigationPage(title=titre, tag=ident, child=self.pages[ident])
+        self.navigation.push(self.pages_nav[ident])
+
+    def _page_changee(self, *_):
+        page = self.navigation.get_visible_page()
+        self.b_retour.set_visible(page is not None and page.get_tag() != "accueil")
+
+    def _badge(self, ident, texte):
+        b = self.badges.get(ident)
+        if b is None:
+            return
+        b.set_label(texte or "")
+        b.set_visible(bool(texte))
+        if texte and texte.startswith("⚠"):
+            b.add_css_class("sm-avertir")
+        else:
+            b.remove_css_class("sm-avertir")
+
     # -- groupes ---------------------------------------------------------------
     def _groupe_etat(self):
-        g = Adw.PreferencesGroup()
-        self.ligne_etat = Adw.ActionRow(title=T("Chargement…"))
-        self.icone_etat = Gtk.Image(icon_name="emblem-synchronizing-symbolic", pixel_size=32)
-        self.ligne_etat.add_prefix(self.icone_etat)
-        g.add(self.ligne_etat)
+        g = Adw.PreferencesGroup(title=T("Activité"))
         self.activite = Adw.ExpanderRow(title=T("Activité récente"), subtitle=T("Rien pour l'instant"))
         self.lignes_activite: list[Gtk.Widget] = []
         g.add(self.activite)
@@ -858,7 +981,6 @@ class FenetrePrincipale(Adw.ApplicationWindow):
         d.present(self)
 
     def _groupe_options(self):
-        g = Adw.PreferencesGroup(title=T("Synchroniser aussi"))
         options = [
             ("sync_apps", T("Applications"), T("Te proposer les apps installées sur tes autres PC et ton téléphone"), "view-app-grid-symbolic"),
             ("sync_parametres", T("Réglages GNOME"), T("Thème, fond d'écran, dock, raccourcis…"), "preferences-desktop-appearance-symbolic"),
@@ -871,13 +993,23 @@ class FenetrePrincipale(Adw.ApplicationWindow):
             ("touches_f_locales", T("Garder les touches F1 à F12 propres à ce PC"),
              T("Les raccourcis avec F1…F12 ne sont pas copiés entre tes PC"), "input-keyboard-symbolic"),
         ]
+        ou = {"sync_apps": "apps", "sync_parametres": "plus", "sync_wifi": "reseau", "sync_bluetooth": "reseau",
+              "sync_presse_papier": "copier", "sync_contacts": "contacts", "touches_f_locales": "plus"}
+        titres = {"apps": T("Applications"), "plus": T("Réglages du bureau"), "reseau": T("Wi-Fi et Bluetooth"),
+                  "copier": T("Copier-coller"), "contacts": T("Contacts et calendriers")}
+        groupes = {}
         for attr, titre, sous_titre, icone in options:
+            cible = ou[attr]
+            if cible not in groupes:
+                groupes[cible] = Adw.PreferencesGroup(title=titres[cible])
+                self.pages[cible].add(groupes[cible])
             row = Adw.SwitchRow(title=titre, subtitle=sous_titre, active=getattr(self.config, attr))
             row.add_prefix(Gtk.Image(icon_name=icone))
             row.connect("notify::active", self._changer_option, attr)
-            g.add(row)
+            groupes[cible].add(row)
             if attr == "sync_wifi":
                 self.ligne_wifi = row
+        g = groupes["plus"]
         # Mises à jour (zip déposé sur le NAS).
         self.ligne_maj = Adw.ActionRow(title=T("Mises à jour"), subtitle=T(f"Version {__version__} installée"))
         self.ligne_maj.add_prefix(Gtk.Image(icon_name="software-update-available-symbolic"))
@@ -903,14 +1035,13 @@ class FenetrePrincipale(Adw.ApplicationWindow):
         self.b_tel = Gtk.Button(label=T("Connecter"), valign=Gtk.Align.CENTER)
         self.b_tel.connect("clicked", self._internet_telephone)
         self.ligne_tel.add_suffix(self.b_tel)
-        g.add(self.ligne_tel)
+        groupes["reseau"].add(self.ligne_tel)
         # Phrase secrète Wi-Fi : sans elle, le Wi-Fi n'est pas synchronisé.
         self.e_phrase = Adw.PasswordEntryRow(title=T("Phrase secrète Wi-Fi (la même sur tous tes PC)"),
                                              show_apply_button=True)
         self.e_phrase.connect("apply", self._changer_phrase)
-        g.add(self.e_phrase)
+        groupes["reseau"].add(self.e_phrase)
         self._afficher_etat_phrase()
-        self.page.add(g)
 
     def _montrer_maj(self, version):
         self.maj_dispo = version
@@ -1174,6 +1305,16 @@ class FenetrePrincipale(Adw.ApplicationWindow):
             self._rafraichir()
 
     # -- mise à jour de l'affichage ---------------------------------------
+    def _etat(self, titre, detail, icone, ton):
+        self.t_etat.set_label(titre)
+        self.t_etat_detail.set_label(detail)
+        self.icone_etat.set_from_icon_name(icone)
+        for t in ("ok", "attention", "info"):
+            if t == ton:
+                self.bandeau.add_css_class("sm-" + t)
+            else:
+                self.bandeau.remove_css_class("sm-" + t)
+
     def _remplir_activite(self, journal):
         for w in self.lignes_activite:
             self.activite.remove(w)
@@ -1190,20 +1331,22 @@ class FenetrePrincipale(Adw.ApplicationWindow):
         connexion = {"maison": T("à la maison"), "distance": T("à distance (DuckDNS)"), "direct": T("connecté")}.get(
             s.get("connexion"), "")
         if etat == "a_jour":
-            self.ligne_etat.set_title(T("Tout est à jour"))
-            self.ligne_etat.set_subtitle(T(f"Dernière synchro à {heure(s['derniere'])} · {connexion}"))
-            self.icone_etat.set_from_icon_name("emblem-ok-symbolic")
+            self._etat(T("Tout est à jour"), T(f"Dernière synchro à {heure(s['derniere'])} · {connexion}"),
+                       "emblem-ok-symbolic", "ok")
         elif etat == "synchronisation":
-            self.ligne_etat.set_title(T("Synchronisation en cours…"))
-            self.ligne_etat.set_subtitle(connexion or T("Recherche du serveur"))
-            self.icone_etat.set_from_icon_name("emblem-synchronizing-symbolic")
+            self._etat(T("Synchronisation en cours…"), connexion or T("Recherche du serveur"),
+                       "emblem-synchronizing-symbolic", "ok")
         elif etat == "hors_ligne":
-            self.ligne_etat.set_title(T("Hors ligne"))
-            self.ligne_etat.set_subtitle(T("Tes fichiers seront envoyés dès le retour de la connexion"))
-            self.icone_etat.set_from_icon_name("network-offline-symbolic")
+            self._etat(T("Hors ligne"), T("Tes fichiers seront envoyés dès le retour de la connexion"),
+                       "network-offline-symbolic", "attention")
         else:
-            self.ligne_etat.set_title(T("En attente du service"))
-            self.ligne_etat.set_subtitle(T("SyncMaison démarre…"))
+            self._etat(T("En attente du service"), T("SyncMaison démarre…"), "emblem-synchronizing-symbolic", "info")
+        actifs = sum(1 for i in DOSSIERS if self.config.reglages_dossiers.get(i, "auto") != "non")
+        self._badge("dossiers", T(f"✓ {actifs} activé(s)"))
+        self._badge("copier", "✓ " + T("Activé") if self.config.sync_presse_papier else "")
+        self._badge("contacts", "✓ " + T("Activé") if self.config.sync_contacts else "")
+        self._badge("reseau", ("✓ " + T("Activé")) if self.config.sync_wifi and self.config.phrase_wifi
+                    else ("⚠ " + T("Phrase secrète à entrer")) if self.config.sync_wifi else "")
         version_service = s.get("version")
         if etat == "hors_ligne":
             self.banniere.set_title(T("Le serveur est injoignable. Nouvel essai bientôt."))
@@ -1247,6 +1390,7 @@ class FenetrePrincipale(Adw.ApplicationWindow):
                 self.g_apps.add(r)
                 self.lignes_apps.append(r)
             self.g_apps.set_visible(bool(propositions))
+            self._badge("apps", T(f"{len(propositions)} à installer") if propositions else "")
         self._rafraichir_bt()
         return True
 

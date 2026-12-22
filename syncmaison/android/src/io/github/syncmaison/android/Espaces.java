@@ -167,7 +167,7 @@ class Espaces {
         construireLiens(p);
     }
 
-    private void construirePartages(LinearLayout p) {
+    void construirePartages(LinearLayout p) {
         LinearLayout c = a.carte(p, T.t("Dossiers partagés"));
         c.addView(a.texte(T.t("Créés sur le serveur (Console Pi) pour partager avec ta famille. Ils sont dans « Dossiers partagés » sur ce téléphone."),
                 13, a.cDiscret, false));
@@ -186,7 +186,7 @@ class Espaces {
 
     // -- coffres ----------------------------------------------------------------------
     // -- chiffrement complet (1.21) ------------------------------------------------------
-    private void construireChiffrement(LinearLayout p) {
+    void construireChiffrement(LinearLayout p) {
         final LinearLayout c = a.carte(p, T.t("Chiffrement complet"));
         c.addView(a.texte(T.t("Tes fichiers sont chiffrés sur tes appareils avant d'être envoyés. Le serveur et le disque de stockage ne voient que du charabia. Seuls tes appareils approuvés peuvent les lire."),
                 13, a.cDiscret, false));
@@ -533,7 +533,7 @@ class Espaces {
                 }).show();
     }
 
-    private void construireCoffres(LinearLayout p) {
+    void construireCoffres(LinearLayout p) {
         final LinearLayout c = a.carte(p, T.t("Coffres chiffrés"));
         c.addView(a.texte(T.t("Chiffrés sur tes appareils avant l'envoi : ni le serveur ni le NAS ne peuvent lire les noms ou le contenu. Sans la phrase NI le code de secours, personne ne peut les ouvrir."),
                 13, a.cDiscret, false));
@@ -722,7 +722,7 @@ class Espaces {
     }
 
     // -- fichiers à la demande -------------------------------------------------------------
-    private void construireDemande(LinearLayout p) {
+    void construireDemande(LinearLayout p) {
         LinearLayout c = a.carte(p, T.t("Fichiers à la demande"));
         c.addView(a.texte(T.t("Les nouveaux fichiers de ces dossiers restent sur le serveur : un petit fichier « .enligne » les remplace. Touche-le dans Mes fichiers (Ouvrir avec SyncMaison) ou utilise « Fichiers en ligne » ci-dessous."),
                 13, a.cDiscret, false));
@@ -836,7 +836,7 @@ class Espaces {
     }
 
     // -- liens de partage et édition à plusieurs ---------------------------------------
-    private void construireLiens(LinearLayout p) {
+    void construireLiens(LinearLayout p) {
         LinearLayout c = a.carte(p, T.t("Liens de partage"));
         c.addView(a.texte(T.t("Pour envoyer un fichier à quelqu'un sans compte : un lien avec date d'expiration et mot de passe au choix. Un fichier de coffre reste chiffré : la clé est dans le lien seulement."),
                 13, a.cDiscret, false));

@@ -155,7 +155,7 @@ def lancer():
     nettoyer_ancienne_version()
     racine = tk.Tk()
     racine.title("SyncMaison")
-    racine.geometry("560x620")
+    racine.geometry("600x720")
     racine.minsize(480, 520)
     try:
         icone = Path(__file__).with_name("donnees") / "icone.png"
@@ -242,7 +242,13 @@ def lancer():
             threading.Thread(target=essai, daemon=True).start()
         bouton.config(command=relier)
 
-    # -- état -----------------------------------------------------------------------------------
+    # -- accueil en grandes tuiles (1.20) --------------------------------------------------------
+    VERT, ORANGE, BLEU, FOND_TUILE, LIGNE = "#1a7f44", "#b45309", "#1d5bc7", "#ffffff", "#dde2e8"
+
+    def relancer_service():
+        arreter_service()  # relit la configuration
+        racine.after(800, demarrer_service)
+
     def ecran_etat():
         vider()
         config = Config.charger()
@@ -250,106 +256,58 @@ def lancer():
         haut = ttk.Frame(cadre)
         haut.pack(fill="x")
         ttk.Label(haut, text="🏠 SyncMaison", style="Titre.TLabel").pack(side="left")
-        ttk.Label(haut, text=f"v{__version__}", style="Gris.TLabel").pack(side="right")
-        l_etat = ttk.Label(cadre, text="…", font=("TkDefaultFont", 12, "bold"))
-        l_etat.pack(anchor="w", pady=(10, 0))
-        l_detail = ttk.Label(cadre, text="", style="Gris.TLabel", wraplength=500)
-        l_detail.pack(anchor="w")
-        boutons = ttk.Frame(cadre)
-        boutons.pack(fill="x", pady=10)
+        ttk.Label(haut, text=f"{config.nom_appareil} · v{__version__}", style="Gris.TLabel").pack(side="right")
+
+        # Bandeau d'état (vert = tout va bien)
+        bandeau = tk.Frame(cadre, background=VERT, padx=16, pady=12)
+        bandeau.pack(fill="x", pady=(12, 4))
+        l_etat = tk.Label(bandeau, text="…", font=("TkDefaultFont", 14, "bold"), fg="white", bg=VERT, anchor="w")
+        l_etat.pack(fill="x")
+        l_detail = tk.Label(bandeau, text="", fg="white", bg=VERT, anchor="w", justify="left", wraplength=480)
+        l_detail.pack(fill="x")
 
         def maintenant():
             (DOSSIER_DONNEES / "maintenant").parent.mkdir(parents=True, exist_ok=True)
             (DOSSIER_DONNEES / "maintenant").touch()
             demarrer_service()
             l_etat.config(text=T("Synchronisation…"))
-        ttk.Button(boutons, text=T("Synchroniser maintenant"), command=maintenant).pack(side="left")
-        ttk.Button(boutons, text=T("Partage et coffres…"),
-                   command=lambda: fenetre_espaces(racine, lambda: (arreter_service(), racine.after(800, demarrer_service)))
-                   ).pack(side="left", padx=8)
-        ttk.Button(boutons, text=T("Apps, Wi-Fi et plus…"),
-                   command=lambda: fenetre_plus(racine, lambda: (arreter_service(), racine.after(800, demarrer_service)))
-                   ).pack(side="left")
+        b_maintenant = tk.Button(bandeau, text=T("Synchroniser maintenant"), command=maintenant, fg="white", bg=VERT,
+                                 activebackground="#156a39", activeforeground="white", relief="solid", bd=1,
+                                 padx=12, pady=3, cursor="hand2", highlightthickness=0)
+        b_maintenant.pack(anchor="w", pady=(8, 0))
+        ttk.Label(cadre, text=T("Clique sur une tuile pour voir ou changer ce qui se passe."),
+                  style="Gris.TLabel").pack(anchor="w", pady=(10, 6))
 
-        # Dossiers
-        ttk.Label(cadre, text=T("Dossiers synchronisés"), font=("TkDefaultFont", 11, "bold")).pack(
-            anchor="w", pady=(8, 2))
-        cases = {}
-        for ident in DOSSIERS_XDG:
-            ligne = ttk.Frame(cadre)
-            ligne.pack(fill="x")
-            v = tk.BooleanVar(value=config.reglages_dossiers.get(ident, "auto") not in ("non", "false", "False"))
-            cases[ident] = v
-            ttk.Checkbutton(ligne, text=T(NOMS_DOSSIERS[ident]), variable=v,
-                            command=lambda: sauver_reglages()).pack(side="left")
-            chemin = config.dossiers.get(ident) or resoudre_dossiers({ident: "auto"}).get(ident)
-            if chemin:
-                ttk.Button(ligne, text="↗", width=3, command=lambda c=chemin: ouvrir(c)).pack(side="right")
-                ttk.Label(ligne, text=str(chemin), style="Gris.TLabel").pack(side="right", padx=6)
-
-        # Options
-        ttk.Label(cadre, text=T("Options"), font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(12, 2))
-        v_auto = tk.BooleanVar(value=demarrage_auto_actif())
-        ttk.Checkbutton(cadre, text=T("Démarrer avec l'ordinateur"), variable=v_auto,
-                        command=lambda: regler_demarrage_auto(v_auto.get())).pack(anchor="w")
-        v_pp = tk.BooleanVar(value=config.sync_presse_papier and bool(config.phrase_wifi))
-        ttk.Checkbutton(cadre, text=T("Presse-papier partagé (chiffré)"), variable=v_pp,
-                        command=lambda: sauver_reglages()).pack(anchor="w")
-        ligne_langue = ttk.Frame(cadre)
-        ligne_langue.pack(anchor="w", pady=4)
-        ttk.Label(ligne_langue, text=T("Langue")).pack(side="left")
-        noms = {"": T("Celle du système"), **langue.disponibles()}
-        v_langue = tk.StringVar(value=noms.get(config.langue, noms[""]))
-        choix = ttk.Combobox(ligne_langue, values=list(noms.values()), textvariable=v_langue, state="readonly",
-                             width=18)
-        choix.pack(side="left", padx=8)
-
-        def changer_langue(*_):
-            code = next(k for k, v in noms.items() if v == v_langue.get())
-            c = Config.charger()
-            c.langue = code
-            sauver(c)
-            arreter_service()
-            langue.choisir(code)
-            ecran_etat()
-        choix.bind("<<ComboboxSelected>>", changer_langue)
-
-        def sauver_reglages():
-            c = Config.charger()
-            for i in DOSSIERS_XDG:
-                avant = c.reglages_dossiers.get(i, "auto")
-                personnalise = avant not in ("auto", "non", "false", "False")
-                c.reglages_dossiers[i] = (avant if personnalise else "auto") if cases[i].get() else "non"
-            if v_pp.get() and not c.phrase_wifi:
-                v_pp.set(False)
-                l_detail.config(text=T("Le presse-papier demande la phrase secrète : relie de nouveau l'ordinateur."))
-            c.sync_presse_papier = v_pp.get()
-            sauver(c)
-            arreter_service()  # relit la configuration
-            racine.after(800, demarrer_service)
-
-        # Journal
-        ttk.Label(cadre, text=T("Activité"), font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(12, 2))
-        journal = tk.Text(cadre, height=7, wrap="word", relief="flat", background=racine.cget("background"))
-        journal.pack(fill="both", expand=True)
-
-        bas = ttk.Frame(cadre)
-        bas.pack(fill="x", pady=(8, 0))
-
-        def oublier():
-            if not getattr(oublier, "ok", False):
-                oublier.ok = True
-                b_oublier.config(text=T("Confirmer : oublier ce serveur ?"))
-                racine.after(4000, lambda: (setattr(oublier, "ok", False), b_oublier.config(
-                    text=T("Oublier ce serveur"))))
-                return
-            arreter_service()
-            regler_demarrage_auto(False)
-            FICHIER_CONFIG.unlink(missing_ok=True)
-            ecran_relier()
-        b_oublier = ttk.Button(bas, text=T("Oublier ce serveur"), command=oublier)
-        b_oublier.pack(side="right")
-        ttk.Label(bas, text=f"{config.nom_appareil} → {config.serveur}", style="Gris.TLabel").pack(side="left")
+        actifs = sum(1 for i in DOSSIERS_XDG if config.reglages_dossiers.get(i, "auto") not in ("non", "false", "False"))
+        tuiles = [
+            ("dossiers", "📁", T("Mes dossiers"), T("Ce qui est copié sur ton serveur"), T(f"✓ {actifs} activé(s)")),
+            ("apps", "🧩", T("Applications"), T("Celles de tes autres appareils"), ""),
+            ("reseau", "📶", T("Wi-Fi et Internet"), T("Réseaux et Internet mobile"),
+             ("✓ " + T("Activé")) if config.sync_wifi and config.phrase_wifi else ""),
+            ("copier", "📋", T("Copier-coller"), T("Entre tes appareils"),
+             ("✓ " + T("Activé")) if config.sync_presse_papier and config.phrase_wifi else ""),
+            ("contacts", "👤", T("Contacts et agendas"), T("Les mêmes partout"), ""),
+            ("securite", "🔒", T("Sécurité"), T("Chiffrement et coffres"), ""),
+            ("partager", "🔗", T("Partager"), T("Liens et édition à plusieurs"), ""),
+            ("plus", "⚙️", T("Plus"), T("Mises à jour, langue, activité"), ""),
+        ]
+        grille = tk.Frame(cadre, bg=racine.cget("background"))
+        grille.pack(fill="both", expand=True)
+        for n in range(3):
+            grille.columnconfigure(n, weight=1, uniform="tuile")
+        for n, (ident, icone, titre, detail, badge) in enumerate(tuiles):
+            t = tk.Frame(grille, bg=FOND_TUILE, highlightbackground=LIGNE, highlightthickness=1, padx=12, pady=10,
+                         cursor="hand2")
+            t.grid(row=n // 3, column=n % 3, sticky="nsew", padx=4, pady=4)
+            for texte, police, couleur in ((icone, ("TkDefaultFont", 20), "#1c2430"),
+                                           (titre, ("TkDefaultFont", 11, "bold"), "#1c2430"),
+                                           (detail, ("TkDefaultFont", 9), "#5b6573"),
+                                           (badge, ("TkDefaultFont", 9, "bold"), VERT)):
+                if texte:
+                    tk.Label(t, text=texte, font=police, fg=couleur, bg=FOND_TUILE, anchor="w", justify="left",
+                             wraplength=150, cursor="hand2").pack(fill="x")
+            for w in [t, *t.winfo_children()]:
+                w.bind("<Button-1>", lambda _e, i=ident: ecran_section(i))
 
         def rafraichir():
             if not l_etat.winfo_exists():
@@ -359,25 +317,172 @@ def lancer():
             except (OSError, ValueError):
                 s = {}
             e = s.get("etat", "")
+            couleur = VERT
             if not service_actif():
                 l_etat.config(text=T("Arrêté"))
+                l_detail.config(text=T("Clique « Synchroniser maintenant » pour le relancer."))
+                couleur = BLEU
             elif e == "a_jour":
-                l_etat.config(text=T("✔ À jour"))
+                l_etat.config(text=T("✓ Tout est à jour"))
                 quand = time.strftime("%H:%M", time.localtime(s.get("derniere", time.time())))
                 mode = {"maison": T("à la maison"), "distance": T("à distance"), "direct": T("direct")}.get(
                     s.get("connexion", ""), "")
                 l_detail.config(text=T(f"Dernière synchro : {quand} ({mode})"))
             elif e == "hors_ligne":
                 l_etat.config(text=T("Serveur injoignable"))
-                l_detail.config(text=s.get("erreur", ""))
+                l_detail.config(text=T("Tes fichiers seront envoyés dès le retour de la connexion."))
+                couleur = ORANGE
             elif e == "synchronisation":
                 l_etat.config(text=T("Synchronisation…"))
-            journal.config(state="normal")
-            journal.delete("1.0", "end")
-            journal.insert("1.0", "\n".join(reversed(s.get("journal", []))))
-            journal.config(state="disabled")
+                l_detail.config(text="")
+            for w in (bandeau, l_etat, l_detail, b_maintenant):
+                w.config(bg=couleur)
+            b_maintenant.config(activebackground=couleur)
             racine.after(2000, rafraichir)
         rafraichir()
+
+    # -- une tuile ouverte -------------------------------------------------------------------------
+    def zone_defilante():
+        """Cadre avec barre de défilement (les sections longues dépassent la fenêtre)."""
+        fond = racine.cget("background")
+        boite = ttk.Frame(cadre)
+        boite.pack(fill="both", expand=True)
+        toile = tk.Canvas(boite, highlightthickness=0, background=fond)
+        barre = ttk.Scrollbar(boite, orient="vertical", command=toile.yview)
+        dedans = ttk.Frame(toile)
+        fenetre_id = toile.create_window((0, 0), window=dedans, anchor="nw")
+        dedans.bind("<Configure>", lambda _e: toile.configure(scrollregion=toile.bbox("all")))
+        toile.bind("<Configure>", lambda e: toile.itemconfigure(fenetre_id, width=e.width))
+        toile.configure(yscrollcommand=barre.set)
+        toile.pack(side="left", fill="both", expand=True)
+        barre.pack(side="right", fill="y")
+
+        def molette(e):
+            if toile.winfo_exists():
+                pas = -1 * (e.delta // 120 if SYSTEME == "windows" else e.delta) if e.delta else (1 if e.num == 5 else -1)
+                toile.yview_scroll(pas, "units")
+        for evenement in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            toile.bind_all(evenement, molette)
+        return dedans
+
+    def ecran_section(ident):
+        vider()
+        config = Config.charger()
+        noms = {"dossiers": T("Mes dossiers"), "apps": T("Applications"), "reseau": T("Wi-Fi et Internet"),
+                "copier": T("Copier-coller"), "contacts": T("Contacts et agendas"), "securite": T("Sécurité"),
+                "partager": T("Partager"), "plus": T("Plus")}
+        haut = ttk.Frame(cadre)
+        haut.pack(fill="x")
+        ttk.Button(haut, text="‹ " + T("Retour"), command=ecran_etat).pack(side="left")
+        ttk.Label(haut, text=noms[ident], style="Titre.TLabel").pack(side="left", padx=12)
+        zone = zone_defilante()
+
+        def titre(texte):
+            ttk.Label(zone, text=texte, font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(12, 2))
+
+        if ident == "dossiers":
+            titre(T("Dossiers synchronisés"))
+            cases = {}
+
+            def sauver_dossiers():
+                c = Config.charger()
+                for i in DOSSIERS_XDG:
+                    avant = c.reglages_dossiers.get(i, "auto")
+                    personnalise = avant not in ("auto", "non", "false", "False")
+                    c.reglages_dossiers[i] = (avant if personnalise else "auto") if cases[i].get() else "non"
+                sauver(c)
+                relancer_service()
+            for i in DOSSIERS_XDG:
+                ligne = ttk.Frame(zone)
+                ligne.pack(fill="x")
+                v = tk.BooleanVar(value=config.reglages_dossiers.get(i, "auto") not in ("non", "false", "False"))
+                cases[i] = v
+                ttk.Checkbutton(ligne, text=T(NOMS_DOSSIERS[i]), variable=v, command=sauver_dossiers).pack(side="left")
+                chemin = config.dossiers.get(i) or resoudre_dossiers({i: "auto"}).get(i)
+                if chemin:
+                    ttk.Button(ligne, text="↗", width=3, command=lambda c=chemin: ouvrir(c)).pack(side="right")
+                    ttk.Label(ligne, text=str(chemin), style="Gris.TLabel").pack(side="right", padx=6)
+            fenetre_espaces(racine, relancer_service, parties={"partages", "demande"}, dans=zone)
+        elif ident == "copier":
+            titre(T("Presse-papier partagé"))
+            ttk.Label(zone, style="Gris.TLabel", wraplength=480, text=T(
+                "Copie un texte ici, colle-le sur ton téléphone ou ton autre ordinateur. Chiffré avec ta phrase "
+                "secrète.")).pack(anchor="w")
+            v_pp = tk.BooleanVar(value=config.sync_presse_papier and bool(config.phrase_wifi))
+            l_pp = ttk.Label(zone, text="", style="Gris.TLabel", wraplength=480)
+
+            def changer_pp():
+                c = Config.charger()
+                if v_pp.get() and not c.phrase_wifi:
+                    v_pp.set(False)
+                    l_pp.config(text=T("Le presse-papier demande la phrase secrète : relie de nouveau l'ordinateur."))
+                c.sync_presse_papier = v_pp.get()
+                sauver(c)
+                relancer_service()
+            ttk.Checkbutton(zone, text=T("Presse-papier partagé (chiffré)"), variable=v_pp,
+                            command=changer_pp).pack(anchor="w", pady=4)
+            l_pp.pack(anchor="w")
+        elif ident == "apps":
+            fenetre_plus(racine, relancer_service, parties={"apps"}, dans=zone)
+        elif ident == "reseau":
+            fenetre_plus(racine, relancer_service, parties={"wifi", "internet"}, dans=zone)
+        elif ident == "contacts":
+            fenetre_plus(racine, relancer_service, parties={"contacts"}, dans=zone)
+        elif ident == "securite":
+            fenetre_espaces(racine, relancer_service, parties={"chiffrement", "coffres"}, dans=zone)
+        elif ident == "partager":
+            fenetre_espaces(racine, relancer_service, parties={"liens"}, dans=zone)
+        else:
+            fenetre_plus(racine, relancer_service, parties={"maj"}, dans=zone)
+            titre(T("Options"))
+            v_auto = tk.BooleanVar(value=demarrage_auto_actif())
+            ttk.Checkbutton(zone, text=T("Démarrer avec l'ordinateur"), variable=v_auto,
+                            command=lambda: regler_demarrage_auto(v_auto.get())).pack(anchor="w")
+            ligne_langue = ttk.Frame(zone)
+            ligne_langue.pack(anchor="w", pady=4)
+            ttk.Label(ligne_langue, text=T("Langue")).pack(side="left")
+            noms_l = {"": T("Celle du système"), **langue.disponibles()}
+            v_langue = tk.StringVar(value=noms_l.get(config.langue, noms_l[""]))
+            choix = ttk.Combobox(ligne_langue, values=list(noms_l.values()), textvariable=v_langue,
+                                 state="readonly", width=18)
+            choix.pack(side="left", padx=8)
+
+            def changer_langue(*_):
+                code = next(k for k, v in noms_l.items() if v == v_langue.get())
+                c = Config.charger()
+                c.langue = code
+                sauver(c)
+                arreter_service()
+                langue.choisir(code)
+                ecran_section("plus")
+            choix.bind("<<ComboboxSelected>>", changer_langue)
+
+            titre(T("Activité"))
+            journal = tk.Text(zone, height=8, wrap="word", relief="flat", background=racine.cget("background"))
+            journal.pack(fill="x")
+            try:
+                lignes = json.loads(FICHIER_STATUT.read_text()).get("journal", [])
+            except (OSError, ValueError):
+                lignes = []
+            journal.insert("1.0", "\n".join(reversed(lignes)) or T("Rien pour l'instant"))
+            journal.config(state="disabled")
+
+            titre(T("Connexion"))
+            ttk.Label(zone, text=f"{config.nom_appareil} → {config.serveur}", style="Gris.TLabel").pack(anchor="w")
+
+            def oublier():
+                if not getattr(oublier, "ok", False):
+                    oublier.ok = True
+                    b_oublier.config(text=T("Confirmer : oublier ce serveur ?"))
+                    racine.after(4000, lambda: b_oublier.winfo_exists() and (
+                        setattr(oublier, "ok", False), b_oublier.config(text=T("Oublier ce serveur"))))
+                    return
+                arreter_service()
+                regler_demarrage_auto(False)
+                FICHIER_CONFIG.unlink(missing_ok=True)
+                ecran_relier()
+            b_oublier = ttk.Button(zone, text=T("Oublier ce serveur"), command=oublier)
+            b_oublier.pack(anchor="w", pady=6)
 
     if FICHIER_CONFIG.exists():
         try:
@@ -389,7 +494,7 @@ def lancer():
     racine.mainloop()
 
 
-def fenetre_espaces(racine, apres_changement):
+def fenetre_espaces(racine, apres_changement, parties=None, dans=None):
     """Fenêtre « Partage et coffres » (Windows, macOS) : dossiers partagés, fichiers à la demande,
     coffres chiffrés et liens de partage."""
     import threading
@@ -399,11 +504,25 @@ def fenetre_espaces(racine, apres_changement):
     from . import coffre, espaces
     from .principal import creer_api
 
-    f = tk.Toplevel(racine)
-    f.title(T("Partage et coffres"))
-    f.geometry("600x800")
-    cadre = ttk.Frame(f, padding=16)
-    cadre.pack(fill="both", expand=True)
+    if dans is None:
+        f = tk.Toplevel(racine)
+        f.title(T("Partage et coffres"))
+        f.geometry("600x800")
+        fond = ttk.Frame(f, padding=16)
+        fond.pack(fill="both", expand=True)
+    else:  # 1.20 : dans la page d'une tuile
+        f = fond = dans
+    cadre = fond
+
+    def voit(nom):
+        return parties is None or nom in parties
+
+    def partie(nom):
+        """Les éléments créés ensuite vont dans cette partie (cachée si elle n'est pas demandée)."""
+        nonlocal cadre
+        cadre = ttk.Frame(fond)
+        if voit(nom):
+            cadre.pack(fill="x")
     config = Config.charger()
 
     def api():
@@ -436,6 +555,7 @@ def fenetre_espaces(racine, apres_changement):
         sauver(config)
         apres_changement()
 
+    partie("partages")
     # Dossiers partagés
     titre("Dossiers partagés")
     v_partages = tk.BooleanVar(value=config.sync_partages)
@@ -453,6 +573,7 @@ def fenetre_espaces(racine, apres_changement):
         ttk.Button(ligne, text="↗", width=3,
                    command=lambda n=p["nom"]: ouvrir(config.dossier_partages / espaces.nom_sur(n))).pack(side="right")
 
+    partie("demande")
     # Fichiers à la demande
     titre("Fichiers à la demande")
     ttk.Label(cadre, style="Gris.TLabel", wraplength=510, text=T(
@@ -479,6 +600,7 @@ def fenetre_espaces(racine, apres_changement):
                     lambda n, e: messagebox.showinfo("SyncMaison", e or T(f"{n} fichier(s) libéré(s)."), parent=f))
     ttk.Button(cadre, text=T("Libérer de l'espace…"), command=liberer).pack(anchor="w", pady=4)
 
+    partie("chiffrement")
     # Chiffrement complet
     titre("Chiffrement complet")
     ttk.Label(cadre, style="Gris.TLabel", wraplength=510, text=T(
@@ -602,8 +724,10 @@ def fenetre_espaces(racine, apres_changement):
                 lambda _r, e: messagebox.showerror("SyncMaison", e, parent=f) if e else (
                     apres_changement(), charger_chiffrement()))
 
-    charger_chiffrement()
+    if voit("chiffrement"):
+        charger_chiffrement()
 
+    partie("coffres")
     # Coffres
     titre("Coffres chiffrés")
     ttk.Label(cadre, style="Gris.TLabel", wraplength=510, text=T(
@@ -687,6 +811,7 @@ def fenetre_espaces(racine, apres_changement):
         apres_changement()
         charger_coffres()
 
+    partie("liens")
     # Liens
     titre("Liens de partage")
     boite_liens = ttk.Frame(cadre)
@@ -737,11 +862,13 @@ def fenetre_espaces(racine, apres_changement):
             charger_liens()
         en_fond(lambda: espaces.creer_lien(config, api(), Path(chemin), jours, mdp or None), fini)
 
-    charger_coffres()
-    charger_liens()
+    if voit("coffres"):
+        charger_coffres()
+    if voit("liens"):
+        charger_liens()
 
 
-def fenetre_plus(racine, apres_changement):
+def fenetre_plus(racine, apres_changement, parties=None, dans=None):
     """Fenêtre « Apps, Wi-Fi et plus » (Windows, macOS) : mises à jour, apps de tes autres appareils, Wi-Fi,
     contacts et agendas, Internet mobile (Windows)."""
     import threading
@@ -751,11 +878,25 @@ def fenetre_plus(racine, apres_changement):
     from . import autres
     from .principal import creer_api
 
-    f = tk.Toplevel(racine)
-    f.title(T("Apps, Wi-Fi et plus"))
-    f.geometry("600x760")
-    cadre = ttk.Frame(f, padding=16)
-    cadre.pack(fill="both", expand=True)
+    if dans is None:
+        f = tk.Toplevel(racine)
+        f.title(T("Apps, Wi-Fi et plus"))
+        f.geometry("600x760")
+        fond = ttk.Frame(f, padding=16)
+        fond.pack(fill="both", expand=True)
+    else:  # 1.20 : dans la page d'une tuile
+        f = fond = dans
+    cadre = fond
+
+    def voit(nom):
+        return parties is None or nom in parties
+
+    def partie(nom):
+        """Les éléments créés ensuite vont dans cette partie (cachée si elle n'est pas demandée)."""
+        nonlocal cadre
+        cadre = ttk.Frame(fond)
+        if voit(nom):
+            cadre.pack(fill="x")
     config = Config.charger()
 
     def en_fond(travail, fini):
@@ -791,6 +932,7 @@ def fenetre_plus(racine, apres_changement):
             apres_changement()
         ttk.Checkbutton(cadre, text=texte, variable=v, command=changer).pack(anchor="w")
 
+    partie("maj")
     # -- mises à jour -------------------------------------------------------------------------
     titre("Mises à jour")
     ligne_maj = ttk.Frame(cadre)
@@ -834,6 +976,7 @@ def fenetre_plus(racine, apres_changement):
     b_maj.config(command=verifier)
     gris(T("La nouvelle version vient de GitHub (vérifiée avant d'être installée), puis l'app se relance."))
 
+    partie("apps")
     # -- apps -------------------------------------------------------------------------------------
     titre("Apps de tes autres appareils")
     gris(T("Une app installée sur un autre appareil (PC, téléphone, tablette) est proposée ici si elle existe pour "
@@ -862,8 +1005,10 @@ def fenetre_plus(racine, apres_changement):
             autres.installer_app(cle)
         except Exception as e:
             messagebox.showerror("SyncMaison", str(e), parent=f)
-    charger_apps()
+    if voit("apps"):
+        charger_apps()
 
+    partie("wifi")
     # -- Wi-Fi ------------------------------------------------------------------------------------
     titre("Réseaux Wi-Fi")
     gris(T("Les réseaux de tes autres appareils sont ajoutés ici (mots de passe chiffrés avec ta phrase secrète).") +
@@ -875,6 +1020,7 @@ def fenetre_plus(racine, apres_changement):
     else:
         gris(T("Il faut la phrase secrète : relie de nouveau l'ordinateur en l'entrant."))
 
+    partie("contacts")
     # -- contacts -------------------------------------------------------------------------------
     titre("Contacts et agendas")
     if SYSTEME == "mac":
@@ -901,6 +1047,7 @@ def fenetre_plus(racine, apres_changement):
             ttk.Button(lg, text=T("Copier"), command=lambda v=valeur: (f.clipboard_clear(), f.clipboard_append(v))
                        ).pack(side="right")
 
+    partie("internet")
     # -- Internet mobile ----------------------------------------------------------------------
     titre("Internet mobile")
     if SYSTEME == "windows":

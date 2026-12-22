@@ -39,7 +39,7 @@ import java.util.Locale;
 
 /** Écran unique de l'application : jumelage, puis état et réglages. */
 public class Principale extends Activity {
-    static final String VERSION = "1.22.0";
+    static final String VERSION = "1.23.0";
     static final int CODE = 28;
     static final String ACTION_MAJ = "io.github.syncmaison.android.MAJ";
 
@@ -397,19 +397,67 @@ public class Principale extends Activity {
         return s.toString();
     }
 
-    // -- écran principal ---------------------------------------------------------
+    // -- écran principal : grandes tuiles (1.23) ------------------------------------
+    /** Section ouverte depuis une tuile (null = accueil). */
+    private String section;
+    private GradientDrawable fondEtat;
+    private static final String[][] TUILES = {
+            // id, icône, titre, description
+            {"dossiers", "📁", "Mes dossiers", "Ce qui est copié sur ton serveur"},
+            {"photos", "🖼️", "Photos", "Tri automatique des photos"},
+            {"copier", "📋", "Copier-coller", "Entre tes appareils"},
+            {"reseau", "📶", "Wi-Fi et Internet", "Réseaux de tes PC, Bluetooth, Internet mobile"},
+            {"contacts", "👤", "Contacts et agendas", "Les mêmes partout"},
+            {"securite", "🔒", "Sécurité", "Chiffrement et coffres"},
+            {"partager", "🔗", "Partager", "Liens et fichiers à la demande"},
+            {"apps", "🧩", "Apps", "Celles de tes autres appareils"},
+            {"plus", "⚙️", "Plus", "Mises à jour, langue, activité"},
+    };
+
+    @Override
+    public void onBackPressed() {
+        if (section != null && reglages.relie()) {
+            section = null;
+            construire();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
     private void ecranPrincipal() {
+        tEtat = tEtatDetail = null;
+        boiteBt = boiteWifi = null;
+        fondEtat = null;
+        bMaintenant = null;
+        boiteJournal = null;
+        tMaj = null;
+        bMaj = null;
+        if (section != null) {
+            ecranSection(section);
+            return;
+        }
         LinearLayout p = page();
         String util = reglages.p.getString("utilisateur", "");
-        entete(p, reglages.appareil() + (util.isEmpty() ? "" : " · " + util) + " · version " + VERSION);
+        entete(p, reglages.appareil() + (util.isEmpty() ? "" : " · " + util));
 
-        LinearLayout etat = carte(p, null);
+        // Bandeau d'état : vert quand tout est à jour
+        LinearLayout etat = new LinearLayout(this);
+        etat.setOrientation(LinearLayout.VERTICAL);
+        fondEtat = new GradientDrawable();
+        fondEtat.setCornerRadius(dp(18));
+        fondEtat.setColor(0xFF1A7F44);
+        etat.setBackground(fondEtat);
         etat.setPadding(dp(20), dp(16), dp(20), dp(16));
-        tEtat = texte("", 20, cTexte, true);
-        tEtatDetail = texte("", 14, cDiscret, false);
+        tEtat = texte("", 21, 0xFFFFFFFF, true);
+        tEtatDetail = texte("", 14, 0xFFFFFFFF, false);
         etat.addView(tEtat);
         etat.addView(tEtatDetail);
-        bMaintenant = bouton(T.t("Synchroniser maintenant"), true);
+        bMaintenant = bouton(T.t("Synchroniser maintenant"), false);
+        bMaintenant.setTextColor(0xFFFFFFFF);
+        GradientDrawable fb = new GradientDrawable();
+        fb.setCornerRadius(dp(24));
+        fb.setStroke(dp(1), 0xCCFFFFFF);
+        bMaintenant.setBackground(fb);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(12);
@@ -420,48 +468,168 @@ public class Principale extends Activity {
                 maintenant();
             }
         });
+        LinearLayout.LayoutParams le = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        le.topMargin = dp(12);
+        p.addView(etat, le);
 
-        if (!Moteur.accesFichiers(this)) {
-            LinearLayout a = carte(p, T.t("Permission nécessaire"));
-            a.addView(texte(T.t("SyncMaison doit pouvoir lire et écrire tes dossiers Documents, Musique, Images, ")
-                    + T.t("Vidéos et Téléchargements."), 14, cTexte, false));
-            Button b = bouton(T.t("Autoriser l'accès aux fichiers"), true);
-            LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-            lb.topMargin = dp(10);
-            lb.bottomMargin = dp(8);
-            a.addView(b, lb);
-            b.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    demanderAcces();
-                }
-            });
+        if (!Moteur.accesFichiers(this)) carteAcces(p);
+
+        TextView aide = texte(T.t("Touche une tuile pour voir ou changer ce qui se passe."), 15, cDiscret, false);
+        aide.setPadding(dp(4), dp(16), dp(4), dp(8));
+        p.addView(aide);
+
+        LinearLayout rangee = null;
+        for (int i = 0; i < TUILES.length; i++) {
+            if (i % 2 == 0) {
+                rangee = new LinearLayout(this);
+                LinearLayout.LayoutParams lr = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                lr.bottomMargin = dp(12);
+                p.addView(rangee, lr);
+            }
+            View t = tuile(TUILES[i]);
+            LinearLayout.LayoutParams lt = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            if (i % 2 == 0) lt.rightMargin = dp(6);
+            else lt.leftMargin = dp(6);
+            rangee.addView(t, lt);
         }
-
-        LinearLayout d = carte(p, T.t("Dossiers synchronisés"));
-        for (final String[] dossier : Reglages.DOSSIERS) {
-            ligneInterrupteur(d, dossier[1], "/" + dossier[2], reglages.actif(dossier[0]), basculer("dossier_" + dossier[0]));
+        if (TUILES.length % 2 == 1 && rangee != null) {  // case vide pour garder la grille
+            rangee.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         }
-        ligneInterrupteur(d, T.t("Appareil photo (tout DCIM)"),
-                "DCIM/Camera → Images/" + reglages.prefixeCamera() + T.t("\nDCIM/Autre → Images/Appareil photo ")
-                        + reglages.appareil() + " - Autre/", reglages.actif(Reglages.CAMERA),
-                basculer("dossier_" + Reglages.CAMERA));
+        majEtat();
+    }
 
-        LinearLayout o = carte(p, T.t("Options"));
-        ligneInterrupteur(o, T.t("Seulement en Wi-Fi"), T.t("Ne pas utiliser tes données cellulaires en arrière-plan"),
-                reglages.wifiSeulement(), basculer("wifi_seulement"));
+    /** Petit texte vert sous la tuile (ce qui est actif). */
+    private String badge(String id) {
+        if ("dossiers".equals(id)) {
+            int n = 0;
+            for (String[] d : Reglages.DOSSIERS) if (reglages.actif(d[0])) n++;
+            if (reglages.actif(Reglages.CAMERA)) n++;
+            return n + T.t(" activé(s)");
+        }
+        if ("plus".equals(id) && majDispo != null) return T.t("Mise à jour prête");
+        return null;
+    }
 
-        construireSecret(p);
+    private View tuile(final String[] t) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable fond = new GradientDrawable();
+        fond.setColor(cCarte);
+        fond.setCornerRadius(dp(18));
+        c.setBackground(fond);
+        c.setPadding(dp(16), dp(16), dp(16), dp(16));
+        c.setMinimumHeight(dp(140));
+        c.setClickable(true);
+        c.setFocusable(true);
+        c.setContentDescription(T.t(t[2]));
+        c.addView(texte(t[1], 28, cTexte, false));
+        TextView titre = texte(T.t(t[2]), 17, cTexte, true);
+        titre.setPadding(0, dp(8), 0, dp(2));
+        c.addView(titre);
+        c.addView(texte(T.t(t[3]), 13, cDiscret, false));
+        String b = badge(t[0]);
+        if (b != null) {
+            TextView tb = texte("✓ " + b, 13, nuit ? 0xFF8FE0AE : 0xFF1A7F44, true);
+            tb.setPadding(0, dp(8), 0, 0);
+            c.addView(tb);
+        }
+        c.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                section = t[0];
+                construire();
+            }
+        });
+        return c;
+    }
+
+    /** Une section : le titre de la tuile, un bouton Retour, puis ses cartes. */
+    private void ecranSection(String id) {
+        LinearLayout p = page();
+        String[] t = TUILES[0];
+        for (String[] x : TUILES) if (x[0].equals(id)) t = x;
+        Button retour = bouton("‹ " + T.t("Retour"), false);
+        retour.setPadding(dp(4), dp(4), dp(12), dp(4));
+        LinearLayout.LayoutParams lr = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.addView(retour, lr);
+        retour.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onBackPressed();
+            }
+        });
+        TextView titre = texte(t[1] + "  " + T.t(t[2]), 26, cTexte, true);
+        titre.setPadding(dp(8), dp(4), dp(8), dp(4));
+        p.addView(titre);
         espaces = new Espaces(this);
-        espaces.construire(p);
-        construirePartage(p);
-        construirePressePapier(p);
-        construireDav(p);
-        construireApps(p);
-        construireTri(p);
-        construireLangue(p);
+        switch (id) {
+            case "dossiers":
+                if (!Moteur.accesFichiers(this)) carteAcces(p);
+                LinearLayout d = carte(p, T.t("Dossiers synchronisés"));
+                for (final String[] dossier : Reglages.DOSSIERS) {
+                    ligneInterrupteur(d, dossier[1], "/" + dossier[2], reglages.actif(dossier[0]), basculer("dossier_" + dossier[0]));
+                }
+                ligneInterrupteur(d, T.t("Appareil photo (tout DCIM)"),
+                        "DCIM/Camera → Images/" + reglages.prefixeCamera() + T.t("\nDCIM/Autre → Images/Appareil photo ")
+                                + reglages.appareil() + " - Autre/", reglages.actif(Reglages.CAMERA),
+                        basculer("dossier_" + Reglages.CAMERA));
+                LinearLayout o = carte(p, T.t("Options"));
+                ligneInterrupteur(o, T.t("Seulement en Wi-Fi"), T.t("Ne pas utiliser tes données cellulaires en arrière-plan"),
+                        reglages.wifiSeulement(), basculer("wifi_seulement"));
+                espaces.construirePartages(p);
+                break;
+            case "photos":
+                construireTri(p);
+                break;
+            case "copier":
+                construirePressePapier(p);
+                break;
+            case "reseau":
+                construireSecret(p);
+                construirePartage(p);
+                break;
+            case "contacts":
+                construireDav(p);
+                break;
+            case "securite":
+                espaces.construireChiffrement(p);
+                espaces.construireCoffres(p);
+                break;
+            case "partager":
+                espaces.construireLiens(p);
+                espaces.construireDemande(p);
+                break;
+            case "apps":
+                construireApps(p);
+                break;
+            default:
+                construirePlus(p);
+        }
+        majEtat();
+    }
 
+    private void carteAcces(LinearLayout p) {
+        LinearLayout a = carte(p, T.t("Permission nécessaire"));
+        a.addView(texte(T.t("SyncMaison doit pouvoir lire et écrire tes dossiers Documents, Musique, Images, ")
+                + T.t("Vidéos et Téléchargements."), 14, cTexte, false));
+        Button b = bouton(T.t("Autoriser l'accès aux fichiers"), true);
+        LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lb.topMargin = dp(10);
+        lb.bottomMargin = dp(8);
+        a.addView(b, lb);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                demanderAcces();
+            }
+        });
+    }
+
+    private void construirePlus(LinearLayout p) {
         LinearLayout m = carte(p, T.t("Mises à jour"));
         LinearLayout lm = new LinearLayout(this);
         lm.setGravity(Gravity.CENTER_VERTICAL);
@@ -479,6 +647,7 @@ public class Principale extends Activity {
             }
         });
         if (majDispo != null) montrerMaj();
+        construireLangue(p);
 
         LinearLayout j = carte(p, T.t("Activité récente"));
         boiteJournal = j;
@@ -503,6 +672,7 @@ public class Principale extends Activity {
                                 m.toutOublier();
                                 m.close();
                                 Moteur.planifier(Principale.this);
+                                section = null;
                                 construire();
                             }
                         }).show();
@@ -1733,8 +1903,14 @@ public class Principale extends Activity {
     }
 
     private void majEtat() {
-        if (tEtat == null || !reglages.relie()) return;
+        if (!reglages.relie()) return;
+        majBtWifi();
         SharedPreferences s = Moteur.statut(this);
+        if (tEtat != null) majBandeau(s);
+        if (boiteJournal != null) majJournal(s);
+    }
+
+    private void majBandeau(SharedPreferences s) {
         String etat = s.getString("etat", "");
         String connexion = s.getString("connexion", "");
         String route = "maison".equals(connexion) ? T.t("à la maison")
@@ -1761,10 +1937,15 @@ public class Principale extends Activity {
             tEtat.setText(T.t("Prêt"));
             tEtatDetail.setText(T.t("Première synchro bientôt"));
         }
-        majBtWifi();
+        boolean vert = "a_jour".equals(etat) || Moteur.enCours() || "synchronisation".equals(etat);
+        boolean orange = "hors_ligne".equals(etat) || "permission".equals(etat);
+        if (fondEtat != null) fondEtat.setColor(vert ? 0xFF1A7F44 : orange ? 0xFFB45309 : 0xFF1D5BC7);
+        if ("a_jour".equals(etat)) tEtat.setText("✓ " + T.t("Tout est à jour"));
         bMaintenant.setEnabled(!Moteur.enCours());
         bMaintenant.setAlpha(Moteur.enCours() ? 0.5f : 1f);
+    }
 
+    private void majJournal(SharedPreferences s) {
         boiteJournal.removeAllViews();
         JSONArray j;
         try {
