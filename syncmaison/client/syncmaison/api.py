@@ -5,6 +5,7 @@ from .langue import T
 import base64
 import hashlib
 import json
+import time
 import logging
 import ssl
 from pathlib import Path
@@ -401,6 +402,29 @@ class Api:
         """Efface pour de bon les fichiers de l'ancien mode (après une recopie complète)."""
         return self._verifier(self.session.post(self._url("chiffrement/purger"), json={"dossier": dossier},
                                                 timeout=self.delai * 10)).json()["effaces"]
+
+    # -- remettre un dossier comme il était à une date (serveur 1.20) -------------------------
+    def restauration_essai(self, dossier: str, quand: float) -> dict:
+        """{"a_remettre", "nouveaux", "introuvables"} : ce qui changerait (rien n'est fait)."""
+        r = self.session.get(self._url("restaurer"), params={"dossier": dossier, "quand": f"{quand:.3f}"},
+                             timeout=self.delai * 5)
+        if r.status_code == 404:
+            raise RuntimeError("Le serveur est trop vieux : mets à jour le Pi (1.20 ou plus).")
+        return self._verifier(r).json()
+
+    def restaurer(self, dossier: str, quand: float, retirer_nouveaux: bool = False, progres=None) -> dict:
+        """Lance la remise en état sur le serveur et attend la fin. Retourne le bilan."""
+        self._verifier(self.session.post(self._url("restaurer"), json={
+            "dossier": dossier, "quand": quand, "retirer_nouveaux": retirer_nouveaux}, timeout=self.delai))
+        while True:
+            e = self._verifier(self.session.get(self._url("restaurer/etat"), timeout=self.delai)).json()
+            if e.get("etat") == "erreur":
+                raise RuntimeError(e.get("erreur", "erreur"))
+            if e.get("etat") != "en_cours":
+                return e.get("bilan", {})
+            if progres:
+                progres(e.get("fait", 0), e.get("total", 0))
+            time.sleep(1)
 
     def session_web(self) -> str:
         """Adresse de l'app web (12 h) pour ouvrir l'éditeur dans le navigateur de cet ordinateur."""

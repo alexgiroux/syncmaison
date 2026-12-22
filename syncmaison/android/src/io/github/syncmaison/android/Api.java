@@ -237,6 +237,34 @@ public class Api implements Distant {
         }
     }
 
+    // -- remettre un dossier comme il était à une date (serveur 1.20) ----------------------------
+    public JSONObject restaurationEssai(String dossier, double quand) throws IOException {
+        return sansConflit(ouvrir("GET", "restaurer", params("dossier", dossier,
+                "quand", String.format(java.util.Locale.ROOT, "%.3f", quand)), 120000));
+    }
+
+    /** Lance la remise en état et attend la fin (appeler hors du fil de l'écran). Retourne le bilan. */
+    public JSONObject restaurer(String dossier, double quand, boolean retirerNouveaux) throws IOException {
+        try {
+            envoyerJson("POST", "restaurer", new JSONObject().put("dossier", dossier).put("quand", quand)
+                    .put("retirer_nouveaux", retirerNouveaux));
+            while (true) {
+                JSONObject e = sansConflit(ouvrir("GET", "restaurer/etat", null, 30000));
+                String etat = e.optString("etat");
+                if ("erreur".equals(etat)) throw new IOException(e.optString("erreur"));
+                if (!"en_cours".equals(etat)) {
+                    JSONObject b = e.optJSONObject("bilan");
+                    return b != null ? b : new JSONObject();
+                }
+                Thread.sleep(1000);
+            }
+        } catch (org.json.JSONException x) {
+            throw new IOException(x);
+        } catch (InterruptedException x) {
+            throw new IOException(x);
+        }
+    }
+
     public JSONObject reglerChiffrement(boolean actif) throws IOException {
         try {
             return envoyerJson("PUT", "chiffrement", new JSONObject().put("actif", actif));

@@ -25,6 +25,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -39,7 +40,7 @@ import java.util.Locale;
 
 /** Écran unique de l'application : jumelage, puis état et réglages. */
 public class Principale extends Activity {
-    static final String VERSION = "1.23.0";
+    static final String VERSION = "1.24.0";
     static final int CODE = 28;
     static final String ACTION_MAJ = "io.github.syncmaison.android.MAJ";
 
@@ -580,6 +581,7 @@ public class Principale extends Activity {
                 ligneInterrupteur(o, T.t("Seulement en Wi-Fi"), T.t("Ne pas utiliser tes données cellulaires en arrière-plan"),
                         reglages.wifiSeulement(), basculer("wifi_seulement"));
                 espaces.construirePartages(p);
+                construireRestaurer(p);
                 break;
             case "photos":
                 construireTri(p);
@@ -609,6 +611,141 @@ public class Principale extends Activity {
                 construirePlus(p);
         }
         majEtat();
+    }
+
+    // -- remettre comme avant (1.23) -----------------------------------------------------------
+    private static final long[] MOMENTS = {3600, 3 * 3600, 86400, 2 * 86400, 7 * 86400, 30 * 86400};
+    private static final String[] NOMS_MOMENTS = {"Il y a 1 heure", "Il y a 3 heures", "Hier à la même heure",
+            "Il y a 2 jours", "Il y a 1 semaine", "Il y a 1 mois"};
+
+    private void construireRestaurer(LinearLayout p) {
+        LinearLayout c = carte(p, T.t("Remettre comme avant"));
+        c.addView(texte(T.t("Un virus ou une fausse manœuvre a abîmé tes fichiers ? Remets un dossier comme il était. ")
+                + T.t("Rien n'est effacé : la version d'aujourd'hui reste gardée sur le NAS."), 14, cTexte, false));
+        Button b = bouton(T.t("Choisir le dossier et le moment…"), true);
+        LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lb.topMargin = dp(10);
+        lb.bottomMargin = dp(8);
+        c.addView(b, lb);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                choisirDossierRestaurer();
+            }
+        });
+    }
+
+    private void choisirDossierRestaurer() {
+        final String[] noms = new String[Reglages.DOSSIERS.length];
+        for (int i = 0; i < noms.length; i++) noms[i] = T.t(Reglages.DOSSIERS[i][1]);
+        new AlertDialog.Builder(this).setTitle(T.t("Quel dossier ?"))
+                .setItems(noms, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int i) {
+                        choisirMomentRestaurer(Reglages.DOSSIERS[i][0], noms[i]);
+                    }
+                }).setNegativeButton(T.t("Annuler"), null).show();
+    }
+
+    private void choisirMomentRestaurer(final String dossier, final String nom) {
+        final String[] noms = new String[NOMS_MOMENTS.length];
+        for (int i = 0; i < noms.length; i++) noms[i] = T.t(NOMS_MOMENTS[i]);
+        new AlertDialog.Builder(this).setTitle(nom + T.t(" : comme il était…"))
+                .setItems(noms, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int i) {
+                        verifierRestaurer(dossier, nom, noms[i], System.currentTimeMillis() / 1000.0 - MOMENTS[i]);
+                    }
+                }).setNegativeButton(T.t("Annuler"), null).show();
+    }
+
+    private void verifierRestaurer(final String dossier, final String nom, final String moment, final double quand) {
+        Toast.makeText(this, T.t("Vérification…"), Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                JSONObject essai = null;
+                String erreur = null;
+                try {
+                    essai = apiChoisie().restaurationEssai(dossier, quand);
+                } catch (Exception e) {
+                    erreur = e instanceof Api.ErreurServeur && ((Api.ErreurServeur) e).code == 404
+                            ? T.t("Le serveur est trop vieux : mets à jour le Pi (1.20 ou plus).") : detail(e);
+                }
+                final JSONObject r = essai;
+                final String m = erreur;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (m != null) {
+                            new AlertDialog.Builder(Principale.this).setTitle(T.t("Échec")).setMessage(m)
+                                    .setPositiveButton("OK", null).show();
+                            return;
+                        }
+                        confirmerRestaurer(dossier, nom, moment, quand, r);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void confirmerRestaurer(final String dossier, String nom, String moment, final double quand, JSONObject essai) {
+        int remettre = essai.optInt("a_remettre"), nouveaux = essai.optInt("nouveaux"), perdus = essai.optInt("introuvables");
+        if (remettre == 0 && nouveaux == 0) {
+            new AlertDialog.Builder(this).setTitle(T.t("Remettre comme avant"))
+                    .setMessage(T.t("Rien à changer : ce dossier est déjà comme il était à ce moment-là."))
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        StringBuilder t = new StringBuilder();
+        t.append(remettre).append(T.t(" fichier(s) seront remis comme avant."));
+        if (nouveaux > 0) t.append("\n").append(nouveaux).append(T.t(" fichier(s) créés depuis."));
+        if (perdus > 0) t.append("\n").append(perdus).append(T.t(" fichier(s) sont trop vieux pour être remis."));
+        t.append("\n\n").append(T.t("Rien n'est effacé : la version d'aujourd'hui reste gardée sur le NAS."));
+        final android.widget.CheckBox retirer = new android.widget.CheckBox(this);
+        retirer.setText(T.t("Retirer aussi les fichiers créés depuis (gardés 1 an dans « Fichiers supprimés »)"));
+        retirer.setPadding(dp(8), dp(8), dp(8), dp(8));
+        AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle(nom + " : " + moment.toLowerCase(Locale.ROOT) + " ?")
+                .setMessage(t.toString()).setNegativeButton(T.t("Annuler"), null)
+                .setPositiveButton(T.t("Remettre comme avant"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface di, int w) {
+                        lancerRestaurer(dossier, quand, retirer.isChecked());
+                    }
+                });
+        if (nouveaux > 0) {
+            LinearLayout boite = new LinearLayout(this);
+            boite.setPadding(dp(16), 0, dp(16), 0);
+            boite.addView(retirer);
+            d.setView(boite);
+        }
+        d.show();
+    }
+
+    private void lancerRestaurer(final String dossier, final double quand, final boolean retirer) {
+        Toast.makeText(this, T.t("Remise en état en cours…"), Toast.LENGTH_LONG).show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String m;
+                try {
+                    JSONObject b = apiChoisie().restaurer(dossier, quand, retirer);
+                    m = T.t("C'est fait : ") + b.optInt("remis") + T.t(" fichier(s) remis comme avant. Tes appareils les reçoivent à la prochaine synchro.");
+                } catch (Exception e) {
+                    m = detail(e);
+                }
+                final String msg = m;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        new AlertDialog.Builder(Principale.this).setTitle(T.t("Remettre comme avant")).setMessage(msg)
+                                .setPositiveButton("OK", null).show();
+                        maintenant();
+                    }
+                });
+            }
+        }).start();
     }
 
     private void carteAcces(LinearLayout p) {

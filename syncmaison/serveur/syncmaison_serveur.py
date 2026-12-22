@@ -100,7 +100,7 @@ RE_COFFRE = re.compile(r"^coffre-[a-z0-9]{8,32}$")
 RE_PARTAGE = re.compile(r"^partage-[a-z0-9][a-z0-9-]{0,39}$")
 DOSSIER_PARTAGES = "Dossiers partagés"
 TAILLE_BLOC = 1024 * 1024
-VERSION = "1.19.3"  # version du serveur (lue aussi par la Console Pi)
+VERSION = "1.20.0"  # version du serveur (lue aussi par la Console Pi)
 
 
 # --------------------------------------------------------------------------
@@ -596,6 +596,17 @@ CREATE TABLE IF NOT EXISTS apps_evenements (
 CREATE TABLE IF NOT EXISTS activite (appareil TEXT PRIMARY KEY, quand REAL);
 CREATE TABLE IF NOT EXISTS supprimes (chemin TEXT PRIMARY KEY, quand REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT);
+CREATE TABLE IF NOT EXISTS historique (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    dossier TEXT NOT NULL,
+    chemin TEXT NOT NULL,
+    quand REAL NOT NULL,
+    avant_hash TEXT,
+    avant_mtime REAL,
+    avant_meta TEXT,
+    archive TEXT
+);
+CREATE INDEX IF NOT EXISTS historique_quand ON historique(dossier, quand);
 """
 
 
@@ -604,6 +615,11 @@ CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT);
 # que WSL et Cygwin) : le nom reste le vrai dans la base et sur les autres appareils.
 _INTERDITS_WIN = {c: chr(0xF000 + ord(c)) for c in '<>:"|?*'}
 _RESERVES_WIN = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
+def depuis_disque(chemin: str) -> str:
+    """Inverse de sur_disque (noms Windows interdits remplacés par U+F000+code)."""
+    return "".join(chr(ord(c) - 0xF000) if 0xF000 <= ord(c) < 0xF080 else c for c in chemin)
 
 
 def sur_disque(chemin: str) -> str:
@@ -729,6 +745,12 @@ class Depot:
             self.racine_dossier(d).mkdir(parents=True, exist_ok=True)
         for d in (self.d_versions, self.d_supprimes, self.d_tmp):
             d.mkdir(parents=True, exist_ok=True)
+        if self.reglage("historique_importe") is None:  # 1.20 : reprend les versions et supprimés déjà gardés
+            try:
+                self._importer_historique()
+            except (OSError, sqlite3.Error, ValueError) as e:
+                print(f"Historique ancien non repris : {e}", file=sys.stderr)
+            self.regler("historique_importe", "oui")
 
     def _dossiers_internes(self):
         self.d_versions = self.config.stockage / "versions"
@@ -815,11 +837,11 @@ class Depot:
             "INSERT INTO activite(appareil, quand) VALUES(?, ?) "
             "ON CONFLICT(appareil) DO UPDATE SET quand=excluded.quand", (appareil, time.time()))
 
-    def _archiver(self, dossier: str, chemin: str):
+    def _archiver(self, dossier: str, chemin: str) -> Path | None:
         """Déplace la version actuelle d'un fichier dans « versions/ » (la sauvegarde)."""
         reel = self.chemin_reel(dossier, chemin)
         if not reel.exists():
-            return
+            return None
         horodatage = time.strftime("%Y%m%d-%H%M%S")
         dest = self.d_versions / dossier / f"{sur_disque(chemin)}.{horodatage}"
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -828,12 +850,13 @@ class Depot:
             dest = dest.with_name(f"{PurePosixPath(sur_disque(chemin)).name}.{horodatage}-{n}")
             n += 1
         shutil.move(str(reel), str(dest))
+        return dest
 
-    def _mettre_aux_supprimes(self, dossier: str, chemin: str):
+    def _mettre_aux_supprimes(self, dossier: str, chemin: str) -> Path | None:
         """Range le fichier supprimé dans « Fichiers supprimés/<Dossier>/<même chemin> » (gardé 1 an)."""
         reel = self.chemin_reel(dossier, chemin)
         if not reel.exists():
-            return
+            return None
         racine = self.d_supprimes
         dest = racine / NOMS_DOSSIERS.get(dossier, dossier) / sur_disque(chemin)
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -848,6 +871,137 @@ class Depot:
         shutil.move(str(reel), str(dest))
         self.db.execute("INSERT OR REPLACE INTO supprimes(chemin, quand) VALUES(?, ?)",
                         (str(dest.relative_to(racine)), time.time()))
+        return dest
+
+    # -- historique : remettre un dossier comme il était à une date (1.20) ----------------------
+    def _noter(self, dossier: str, chemin: str, actuel: dict | None, archive: Path | None, quand: float | None = None):
+        """Note ce qu'il y avait AVANT un changement (verrou déjà pris). archive = copie gardée de l'ancien
+        contenu ; rien (None) si le fichier n'existait pas avant."""
+        vivant = actuel is not None and not actuel["supprime"]
+        rel = None
+        if vivant and archive is not None:
+            try:
+                rel = archive.relative_to(self.config.stockage).as_posix()
+            except ValueError:
+                rel = str(archive)
+        if vivant and rel is None:
+            return  # l'ancien contenu n'a pas pu être gardé : rien de sûr à remettre
+        self.db.execute(
+            "INSERT INTO historique(dossier, chemin, quand, avant_hash, avant_mtime, avant_meta, archive) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (dossier, chemin, quand or time.time(), actuel["hash"] if vivant else None,
+             actuel["mtime"] if vivant else None, actuel.get("meta") if vivant else None, rel))
+
+    def _importer_historique(self):
+        """Première fois : les anciennes versions (versions/<dossier>/<chemin>.AAAAMMJJ-HHMMSS) et les fichiers
+        supprimés déjà gardés deviennent de l'historique. Les fichiers chiffrés sont laissés de côté (leur nom
+        chiffré n'a pas été gardé)."""
+        chiffre = re.compile(r"^[a-z2-7]{2}/[a-z2-7]{32}")
+        lignes = []
+        for dossier in self.DOSSIERS_FIXES:
+            racine = self.d_versions / dossier
+            if not racine.is_dir():
+                continue
+            for dirpath, _dirs, noms in os.walk(racine):
+                for nom in noms:
+                    m = re.match(r"^(.*)\.(\d{8}-\d{6})(-\d+)?$", nom)
+                    if not m:
+                        continue
+                    p = Path(dirpath) / nom
+                    rel = (p.parent / m.group(1)).relative_to(racine).as_posix()
+                    if chiffre.match(rel):
+                        continue
+                    try:
+                        quand = time.mktime(time.strptime(m.group(2), "%Y%m%d-%H%M%S"))
+                    except ValueError:
+                        continue
+                    lignes.append((dossier, depuis_disque(rel), quand, None, p.stat().st_mtime,
+                                   None, p.relative_to(self.config.stockage).as_posix()))
+        noms_inverses = {v: k for k, v in NOMS_DOSSIERS.items()}
+        for r in self.db.execute("SELECT chemin, quand FROM supprimes").fetchall():
+            premier, _, reste = r["chemin"].partition("/")
+            dossier = noms_inverses.get(premier, premier)
+            if dossier not in self.DOSSIERS_FIXES or not reste or chiffre.match(reste):
+                continue
+            pp = PurePosixPath(reste)
+            original = re.sub(r" \(supprimé le [^)]*\)$", "", pp.stem) + pp.suffix
+            p = self.d_supprimes / r["chemin"]
+            if not p.is_file():
+                continue
+            lignes.append((dossier, depuis_disque(str(pp.with_name(original))), r["quand"], None, p.stat().st_mtime,
+                           None, p.relative_to(self.config.stockage).as_posix()))
+        with self.verrou:
+            self.db.executemany(
+                "INSERT INTO historique(dossier, chemin, quand, avant_hash, avant_mtime, avant_meta, archive) "
+                "VALUES(?,?,?,?,?,?,?)", lignes)
+
+    def plan_restauration(self, dossier: str, quand: float) -> list[dict]:
+        """Pour chaque fichier changé après « quand » : ce qu'il était à ce moment-là."""
+        lignes = self.db.execute(
+            "SELECT * FROM historique WHERE dossier=? AND quand>? ORDER BY quand, id", (dossier, quand)).fetchall()
+        premiers: dict[str, sqlite3.Row] = {}
+        for r in lignes:
+            premiers.setdefault(r["chemin"], r)
+        plan = []
+        for chemin, r in sorted(premiers.items()):
+            actuel = self.entree(dossier, chemin)
+            vivant = actuel is not None and not actuel["supprime"]
+            if r["archive"] is None:  # créé après la date
+                if vivant:
+                    plan.append({"chemin": chemin, "action": "nouveau", "actuel": actuel})
+                continue
+            if vivant and r["avant_hash"] and actuel["hash"] == r["avant_hash"] \
+                    and actuel.get("meta") == r["avant_meta"]:
+                continue  # déjà pareil
+            archive = self.config.stockage / r["archive"]
+            plan.append({"chemin": chemin, "action": "remettre" if archive.is_file() else "perdu",
+                         "actuel": actuel, "archive": archive, "hash": r["avant_hash"],
+                         "mtime": r["avant_mtime"], "meta": r["avant_meta"]})
+        return plan
+
+    def restaurer(self, dossier: str, quand: float, retirer_nouveaux: bool = False, essai: bool = False,
+                  progres=None) -> dict:
+        """Remet le dossier comme il était à « quand ». Rien n'est perdu : chaque version actuelle va dans
+        « versions » (ou « Fichiers supprimés ») avant d'être remplacée. Les fichiers créés après la date
+        restent, sauf avec retirer_nouveaux (ils vont alors dans « Fichiers supprimés »)."""
+        if not self.dossier_valide(dossier):
+            raise ValueError("dossier inconnu")
+        plan = self.plan_restauration(dossier, quand)
+        bilan = {"remis": 0, "nouveaux": 0, "retires": 0, "introuvables": 0,
+                 "a_remettre": sum(1 for e in plan if e["action"] == "remettre")}
+        bilan["nouveaux"] = sum(1 for e in plan if e["action"] == "nouveau")
+        bilan["introuvables"] = sum(1 for e in plan if e["action"] == "perdu")
+        if essai:
+            return bilan
+        fait = 0
+        for e in plan:
+            fait += 1
+            if progres:
+                progres(fait, len(plan))
+            if e["action"] == "nouveau" and retirer_nouveaux:
+                statut, _ = self.supprimer_fichier(dossier, e["chemin"], e["actuel"]["version"], "restauration")
+                bilan["retires"] += statut == HTTPStatus.OK
+            elif e["action"] == "remettre":
+                tmp = self.d_tmp / secrets.token_hex(8)
+                try:
+                    with open(e["archive"], "rb") as src, open(tmp, "wb") as f:
+                        ecrivain = _Empreintes(f)
+                        for morceau in iter(lambda: src.read(TAILLE_BLOC), b""):
+                            ecrivain.ecrire(morceau)
+                        empreinte, blocs = ecrivain.fin()
+                        taille = f.tell()
+                    if e["hash"] and empreinte != e["hash"]:
+                        bilan["introuvables"] += 1
+                        continue
+                    with self.verrou:
+                        actuel = self.entree(dossier, e["chemin"])
+                        statut, _ = self._installer(tmp, dossier, e["chemin"], actuel, empreinte, blocs, taille,
+                                                    e["mtime"], "restauration", e["meta"])
+                    bilan["remis"] += statut == HTTPStatus.OK
+                finally:
+                    if tmp.exists():
+                        tmp.unlink()
+        return bilan
 
     @staticmethod
     def _entree(r: sqlite3.Row) -> dict:
@@ -918,7 +1072,7 @@ class Depot:
         """Met en place un fichier reçu (verrou déjà pris) : l'ancienne version va dans « versions »."""
         if actuel and not actuel["supprime"] and actuel["hash"] == empreinte and actuel.get("meta") == meta:
             return HTTPStatus.OK, actuel
-        self._archiver(dossier, chemin)
+        self._noter(dossier, chemin, actuel, self._archiver(dossier, chemin))
         reel = self.chemin_reel(dossier, chemin)
         reel.parent.mkdir(parents=True, exist_ok=True)
         os.replace(tmp, reel)
@@ -1019,7 +1173,7 @@ class Depot:
                 return HTTPStatus.OK, actuel or {"chemin": chemin, "supprime": True, "version": 0}
             if self._en_conflit(actuel, base):
                 return HTTPStatus.CONFLICT, {"erreur": "conflit", "actuel": actuel}
-            self._mettre_aux_supprimes(dossier, chemin)
+            self._noter(dossier, chemin, actuel, self._mettre_aux_supprimes(dossier, chemin))
             version = self._incrementer("dossier:" + dossier)
             self.db.execute(
                 "UPDATE fichiers SET version=?, supprime=1, hash=NULL, taille=0, appareil=?, lien=NULL, blocs=NULL "
@@ -1160,6 +1314,8 @@ class Depot:
             except OSError:
                 continue
             self.db.execute("DELETE FROM supprimes WHERE chemin=?", (r["chemin"],))
+        garde = max(self.config.jours_versions, self.config.jours_supprimes) + 7
+        self.db.execute("DELETE FROM historique WHERE quand < ?", (time.time() - garde * 86400,))
         for tmp in self.d_tmp.iterdir():
             try:
                 if tmp.stat().st_mtime < time.time() - 86400:
@@ -1886,6 +2042,51 @@ class Gestionnaire(BaseHTTPRequestHandler):
             except OSError:
                 pass
 
+    def _api_restaurer(self, methode, p, params, appareil):
+        """GET /api/restaurer?dossier=&quand= : ce qui changerait. POST {dossier, quand, retirer_nouveaux} : le fait
+        (en arrière-plan). GET /api/restaurer/etat : où on en est."""
+        d = self.depot
+        if p == ["etat"] and methode == "GET":
+            return self._json(HTTPStatus.OK, getattr(d, "etat_restauration", None) or {"etat": "rien"})
+        if p:
+            return self._json(HTTPStatus.NOT_FOUND, {"erreur": "introuvable"})
+        if methode == "GET":
+            try:
+                quand = float(params.get("quand", ""))
+            except ValueError:
+                return self._json(HTTPStatus.BAD_REQUEST, {"erreur": "date invalide"})
+            dossier = params.get("dossier", "")
+            if not d.dossier_valide(dossier):
+                return self._json(HTTPStatus.BAD_REQUEST, {"erreur": "dossier inconnu"})
+            return self._json(HTTPStatus.OK, d.restaurer(dossier, quand, essai=True))
+        if methode != "POST":
+            return self._json(HTTPStatus.METHOD_NOT_ALLOWED, {"erreur": "méthode non permise"})
+        longueur = int(self.headers.get("Content-Length") or 0)
+        if longueur > 4096:
+            raise ValueError("trop gros")
+        try:
+            donnees = json.loads(self.rfile.read(longueur) or b"{}")
+            dossier, quand = str(donnees["dossier"]), float(donnees["quand"])
+        except (ValueError, KeyError, TypeError):
+            return self._json(HTTPStatus.BAD_REQUEST, {"erreur": "JSON invalide"})
+        if not d.dossier_valide(dossier):
+            return self._json(HTTPStatus.BAD_REQUEST, {"erreur": "dossier inconnu"})
+        etat = getattr(d, "etat_restauration", None)
+        if etat and etat.get("etat") == "en_cours":
+            return self._json(HTTPStatus.CONFLICT, {"erreur": "une remise en état est déjà en cours"})
+        etat = {"etat": "en_cours", "dossier": dossier, "quand": quand, "fait": 0, "total": 0, "par": appareil}
+        d.etat_restauration = etat
+
+        def travail():
+            try:
+                etat["bilan"] = d.restaurer(dossier, quand, bool(donnees.get("retirer_nouveaux")),
+                                            progres=lambda f, t: etat.update(fait=f, total=t))
+                etat["etat"] = "fini"
+            except Exception as e:  # noqa: BLE001 - rapporté à l'app
+                etat.update(etat="erreur", erreur=f"{e.__class__.__name__}: {e}")
+        threading.Thread(target=travail, daemon=True).start()
+        return self._json(HTTPStatus.ACCEPTED, etat)
+
     def _api(self, methode, p, params, appareil):
         d = self.depot
         if p == ["profil-apple"] and methode == "POST":
@@ -1902,9 +2103,11 @@ class Gestionnaire(BaseHTTPRequestHandler):
             return self._json(HTTPStatus.OK, {"appareil": appareil, "utilisateur": self.utilisateur,
                                            "dossiers": DOSSIERS, "version": VERSION, "chiffrement": d.chiffre(),
                                            "fonctions": ["partages", "coffres", "liens", "delta", "edition",
-                                                         "chiffrement"]})
+                                                         "chiffrement", "restaurer"]})
         if p and p[0] == "chiffrement":
             return self._api_chiffrement(methode, p[1:], appareil)
+        if p and p[0] == "restaurer":
+            return self._api_restaurer(methode, p[1:], params, appareil)
         if p == ["partages"] and methode == "GET":
             return self._json(HTTPStatus.OK, {"partages": [
                 {"id": i, "nom": v["nom"], "membres": v.get("membres", [])}
@@ -3367,6 +3570,46 @@ def boucle_tri(depot: Depot):
         time.sleep(300)
 
 
+def restaurer_cli(config: Config, args) -> int:
+    """syncmaison-serveur restaurer DOSSIER "AAAA-MM-JJ HH:MM" [--appliquer] [--retirer-nouveaux] [-u NOM]."""
+    try:
+        quand = time.mktime(time.strptime(args.date.strip(), "%Y-%m-%d %H:%M"))
+    except ValueError:
+        print("Date invalide. Exemple : \"2026-12-20 14:30\"", file=sys.stderr)
+        return 2
+    if args.dossier not in DOSSIERS:
+        print("Dossier inconnu. Choix : " + ", ".join(DOSSIERS), file=sys.stderr)
+        return 2
+    racine = hasattr(os, "geteuid") and os.geteuid() == 0
+    arrete = False
+    if args.appliquer and racine and SYSTEME == "linux":
+        arrete = _systemctl("stop", config.service)  # personne n'envoie pendant la remise en état
+    try:
+        if racine:  # lancé avec sudo : fichiers créés au nom du propriétaire du stockage (comme le service)
+            st = config.stockage.stat()
+            os.setegid(st.st_gid)
+            os.seteuid(st.st_uid)
+        try:
+            bilan = Depot(config).restaurer(args.dossier, quand, args.retirer_nouveaux, essai=not args.appliquer)
+        finally:
+            if racine:
+                os.seteuid(0)
+                os.setegid(0)
+    finally:
+        if arrete:
+            _systemctl("start", config.service)
+    print(f"{'Fait' if args.appliquer else 'Ce qui changerait'} ({NOMS_DOSSIERS.get(args.dossier)}, comme le {args.date}) :")
+    print(f"  fichiers remis comme avant : {bilan['remis'] if args.appliquer else bilan['a_remettre']}")
+    print(f"  fichiers créés après cette date : {bilan['nouveaux']}"
+          + (f" (dont {bilan['retires']} mis dans « Fichiers supprimés »)" if args.appliquer and args.retirer_nouveaux
+             else " (gardés)"))
+    if bilan["introuvables"]:
+        print(f"  ancienne copie introuvable (trop vieille) : {bilan['introuvables']}")
+    if not args.appliquer:
+        print("\nPour le faire : ajoute --appliquer. Les versions actuelles sont gardées dans « versions ».")
+    return 0
+
+
 def _proprietaire_dav(config: Config):
     """Fichiers de contacts/calendriers au même propriétaire que le stockage (l'utilisateur du service),
     même si la commande a été lancée avec sudo."""
@@ -3662,6 +3905,13 @@ def main(argv=None):
     pr.add_argument("nom")
     sous.add_parser("demenager", help="mettre le dossier du propriétaire dans le dossier des utilisateurs")
     sous.add_parser("version")
+    rs = sous.add_parser("restaurer", help="remettre un dossier comme il était à une date (rien n'est perdu)")
+    rs.add_argument("dossier", help="bureau, documents, musique, images, videos ou telechargements")
+    rs.add_argument("date", help="« AAAA-MM-JJ HH:MM » (heure du Pi)")
+    rs.add_argument("--retirer-nouveaux", action="store_true",
+                    help="mettre aussi dans « Fichiers supprimés » les fichiers créés après cette date")
+    rs.add_argument("--appliquer", action="store_true", help="le faire (sans : montre seulement ce qui changerait)")
+    rs.add_argument("--utilisateur", "-u")
     fu = sous.add_parser("fusionner-contacts", help="fusionner les contacts en double (même nom)")
     fu.add_argument("--appliquer", action="store_true", help="faire la fusion (sans : liste seulement)")
     fu.add_argument("--utilisateur", "-u")
@@ -3739,6 +3989,8 @@ def main(argv=None):
     elif args.commande == "ajouter-appareil":
         jeton = ajouter_appareil(config, args.nom, args.utilisateur)
         print(f"Appareil « {args.nom} » ajouté.\nJeton (à copier sur le PC, il ne sera plus affiché) :\n{jeton}")
+    elif args.commande == "restaurer":
+        return restaurer_cli(config, args)
     elif args.commande == "fusionner-contacts":
         r = dav_cli().fusionner_contacts(args.appliquer)
         _proprietaire_dav(config)

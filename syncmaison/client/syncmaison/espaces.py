@@ -507,3 +507,21 @@ def effacer_ancien_mode(config: Config, api) -> dict:
             raise SystemExit(T(f"{d} : {r['restants']} fichier(s) pas encore recopiés. Rien n'a été effacé."))
         sortie[d] = api.purger(d)
     return sortie
+
+
+# -- remettre comme avant (1.20) ------------------------------------------------------------------
+def moments_restaurer() -> list[tuple[str, int]]:
+    """Choix simples : (texte, secondes en arrière)."""
+    return [(T("Il y a 1 heure"), 3600), (T("Il y a 3 heures"), 3 * 3600), (T("Hier à la même heure"), 86400),
+            (T("Il y a 2 jours"), 2 * 86400), (T("Il y a 1 semaine"), 7 * 86400), (T("Il y a 1 mois"), 30 * 86400)]
+
+
+def texte_essai(essai: dict, retirer: bool) -> str:
+    lignes = [T(f"{essai.get('a_remettre', 0)} fichier(s) seront remis comme avant.")]
+    if essai.get("nouveaux"):
+        lignes.append(T(f"{essai['nouveaux']} fichier(s) créés depuis seront mis dans « Fichiers supprimés ».")
+                      if retirer else T(f"{essai['nouveaux']} fichier(s) créés depuis seront gardés."))
+    if essai.get("introuvables"):
+        lignes.append(T(f"{essai['introuvables']} fichier(s) sont trop vieux pour être remis."))
+    lignes.append(T("Rien n'est effacé : la version d'aujourd'hui reste gardée sur le NAS."))
+    return "\n".join(lignes)

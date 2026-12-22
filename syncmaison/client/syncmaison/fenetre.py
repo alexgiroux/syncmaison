@@ -276,6 +276,7 @@ class FenetrePrincipale(Adw.ApplicationWindow):
         self._groupe_dossiers()
         self._groupe_partages()
         self._groupe_a_la_demande()
+        self._groupe_restaurer()
         self._sur("securite")
         self._groupe_chiffrement()
         self._groupe_coffres()
@@ -506,6 +507,63 @@ class FenetrePrincipale(Adw.ApplicationWindow):
         d = Adw.AlertDialog(heading=titre, body=texte)
         d.add_response("ok", "OK")
         d.present(self)
+
+    # -- remettre comme avant (1.20) ------------------------------------------------------
+    def _groupe_restaurer(self):
+        from .espaces import moments_restaurer
+        g = Adw.PreferencesGroup(
+            title=T("Remettre comme avant"),
+            description=T("Un virus ou une fausse manœuvre a abîmé tes fichiers ? Remets un dossier comme il "
+                          "était. Rien n'est effacé : la version d'aujourd'hui reste gardée sur le NAS."))
+        self.r_ids = list(DOSSIERS)
+        self.r_dossier = Adw.ComboRow(title=T("Dossier"), model=Gtk.StringList.new([DOSSIERS[i][0] for i in self.r_ids]),
+                                      selected=self.r_ids.index("documents"))
+        self.r_moments = moments_restaurer()
+        self.r_moment = Adw.ComboRow(title=T("Comme il était"),
+                                     model=Gtk.StringList.new([m[0] for m in self.r_moments]), selected=2)
+        self.r_retirer = Adw.SwitchRow(title=T("Retirer aussi les fichiers créés depuis"),
+                                       subtitle=T("Ils vont dans « Fichiers supprimés » (gardés 1 an)"))
+        ligne = Adw.ActionRow(title=T("Voir ce qui changerait"))
+        ligne.add_prefix(Gtk.Image(icon_name="document-revert-symbolic"))
+        b = Gtk.Button(label=T("Continuer…"), valign=Gtk.Align.CENTER)
+        b.connect("clicked", self._essai_restaurer)
+        ligne.add_suffix(b)
+        for w in (self.r_dossier, self.r_moment, self.r_retirer, ligne):
+            g.add(w)
+        self.page.add(g)
+
+    def _essai_restaurer(self, bouton):
+        from .espaces import texte_essai
+        dossier = self.r_ids[self.r_dossier.get_selected()]
+        texte_moment, secondes = self.r_moments[self.r_moment.get_selected()]
+        quand = time.time() - secondes
+        retirer = self.r_retirer.get_active()
+        bouton.set_sensitive(False)
+
+        def fini(essai, e):
+            bouton.set_sensitive(True)
+            if e:
+                return self._alerte(T("Remettre comme avant"), e)
+            if not essai.get("a_remettre") and not (retirer and essai.get("nouveaux")):
+                return self._alerte(T("Remettre comme avant"),
+                                    T("Rien à changer : ce dossier est déjà comme il était à ce moment-là."))
+            d = Adw.AlertDialog(heading=T(f"{DOSSIERS[dossier][0]} : {texte_moment.lower()} ?"),
+                                body=texte_essai(essai, retirer))
+            d.add_response("non", T("Annuler"))
+            d.add_response("oui", T("Remettre comme avant"))
+            d.set_response_appearance("oui", Adw.ResponseAppearance.SUGGESTED)
+
+            def reponse(_d, r):
+                if r != "oui":
+                    return
+                self.toasts.add_toast(Adw.Toast(title=T("Remise en état en cours…"), timeout=5))
+                self._en_fond(lambda: self._api().restaurer(dossier, quand, retirer),
+                              lambda bilan, e2: (self._alerte(T("Remettre comme avant"), e2 or T(
+                                  f"C'est fait : {bilan.get('remis', 0)} fichier(s) remis comme avant. "
+                                  "Tes appareils les reçoivent à la prochaine synchro.")), self._maintenant()))
+            d.connect("response", reponse)
+            d.present(self)
+        self._en_fond(lambda: self._api().restauration_essai(dossier, quand), fini)
 
     def _groupe_partages(self):
         from .espaces import partages, nom_sur

@@ -365,6 +365,72 @@ def lancer():
             toile.bind_all(evenement, molette)
         return dedans
 
+    def section_restaurer(zone, config):
+        """« Remettre comme avant » : un dossier comme il était à une date (serveur 1.20)."""
+        from tkinter import messagebox
+        from .espaces import moments_restaurer, texte_essai
+        from .principal import creer_api
+        ttk.Label(zone, text=T("Remettre comme avant"), font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(12, 2))
+        ttk.Label(zone, style="Gris.TLabel", wraplength=480, text=T(
+            "Un virus ou une fausse manœuvre a abîmé tes fichiers ? Remets un dossier comme il était. Rien n'est "
+            "effacé : la version d'aujourd'hui reste gardée sur le NAS.")).pack(anchor="w")
+        ligne = ttk.Frame(zone)
+        ligne.pack(anchor="w", pady=4)
+        noms = {T(NOMS_DOSSIERS[i]): i for i in DOSSIERS_XDG}
+        v_dossier = tk.StringVar(value=T("Documents"))
+        ttk.Combobox(ligne, values=list(noms), textvariable=v_dossier, state="readonly", width=16).pack(side="left")
+        moments = dict(moments_restaurer())
+        v_moment = tk.StringVar(value=list(moments)[2])
+        ttk.Combobox(ligne, values=list(moments), textvariable=v_moment, state="readonly", width=22).pack(
+            side="left", padx=8)
+        v_retirer = tk.BooleanVar(value=False)
+        ttk.Checkbutton(zone, text=T("Retirer aussi les fichiers créés depuis (gardés 1 an dans « Fichiers supprimés »)"),
+                        variable=v_retirer).pack(anchor="w")
+        l_r = ttk.Label(zone, text="", style="Gris.TLabel", wraplength=480)
+
+        def en_fond(travail, fini):
+            res = {}
+
+            def tache():
+                try:
+                    api = creer_api(config, 30)
+                    api.choisir()
+                    res["r"] = travail(api)
+                except Exception as e:  # noqa: BLE001
+                    res["e"] = str(e) or e.__class__.__name__
+            t = threading.Thread(target=tache, daemon=True)
+            t.start()
+
+            def attendre():
+                if t.is_alive():
+                    racine.after(200, attendre)
+                elif l_r.winfo_exists():
+                    fini(res.get("r"), res.get("e"))
+            racine.after(200, attendre)
+
+        def continuer():
+            dossier, retirer = noms[v_dossier.get()], v_retirer.get()
+            quand = time.time() - moments[v_moment.get()]
+            l_r.config(text=T("Vérification…"))
+
+            def fini(essai, e):
+                l_r.config(text="")
+                if e:
+                    return messagebox.showerror("SyncMaison", e, parent=racine)
+                if not essai.get("a_remettre") and not (retirer and essai.get("nouveaux")):
+                    return messagebox.showinfo("SyncMaison", T(
+                        "Rien à changer : ce dossier est déjà comme il était à ce moment-là."), parent=racine)
+                if not messagebox.askokcancel(T("Remettre comme avant"), f"{v_dossier.get()} : {v_moment.get().lower()}\n\n"
+                                              + texte_essai(essai, retirer), parent=racine):
+                    return
+                l_r.config(text=T("Remise en état en cours…"))
+                en_fond(lambda api: api.restaurer(dossier, quand, retirer), lambda bilan, e2: (
+                    l_r.config(text=e2 or T(f"C'est fait : {bilan.get('remis', 0)} fichier(s) remis comme avant. "
+                                            "Tes appareils les reçoivent à la prochaine synchro."))))
+            en_fond(lambda api: api.restauration_essai(dossier, quand), fini)
+        ttk.Button(zone, text=T("Continuer…"), command=continuer).pack(anchor="w", pady=4)
+        l_r.pack(anchor="w")
+
     def ecran_section(ident):
         vider()
         config = Config.charger()
@@ -403,6 +469,7 @@ def lancer():
                     ttk.Button(ligne, text="↗", width=3, command=lambda c=chemin: ouvrir(c)).pack(side="right")
                     ttk.Label(ligne, text=str(chemin), style="Gris.TLabel").pack(side="right", padx=6)
             fenetre_espaces(racine, relancer_service, parties={"partages", "demande"}, dans=zone)
+            section_restaurer(zone, config)
         elif ident == "copier":
             titre(T("Presse-papier partagé"))
             ttk.Label(zone, style="Gris.TLabel", wraplength=480, text=T(
