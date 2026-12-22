@@ -40,7 +40,7 @@ import java.util.Locale;
 
 /** Écran unique de l'application : jumelage, puis état et réglages. */
 public class Principale extends Activity {
-    static final String VERSION = "1.24.0";
+    static final String VERSION = "1.25.0";
     static final int CODE = 28;
     static final String ACTION_MAJ = "io.github.syncmaison.android.MAJ";
 
@@ -301,10 +301,70 @@ public class Principale extends Activity {
         return e;
     }
 
+    /** Diffusion UDP « SYNCMAISON-OU? » sur le port 8772 : le serveur répond avec son adresse. */
+    private void chercherServeur(final TextView tTrouve, final EditText eServeur, final EditText eLocale) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                JSONObject trouve = null;
+                java.net.DatagramSocket sock = null;
+                try {
+                    sock = new java.net.DatagramSocket();
+                    sock.setBroadcast(true);
+                    sock.setSoTimeout(300);
+                    byte[] q = "SYNCMAISON-OU?".getBytes("UTF-8");
+                    long fin = System.currentTimeMillis() + 3000, envoi = 0;
+                    byte[] tampon = new byte[4096];
+                    while (trouve == null && System.currentTimeMillis() < fin) {
+                        if (System.currentTimeMillis() - envoi > 700) {
+                            envoi = System.currentTimeMillis();
+                            sock.send(new java.net.DatagramPacket(q, q.length,
+                                    java.net.InetAddress.getByName("255.255.255.255"), 8772));
+                        }
+                        try {
+                            java.net.DatagramPacket rep = new java.net.DatagramPacket(tampon, tampon.length);
+                            sock.receive(rep);
+                            JSONObject o = new JSONObject(new String(rep.getData(), 0, rep.getLength(), "UTF-8"));
+                            String sv = o.optString("serveur");
+                            if (o.optInt("syncmaison") == 1 && (sv.startsWith("https://") || sv.startsWith("http://"))) trouve = o;
+                        } catch (java.net.SocketTimeoutException e) {
+                            // on renvoie la question
+                        } catch (org.json.JSONException e) {
+                            // pas pour nous
+                        }
+                    }
+                } catch (Exception e) {
+                    trouve = null;
+                } finally {
+                    if (sock != null) sock.close();
+                }
+                final JSONObject t = trouve;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (t == null) {
+                            tTrouve.setText(T.t("Serveur pas trouvé automatiquement. Entre son adresse ci-dessous, ou scanne le code QR."));
+                            return;
+                        }
+                        if (eServeur.getText().toString().trim().isEmpty()) {
+                            eServeur.setText(t.optString("serveur"));
+                            eLocale.setText(t.optString("locale"));
+                            String e = t.optString("empreinte").toLowerCase(Locale.ROOT);
+                            if (e.matches("[0-9a-f]{64}")) lienEmpreinte = e;
+                        }
+                        tTrouve.setTextColor(nuit ? 0xFF8FE0AE : 0xFF1A7F44);
+                        tTrouve.setText(T.t("✓ Serveur trouvé : ") + (t.optString("nom").isEmpty() ? t.optString("locale")
+                                : t.optString("nom")) + T.t(". Il ne reste qu'à entrer le code de jumelage."));
+                    }
+                });
+            }
+        }).start();
+    }
+
     private void ecranJumelage() {
         boiteBt = boiteWifi = null;
         LinearLayout p = page();
-        entete(p, T.t("Relie ce téléphone ou cette tablette à ton Raspberry Pi"));
+        entete(p, T.t("Relie ce téléphone ou cette tablette à ton serveur SyncMaison"));
 
         LinearLayout c1 = carte(p, lienCode != null ? T.t("Code reçu du Pi") : T.t("1. Dans la Console Pi › SyncMaison"));
         c1.addView(texte(lienCode != null
@@ -322,6 +382,12 @@ public class Principale extends Activity {
         eServeur.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         final EditText eLocale = champ(c2, T.t("Adresse du Pi à la maison"),
                 lienLocale != null ? lienLocale : reglages.adresseLocale(), "192.168.1.10");
+        // 1.24 : le serveur répond sur le Wi-Fi de la maison ; il ne reste que le code à entrer.
+        final TextView tTrouve = texte(T.t("Recherche du serveur à la maison…"), 14, cDiscret, false);
+        tTrouve.setPadding(0, dp(8), 0, dp(4));
+        c2.addView(tTrouve, 0);
+        if (lienServeur == null) chercherServeur(tTrouve, eServeur, eLocale);
+        else tTrouve.setVisibility(View.GONE);
 
         final Button relier = bouton(T.t("Relier"), true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

@@ -100,7 +100,7 @@ RE_COFFRE = re.compile(r"^coffre-[a-z0-9]{8,32}$")
 RE_PARTAGE = re.compile(r"^partage-[a-z0-9][a-z0-9-]{0,39}$")
 DOSSIER_PARTAGES = "Dossiers partagés"
 TAILLE_BLOC = 1024 * 1024
-VERSION = "1.20.0"  # version du serveur (lue aussi par la Console Pi)
+VERSION = "1.21.0"  # version du serveur (lue aussi par la Console Pi)
 
 
 # --------------------------------------------------------------------------
@@ -3415,6 +3415,55 @@ def adresse_principale() -> str:
     return (privees or autres or ["127.0.0.1"])[0]
 
 
+QUESTION_DECOUVERTE = b"SYNCMAISON-OU?"
+
+
+def reponse_decouverte(config: Config) -> bytes:
+    ip = adresse_principale()
+    schema = "https" if config.certificat else "http"
+    hote = ip
+    if config.certificat and not empreinte_serveur(config):
+        # Vrai certificat (ex. Let's Encrypt) : l'adresse publique est son nom ; l'IP sert à la maison.
+        try:
+            from cryptography import x509
+            cert = x509.load_pem_x509_certificate(Path(config.certificat).read_bytes())
+            noms = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value \
+                .get_values_for_type(x509.DNSName)
+            hote = next((n for n in noms if "*" not in n), ip)
+        except Exception:  # noqa: BLE001 - sans le nom, on garde l'IP
+            hote = ip
+    return json.dumps({"syncmaison": 1, "serveur": f"{schema}://{hote}:{config.port}", "locale": ip,
+                       "empreinte": empreinte_serveur(config) or "", "nom": socket.gethostname().split(".")[0],
+                       "version": VERSION}).encode()
+
+
+def demarrer_decouverte(config: Config):
+    """Répond aux apps qui cherchent le serveur sur le réseau de la maison (UDP, port 8772 par défaut).
+    La réponse ne contient rien de secret : l'adresse et l'empreinte publique du certificat."""
+    port = config.port + 2
+
+    def boucle():
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("0.0.0.0", port))
+        except OSError as e:
+            print(f"Découverte sur le réseau indisponible (UDP {port}) : {e}", file=sys.stderr)
+            return
+        while True:
+            try:
+                donnees, (ip, port_client) = sock.recvfrom(64)
+                if donnees.strip() != QUESTION_DECOUVERTE:
+                    continue
+                a = ipaddress.ip_address(ip)
+                if not (a.is_private or a.is_link_local or a.is_loopback):
+                    continue  # seulement la maison
+                sock.sendto(reponse_decouverte(config), (ip, port_client))
+            except (OSError, ValueError):
+                time.sleep(1)
+    threading.Thread(target=boucle, daemon=True, name="decouverte").start()
+
+
 def noms_locaux() -> list[str]:
     nom = socket.gethostname().split(".")[0] or "syncmaison"
     return sorted({"localhost", nom, f"{nom}.local"})
@@ -4022,6 +4071,7 @@ def main(argv=None):
                 print(f"Utilisateur {nom} : {e}", file=sys.stderr)
         schema = "https" if config.certificat else "http"
         print(f"SyncMaison écoute sur {schema}://{config.adresse}:{config.port}, stockage {config.stockage}")
+        demarrer_decouverte(config)
         if config.certificat:
             # Page d'administration en HTTP simple, seulement pour cet ordinateur (127.0.0.1).
             try:

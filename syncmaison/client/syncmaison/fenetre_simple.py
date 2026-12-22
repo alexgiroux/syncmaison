@@ -181,7 +181,8 @@ def lancer():
         ttk.Label(cadre, text="🏠 SyncMaison", style="Titre.TLabel").pack(anchor="w")
         ttk.Label(cadre, text=T("Relie cet ordinateur à ton serveur SyncMaison."), wraplength=500).pack(
             anchor="w", pady=(4, 14))
-        ttk.Label(cadre, text=T("Code ou lien de jumelage (Console Pi ou page « Serveur ») :")).pack(anchor="w")
+        l_code = ttk.Label(cadre, text=T("Code ou lien de jumelage (Console Pi ou page « Serveur ») :"))
+        l_code.pack(anchor="w")
         e_code = ttk.Entry(cadre)
         e_code.pack(fill="x", pady=(2, 10))
         ttk.Label(cadre, text=T("Adresse du serveur (ex. https://192.168.1.10:8770) :")).pack(anchor="w")
@@ -198,6 +199,28 @@ def lancer():
         ttk.Label(cadre, text=T("🔒 Tes fichiers restent chez toi : aucun nuage, aucun abonnement."),
                   style="Gris.TLabel", wraplength=500).pack(anchor="w", side="bottom")
         lien_info: dict = {"empreinte": "", "locale": ""}
+        l_trouve = ttk.Label(cadre, text=T("Recherche du serveur à la maison…"), style="Gris.TLabel")
+        l_trouve.pack(anchor="w", before=l_code, pady=(0, 8))
+
+        def chercher():
+            from .api import decouvrir
+            res = decouvrir(3.0)
+
+            def montrer():
+                if not l_trouve.winfo_exists():
+                    return
+                if res:
+                    t = res[0]
+                    if not e_serveur.get().strip():
+                        e_serveur.insert(0, t["serveur"])
+                        lien_info.update(empreinte=t["empreinte"], locale=t["locale"])
+                    l_trouve.config(text=T("✓ Serveur trouvé : ") + (t["nom"] or t["locale"]) + ". "
+                                    + T("Il ne reste qu'à entrer le code de jumelage."), foreground="#1a7f44")
+                else:
+                    l_trouve.config(text=T("Serveur pas trouvé automatiquement") + " : "
+                                    + T("Entre son adresse ci-dessous, ou colle le lien du code QR."))
+            racine.after(0, montrer)
+        threading.Thread(target=chercher, daemon=True).start()
 
         def code_change(*_):
             from .api import analyser_lien

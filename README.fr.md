@@ -8,6 +8,15 @@ SyncMaison remplace OneDrive, iCloud et Google Drive par un serveur qui t'appart
 
 🌐 Page web : https://alexgiroux.github.io/syncmaison/
 
+> ### 💡 Pas besoin d'un Raspberry Pi
+> Le **serveur** SyncMaison marche sur **n'importe quel ordinateur qui reste allumé** :
+> - 🐧 un **PC Linux** (Ubuntu, Debian, Linux Mint…), même un vieux portable ;
+> - 🪟 un ordinateur **Windows 10 ou 11** ;
+> - 🍎 un **Mac** (puce Apple ou Intel) ;
+> - 🍓 ou un **Raspberry Pi 4 ou 5**, petit et économique.
+>
+> Tu peux même utiliser l'ordinateur sur lequel tu travailles déjà. Tes fichiers vont sur son disque, sur un disque USB ou sur ton NAS. [Voir l'installation](#étape-1--le-serveur).
+
 ## Pourquoi SyncMaison ?
 
 - 💸 **Aucun abonnement.** Pas de frais par mois pour plus d'espace : ta seule limite est la taille de ton disque.
@@ -134,6 +143,8 @@ La Console Pi s'installe ensuite. Ouvre l'adresse affichée à la fin, par exemp
 ### Étape 2 — Relier tes appareils
 
 Sur le serveur, ouvre la **Console Pi** (page SyncMaison › Relier un nouvel appareil) ou la page **SyncMaison – Serveur** (Windows/Mac). Donne un nom à l'appareil et clique **Créer un code** : un code et un **code QR** apparaissent. Ils marchent 15 minutes, une seule fois.
+
+> 🔎 **À la maison, l'app trouve le serveur toute seule** (sur le même Wi-Fi) : tu n'as qu'à entrer le code.
 
 <details><summary><b>🐧 PC Linux (Ubuntu, GNOME)</b></summary>
 

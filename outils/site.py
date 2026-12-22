@@ -12,12 +12,18 @@ TITRES = {"fr": "SyncMaison : votre propre nuage à la maison, sans abonnement, 
           "en": "SyncMaison: your own cloud at home. No subscription, your data stays in your home",
           "es": "SyncMaison: tu propia nube en casa, sin suscripción, tus datos se quedan en tu casa"}
 
+def ancre_github(texte, _sep="-"):
+    """Même ancre que GitHub (« Étape 1 — Le serveur » -> « étape-1--le-serveur »)."""
+    return re.sub(r"[^\w\- ]", "", texte.strip().lower()).replace(" ", "-")
+
+
 sections = []
 for code, fichier, nom in LANGUES:
     md = (RACINE / fichier).read_text(encoding="utf-8")
     md = re.sub(r"^\*\*.*·.*\*\*\n", "", md, count=1, flags=re.M)          # ligne des langues
     md = re.sub(r"^🌐 .*\n", "", md, flags=re.M)                            # lien vers cette page
-    corps = markdown.markdown(md, extensions=["tables", "fenced_code"])
+    corps = markdown.markdown(md, extensions=["tables", "fenced_code", "toc"],
+                              extension_configs={"toc": {"slugify": ancre_github}})
     # liens relatifs du dépôt -> GitHub
     corps = re.sub(r'href="(?!https?://|#)([^"]+)"', r'href="https://github.com/alexgiroux/syncmaison/blob/main/\1"', corps)
     sections.append(f'<article lang="{code}" id="{code}" hidden>\n{corps}\n</article>')

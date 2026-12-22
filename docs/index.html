@@ -32,10 +32,19 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 <header><b><img src="icone.svg" alt="" width="28" height="28"> SyncMaison</b><nav><button data-l="fr">Français</button><button data-l="en">English</button><button data-l="es">Español</button> <a class="don" href="https://ko-fi.com/alexgiroux">☕ Don</a></nav></header>
 <main>
 <article lang="fr" id="fr" hidden>
-<h1>SyncMaison</h1>
-<h3>Ton propre nuage, chez toi. Aucun abonnement à payer. Tes données ne quittent jamais ta maison.</h3>
+<h1 id="syncmaison">SyncMaison</h1>
+<h3 id="ton-propre-nuage-chez-toi-aucun-abonnement-à-payer-tes-données-ne-quittent-jamais-ta-maison">Ton propre nuage, chez toi. Aucun abonnement à payer. Tes données ne quittent jamais ta maison.</h3>
 <p>SyncMaison remplace OneDrive, iCloud et Google Drive par un serveur qui t'appartient : un Raspberry Pi, un vieux PC, ton ordinateur Windows ou ton Mac. Tes fichiers, tes photos, tes contacts et tes calendriers restent <strong>chez toi</strong>, sur ton disque ou ton NAS, et se synchronisent entre tous tes appareils.</p>
-<h2>Pourquoi SyncMaison ?</h2>
+<blockquote>
+<h3 id="-pas-besoin-dun-raspberry-pi">💡 Pas besoin d'un Raspberry Pi</h3>
+<p>Le <strong>serveur</strong> SyncMaison marche sur <strong>n'importe quel ordinateur qui reste allumé</strong> :
+- 🐧 un <strong>PC Linux</strong> (Ubuntu, Debian, Linux Mint…), même un vieux portable ;
+- 🪟 un ordinateur <strong>Windows 10 ou 11</strong> ;
+- 🍎 un <strong>Mac</strong> (puce Apple ou Intel) ;
+- 🍓 ou un <strong>Raspberry Pi 4 ou 5</strong>, petit et économique.</p>
+<p>Tu peux même utiliser l'ordinateur sur lequel tu travailles déjà. Tes fichiers vont sur son disque, sur un disque USB ou sur ton NAS. <a href="#étape-1--le-serveur">Voir l'installation</a>.</p>
+</blockquote>
+<h2 id="pourquoi-syncmaison-">Pourquoi SyncMaison ?</h2>
 <ul>
 <li>💸 <strong>Aucun abonnement.</strong> Pas de frais par mois pour plus d'espace : ta seule limite est la taille de ton disque.</li>
 <li>🏠 <strong>Tes données restent à la maison.</strong> Aucune entreprise ne garde tes fichiers. Personne ne peut les lire, les analyser, les vendre ou s'en servir pour entraîner une intelligence artificielle.</li>
@@ -43,7 +52,7 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 <li>🔓 <strong>Code ouvert (GPL-3.0).</strong> Tout est ici. N'importe qui peut lire et vérifier ce que fait le logiciel.</li>
 <li>🖥️ <strong>Tous tes appareils.</strong> Linux, Windows, macOS, Android, iPhone et iPad.</li>
 </ul>
-<h2>Vie privée et sécurité</h2>
+<h2 id="vie-privée-et-sécurité">Vie privée et sécurité</h2>
 <p>SyncMaison est conçu pour qu'<strong>aucune autre personne</strong> que toi ne puisse voir tes données, même sur ton propre Wi-Fi :</p>
 <table>
 <thead>
@@ -96,7 +105,7 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 </tbody>
 </table>
 <p>💡 <strong>Conseil :</strong> sur Windows ou Mac, active aussi le chiffrement du disque de ton serveur (BitLocker sur Windows, FileVault sur Mac, LUKS sur Linux) pour protéger tes données si l'appareil est volé.</p>
-<h2>Ce que ça fait</h2>
+<h2 id="ce-que-ça-fait">Ce que ça fait</h2>
 <table>
 <thead>
 <tr>
@@ -159,7 +168,7 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 </tr>
 </tbody>
 </table>
-<h3>Selon l'appareil</h3>
+<h3 id="selon-lappareil">Selon l'appareil</h3>
 <table>
 <thead>
 <tr>
@@ -238,7 +247,7 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 </tr>
 </tbody>
 </table>
-<h2>Appareils testés</h2>
+<h2 id="appareils-testés">Appareils testés</h2>
 <p>SyncMaison tourne tous les jours sur ce matériel :</p>
 <table>
 <thead>
@@ -287,9 +296,9 @@ blockquote { margin:16px 0; padding:8px 16px; border-left:4px solid var(--accent
 - <strong>Serveur :</strong> Raspberry Pi 4 ou 5 (ou PC Debian/Ubuntu), Windows 10 ou 11 (64 bits), ou macOS 12 ou plus récent.
 - <strong>PC Linux :</strong> GNOME, GTK 4 et libadwaita 1.5 ou plus (Ubuntu 24.04 ou plus récent).
 - <strong>Android :</strong> Android 8 ou plus. <strong>iPhone et iPad :</strong> iOS / iPadOS 16 ou plus, avec Safari.</p>
-<h2>Installation</h2>
+<h2 id="installation">Installation</h2>
 <p>Il y a deux étapes : <strong>installer le serveur</strong> sur un seul ordinateur qui reste allumé, puis <strong>relier tes appareils</strong>.</p>
-<h3>Étape 1 — Le serveur</h3>
+<h3 id="étape-1--le-serveur">Étape 1 — Le serveur</h3>
 <details open><summary><b>🍓 Sur un Raspberry Pi (ou un PC Linux)</b> — recommandé, il reste allumé jour et nuit</summary>
 
 Ouvre un terminal sur le Pi et colle :
@@ -328,8 +337,11 @@ La Console Pi s'installe ensuite. Ouvre l'adresse affichée à la fin, par exemp
 ⚠️ Pour un serveur toujours disponible : **Réglages Système › Énergie** › empêcher la suspension automatique quand l'écran est éteint.
 </details>
 
-<h3>Étape 2 — Relier tes appareils</h3>
+<h3 id="étape-2--relier-tes-appareils">Étape 2 — Relier tes appareils</h3>
 <p>Sur le serveur, ouvre la <strong>Console Pi</strong> (page SyncMaison › Relier un nouvel appareil) ou la page <strong>SyncMaison – Serveur</strong> (Windows/Mac). Donne un nom à l'appareil et clique <strong>Créer un code</strong> : un code et un <strong>code QR</strong> apparaissent. Ils marchent 15 minutes, une seule fois.</p>
+<blockquote>
+<p>🔎 <strong>À la maison, l'app trouve le serveur toute seule</strong> (sur le même Wi-Fi) : tu n'as qu'à entrer le code.</p>
+</blockquote>
 <details><summary><b>🐧 PC Linux (Ubuntu, GNOME)</b></summary>
 
 Dans un terminal, **sans sudo** :
@@ -378,32 +390,32 @@ L'icône **SyncMaison** apparaît sur l'écran d'accueil. Tes contacts et calend
 ℹ️ iOS ne laisse pas une app web travailler en arrière-plan : les photos partent quand tu ouvres l'app et que tu les choisis.
 </details>
 
-<h3>Étape 3 — Hors de la maison (facultatif)</h3>
+<h3 id="étape-3--hors-de-la-maison-facultatif">Étape 3 — Hors de la maison (facultatif)</h3>
 <p>À la maison, tout marche sans rien ouvrir. Pour synchroniser à l'extérieur, deux choix :</p>
 <ul>
 <li><strong>Le plus simple et le plus privé : un VPN</strong> comme <a href="https://www.wireguard.com">WireGuard</a> ou <a href="https://tailscale.com">Tailscale</a>. Tes appareils se comportent comme s'ils étaient à la maison, sans ouvrir de port.</li>
 <li><strong>Avec une adresse Internet (Raspberry Pi)</strong> : crée une adresse gratuite sur <a href="https://www.duckdns.org">duckdns.org</a>, lance <code>sudo ./activer-https.sh</code> dans <code>syncmaison/serveur</code> pour obtenir un certificat Let's Encrypt, et <strong>seulement ensuite</strong> redirige le port TCP <strong>8770</strong> de ton routeur vers le serveur.</li>
 </ul>
 <p>⚠️ N'ouvre jamais le port 8770 tant que le HTTPS n'est pas actif.</p>
-<h2>Chiffrement complet de tes fichiers</h2>
+<h2 id="chiffrement-complet-de-tes-fichiers">Chiffrement complet de tes fichiers</h2>
 <p><strong>Activer :</strong> dans l'app (Linux, Windows, Mac ou Android) › <em>Chiffrement complet</em> › <strong>Activer</strong>. Tes fichiers du serveur sont recopiés chiffrés, puis l'app affiche ta <strong>clé de secours</strong> (64 lettres et chiffres) : écris-la sur papier. Chaque utilisateur choisit pour lui-même.</p>
 <p><strong>Tes autres appareils :</strong> ils affichent « en attente d'approbation » avec un code à 6 chiffres, et leurs dossiers se mettent en pause (rien n'est supprimé). Sur un appareil déjà approuvé, une notification arrive : vérifie que le code est le même, puis <strong>Approuver</strong>. Tu peux aussi utiliser ta clé de secours.</p>
 <p><strong>Quand tout est vérifié :</strong> <em>Chiffrement complet</em> › <strong>Effacer l'ancien</strong> retire du serveur les copies non chiffrées (fichiers, anciennes versions, fichiers supprimés). Rien n'est effacé tant qu'un seul fichier n'a pas sa copie chiffrée.</p>
 <p><strong>Ce qui change :</strong> le tri des photos se fait sur le téléphone avant l'envoi (il faut accepter la permission « position des photos »). L'édition dans le navigateur et l'app iPhone ne peuvent pas ouvrir les fichiers chiffrés (les dossiers partagés restent disponibles). Si un appareil est volé, retire-le dans la Console : il ne peut plus du tout parler au serveur. (La clé de chiffrement, elle, ne change pas.)</p>
-<h2>Coffres et chiffrement du NAS</h2>
+<h2 id="coffres-et-chiffrement-du-nas">Coffres et chiffrement du NAS</h2>
 <p><strong>Coffre :</strong> dans l'app (Linux, Windows, Mac ou Android) › <em>Coffres chiffrés</em> › <strong>Créer un coffre</strong>. Choisis une phrase longue que tu n'utilises nulle part ailleurs, puis <strong>note le code de secours sur papier</strong> : sans la phrase NI ce code, personne (pas même toi) ne pourra rouvrir le coffre. Sur tes autres appareils : <em>Coffres chiffrés</em> › <strong>Ouvrir</strong>. Le dossier apparaît dans <code>Coffres/&lt;nom&gt;</code>.</p>
 <p><strong>NAS chiffré (Raspberry Pi) :</strong> Console Pi › SyncMaison › <em>Chiffrement du NAS</em> › <strong>Chiffrer le NAS</strong> (ou <code>sudo /opt/syncmaison/chiffrer-nas.sh</code>). Les fichiers sont copiés dans un dossier chiffré puis vérifiés un par un ; rien n'est effacé. À la fin :</p>
 <ol>
 <li><strong>Note la clé maîtresse</strong> que la Console affiche, puis clique « C'est noté ». Si la carte du Pi meurt, c'est le seul moyen de relire tes fichiers.</li>
 <li>Quand tout fonctionne, supprime l'ancien dossier <code>….avant-chiffrement</code> et vide la corbeille et les instantanés du NAS, pour qu'il ne reste rien en clair.</li>
 </ol>
-<h2>Mises à jour</h2>
+<h2 id="mises-à-jour">Mises à jour</h2>
 <ul>
 <li><strong>Raspberry Pi :</strong> dépose <code>syncmaison.zip</code> et <code>piadmin.zip</code> dans <em>Documents › Mises à jour Pi</em>, puis <strong>Console Pi › Mises à jour</strong> (mets la Console à jour en premier). Si le chiffrement complet est activé, utilise plutôt <em>Dossiers partagés › Mises à jour Pi</em> (créé tout seul) : le Pi ne peut plus lire tes Documents.</li>
 <li><strong>Apps Linux et Android :</strong> bouton <strong>Mises à jour</strong> dans chaque app.</li>
 <li><strong>Windows et Mac :</strong> télécharge la nouvelle version et remplace l'ancienne. Tes réglages sont gardés.</li>
 </ul>
-<h2>Vérifier le code</h2>
+<h2 id="vérifier-le-code">Vérifier le code</h2>
 <p>Tout le code est ici, sans partie cachée :</p>
 <table>
 <thead>
@@ -451,25 +463,34 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 <pre><code class="language-bash">sha256sum -c SHA256SUMS.txt
 </code></pre>
 <p><strong>Ce que le serveur ne voit jamais :</strong> ta phrase secrète, tes mots de passe Wi-Fi et ton presse-papier en clair. Tout ça est chiffré sur tes appareils (Fernet : AES-128 + HMAC-SHA256). Les clés des appareils sont gardées hachées (SHA-256).</p>
-<h2>Ajouter une langue</h2>
+<h2 id="ajouter-une-langue">Ajouter une langue</h2>
 <p>Les textes sont en français dans le code, et chaque traduction est un simple fichier :
 - app PC : <code>syncmaison/client/syncmaison/langues/&lt;code&gt;.json</code>
 - app Android : <code>syncmaison/android/langues/&lt;code&gt;.json</code>
 - Console Pi : <code>piadmin/langues/&lt;code&gt;.json</code>
 - installeurs : <code>langues/&lt;code&gt;.tsv</code>, <code>syncmaison/serveur/langues/</code>, <code>piadmin/langues/</code>, <code>syncmaison/client/langues/</code></p>
 <p>Copie le fichier <code>en</code>, traduis les valeurs et propose une <em>pull request</em>. Les <code>{}</code> (ou <code>%s</code>) marquent les parties qui changent et doivent rester.</p>
-<h2>Soutenir le projet</h2>
+<h2 id="soutenir-le-projet">Soutenir le projet</h2>
 <p>SyncMaison est gratuit et le restera. Si tu veux m'aider à continuer, tu peux faire un don :</p>
 <p><a href="https://ko-fi.com/alexgiroux">☕ Ko-fi</a> · <a href="https://paypal.me/alexgiroux940">💙 PayPal</a></p>
 <p>Merci ! 🙏</p>
-<h2>Licence</h2>
+<h2 id="licence">Licence</h2>
 <p><a href="https://github.com/alexgiroux/syncmaison/blob/main/LICENSE">GPL-3.0</a> : tu peux utiliser, étudier, modifier et partager SyncMaison. Une version modifiée que tu distribues doit rester libre, avec son code. Les données de lieux viennent de <a href="https://www.geonames.org">GeoNames</a> (CC BY 4.0).</p>
 </article>
 <article lang="en" id="en" hidden>
-<h1>SyncMaison</h1>
-<h3>Your own cloud, at home. No subscription to pay. Your data never leaves your house.</h3>
+<h1 id="syncmaison">SyncMaison</h1>
+<h3 id="your-own-cloud-at-home-no-subscription-to-pay-your-data-never-leaves-your-house">Your own cloud, at home. No subscription to pay. Your data never leaves your house.</h3>
 <p>SyncMaison replaces OneDrive, iCloud and Google Drive with a server you own: a Raspberry Pi, an old PC, your Windows computer or your Mac. Your files, photos, contacts and calendars stay <strong>at home</strong>, on your drive or your NAS, and sync across all your devices.</p>
-<h2>Why SyncMaison?</h2>
+<blockquote>
+<h3 id="-you-dont-need-a-raspberry-pi">💡 You don't need a Raspberry Pi</h3>
+<p>The SyncMaison <strong>server</strong> runs on <strong>any computer that stays on</strong>:
+- 🐧 a <strong>Linux PC</strong> (Ubuntu, Debian, Linux Mint…), even an old laptop;
+- 🪟 a <strong>Windows 10 or 11</strong> computer;
+- 🍎 a <strong>Mac</strong> (Apple chip or Intel);
+- 🍓 or a <strong>Raspberry Pi 4 or 5</strong>, small and cheap to run.</p>
+<p>You can even use the computer you already work on. Your files go on its drive, a USB drive or your NAS. <a href="#step-1--the-server">See installation</a>.</p>
+</blockquote>
+<h2 id="why-syncmaison">Why SyncMaison?</h2>
 <ul>
 <li>💸 <strong>No subscription.</strong> No monthly fee for more space: your only limit is the size of your drive.</li>
 <li>🏠 <strong>Your data stays at home.</strong> No company keeps your files. Nobody can read, analyse or sell them, or use them to train an artificial intelligence.</li>
@@ -477,7 +498,7 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 <li>🔓 <strong>Open source (GPL-3.0).</strong> Everything is here. Anyone can read and check what the software does.</li>
 <li>🖥️ <strong>All your devices.</strong> Linux, Windows, macOS, Android, iPhone and iPad.</li>
 </ul>
-<h2>Privacy and security</h2>
+<h2 id="privacy-and-security">Privacy and security</h2>
 <p>SyncMaison is built so that <strong>nobody but you</strong> can see your data, even on your own Wi-Fi:</p>
 <table>
 <thead>
@@ -530,7 +551,7 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 </tbody>
 </table>
 <p>💡 <strong>Tip:</strong> on Windows or Mac, also turn on disk encryption on your server (BitLocker on Windows, FileVault on Mac, LUKS on Linux) to protect your data if the device is stolen.</p>
-<h2>What it does</h2>
+<h2 id="what-it-does">What it does</h2>
 <table>
 <thead>
 <tr>
@@ -593,7 +614,7 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 </tr>
 </tbody>
 </table>
-<h3>By device</h3>
+<h3 id="by-device">By device</h3>
 <table>
 <thead>
 <tr>
@@ -672,7 +693,7 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 </tr>
 </tbody>
 </table>
-<h2>Tested devices</h2>
+<h2 id="tested-devices">Tested devices</h2>
 <p>SyncMaison runs every day on this hardware:</p>
 <table>
 <thead>
@@ -721,9 +742,9 @@ ANDROID_JAR=/chemin/vers/android.jar ./syncmaison/android/construire.sh
 - <strong>Server:</strong> Raspberry Pi 4 or 5 (or a Debian/Ubuntu PC), Windows 10 or 11 (64-bit), or macOS 12 or later.
 - <strong>Linux PC:</strong> GNOME, GTK 4 and libadwaita 1.5 or later (Ubuntu 24.04 or newer).
 - <strong>Android:</strong> Android 8 or later. <strong>iPhone and iPad:</strong> iOS / iPadOS 16 or later, with Safari.</p>
-<h2>Installation</h2>
+<h2 id="installation">Installation</h2>
 <p>There are two steps: <strong>install the server</strong> on one computer that stays on, then <strong>link your devices</strong>.</p>
-<h3>Step 1 — The server</h3>
+<h3 id="step-1--the-server">Step 1 — The server</h3>
 <details open><summary><b>🍓 On a Raspberry Pi (or a Linux PC)</b> — recommended, it stays on day and night</summary>
 
 Open a terminal on the Pi and paste:
@@ -762,8 +783,11 @@ The Pi Console is installed next. Open the address shown at the end, for example
 ⚠️ For an always-available server: **System Settings › Energy** › prevent automatic sleeping when the display is off.
 </details>
 
-<h3>Step 2 — Link your devices</h3>
+<h3 id="step-2--link-your-devices">Step 2 — Link your devices</h3>
 <p>On the server, open the <strong>Pi Console</strong> (SyncMaison page › Link a new device) or the <strong>SyncMaison – Server</strong> page (Windows/Mac). Name the device and click <strong>Create a code</strong>: a code and a <strong>QR code</strong> appear. They work for 15 minutes, once.</p>
+<blockquote>
+<p>🔎 <strong>At home, the app finds the server by itself</strong> (on the same Wi-Fi): you only enter the code.</p>
+</blockquote>
 <details><summary><b>🐧 Linux PC (Ubuntu, GNOME)</b></summary>
 
 In a terminal, **without sudo**:
@@ -812,32 +836,32 @@ The **SyncMaison** icon appears on your Home Screen. Your contacts and calendars
 ℹ️ iOS doesn't let a web app work in the background: photos are sent when you open the app and pick them.
 </details>
 
-<h3>Step 3 — Away from home (optional)</h3>
+<h3 id="step-3--away-from-home-optional">Step 3 — Away from home (optional)</h3>
 <p>At home, everything works without opening anything. To sync outside, two choices:</p>
 <ul>
 <li><strong>Simplest and most private: a VPN</strong> such as <a href="https://www.wireguard.com">WireGuard</a> or <a href="https://tailscale.com">Tailscale</a>. Your devices behave as if they were at home, with no port to open.</li>
 <li><strong>With an Internet address (Raspberry Pi)</strong>: create a free address at <a href="https://www.duckdns.org">duckdns.org</a>, run <code>sudo ./activer-https.sh</code> in <code>syncmaison/serveur</code> to get a Let's Encrypt certificate, and <strong>only then</strong> forward TCP port <strong>8770</strong> on your router to the server.</li>
 </ul>
 <p>⚠️ Never open port 8770 before HTTPS is active.</p>
-<h2>Full encryption of your files</h2>
+<h2 id="full-encryption-of-your-files">Full encryption of your files</h2>
 <p><strong>Turn on:</strong> in the app (Linux, Windows, Mac or Android) › <em>Full encryption</em> › <strong>Turn on</strong>. Your files on the server are copied again, encrypted, then the app shows your <strong>recovery key</strong> (64 letters and digits): write it on paper. Each user chooses for themselves.</p>
 <p><strong>Your other devices:</strong> they show "waiting for approval" with a 6-digit code, and their folders pause (nothing is deleted). On an already approved device, a notification arrives: check that the code is the same, then <strong>Approve</strong>. You can also use your recovery key.</p>
 <p><strong>When everything is checked:</strong> <em>Full encryption</em> › <strong>Erase the old</strong> removes the unencrypted copies from the server (files, old versions, deleted files). Nothing is erased while even one file is missing its encrypted copy.</p>
 <p><strong>What changes:</strong> photo sorting is done on the phone before sending (accept the "photo location" permission). Browser editing and the iPhone app can't open encrypted files (shared folders stay available). If a device is stolen, remove it in the Console: it can no longer talk to the server at all. (The encryption key itself does not change.)</p>
-<h2>Vaults and NAS encryption</h2>
+<h2 id="vaults-and-nas-encryption">Vaults and NAS encryption</h2>
 <p><strong>Vault:</strong> in the app (Linux, Windows, Mac or Android) › <em>Encrypted vaults</em> › <strong>Create a vault</strong>. Choose a long passphrase you don't use anywhere else, then <strong>write the recovery code on paper</strong>: without the passphrase OR that code, nobody (not even you) can reopen the vault. On your other devices: <em>Encrypted vaults</em> › <strong>Open</strong>. The folder appears in <code>Coffres/&lt;name&gt;</code>.</p>
 <p><strong>Encrypted NAS (Raspberry Pi):</strong> Pi Console › SyncMaison › <em>NAS encryption</em> › <strong>Encrypt the NAS</strong> (or <code>sudo /opt/syncmaison/chiffrer-nas.sh</code>). Files are copied into an encrypted folder, then checked one by one; nothing is erased. At the end:</p>
 <ol>
 <li><strong>Write down the master key</strong> shown by the Console, then click "Noted". If the Pi's card dies, it's the only way to read your files again.</li>
 <li>When everything works, delete the old <code>….avant-chiffrement</code> folder and empty the NAS trash and snapshots, so nothing remains unencrypted.</li>
 </ol>
-<h2>Updates</h2>
+<h2 id="updates">Updates</h2>
 <ul>
 <li><strong>Raspberry Pi:</strong> put <code>syncmaison.zip</code> and <code>piadmin.zip</code> in <em>Documents › Mises à jour Pi</em>, then <strong>Pi Console › Updates</strong> (update the Console first). With full encryption turned on, use <em>Shared folders › Mises à jour Pi</em> instead (created automatically): the Pi can no longer read your Documents.</li>
 <li><strong>Linux and Android apps:</strong> <strong>Updates</strong> button in each app.</li>
 <li><strong>Windows and Mac:</strong> download the new version and replace the old one. Your settings are kept.</li>
 </ul>
-<h2>Check the code</h2>
+<h2 id="check-the-code">Check the code</h2>
 <p>All the code is here, nothing hidden:</p>
 <table>
 <thead>
@@ -885,25 +909,34 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 <pre><code class="language-bash">sha256sum -c SHA256SUMS.txt
 </code></pre>
 <p><strong>What the server never sees:</strong> your passphrase, your Wi-Fi passwords and your clipboard in clear text. All of that is encrypted on your devices (Fernet: AES-128 + HMAC-SHA256). Device keys are stored hashed (SHA-256).</p>
-<h2>Add a language</h2>
+<h2 id="add-a-language">Add a language</h2>
 <p>Texts are in French in the code, and each translation is a simple file:
 - PC app: <code>syncmaison/client/syncmaison/langues/&lt;code&gt;.json</code>
 - Android app: <code>syncmaison/android/langues/&lt;code&gt;.json</code>
 - Pi Console: <code>piadmin/langues/&lt;code&gt;.json</code>
 - installers: <code>langues/&lt;code&gt;.tsv</code>, <code>syncmaison/serveur/langues/</code>, <code>piadmin/langues/</code>, <code>syncmaison/client/langues/</code></p>
 <p>Copy the <code>en</code> file, translate the values and open a pull request. <code>{}</code> (or <code>%s</code>) marks the parts that change and must stay.</p>
-<h2>Support the project</h2>
+<h2 id="support-the-project">Support the project</h2>
 <p>SyncMaison is free and will stay free. If you'd like to help me keep going, you can make a donation:</p>
 <p><a href="https://ko-fi.com/alexgiroux">☕ Ko-fi</a> · <a href="https://paypal.me/alexgiroux940">💙 PayPal</a></p>
 <p>Thank you! 🙏</p>
-<h2>License</h2>
+<h2 id="license">License</h2>
 <p><a href="https://github.com/alexgiroux/syncmaison/blob/main/LICENSE">GPL-3.0</a>: you can use, study, change and share SyncMaison. A modified version you distribute must stay free, with its source code. Place data comes from <a href="https://www.geonames.org">GeoNames</a> (CC BY 4.0).</p>
 </article>
 <article lang="es" id="es" hidden>
-<h1>SyncMaison</h1>
-<h3>Tu propia nube, en casa. Sin suscripción que pagar. Tus datos nunca salen de tu casa.</h3>
+<h1 id="syncmaison">SyncMaison</h1>
+<h3 id="tu-propia-nube-en-casa-sin-suscripción-que-pagar-tus-datos-nunca-salen-de-tu-casa">Tu propia nube, en casa. Sin suscripción que pagar. Tus datos nunca salen de tu casa.</h3>
 <p>SyncMaison sustituye OneDrive, iCloud y Google Drive por un servidor que es tuyo: una Raspberry Pi, un PC viejo, tu ordenador Windows o tu Mac. Tus archivos, fotos, contactos y calendarios se quedan <strong>en casa</strong>, en tu disco o tu NAS, y se sincronizan entre todos tus dispositivos.</p>
-<h2>¿Por qué SyncMaison?</h2>
+<blockquote>
+<h3 id="-no-necesitas-una-raspberry-pi">💡 No necesitas una Raspberry Pi</h3>
+<p>El <strong>servidor</strong> SyncMaison funciona en <strong>cualquier ordenador que quede encendido</strong>:
+- 🐧 un <strong>PC Linux</strong> (Ubuntu, Debian, Linux Mint…), incluso un portátil viejo;
+- 🪟 un ordenador con <strong>Windows 10 u 11</strong>;
+- 🍎 un <strong>Mac</strong> (chip Apple o Intel);
+- 🍓 o una <strong>Raspberry Pi 4 o 5</strong>, pequeña y económica.</p>
+<p>Puedes incluso usar el ordenador con el que ya trabajas. Tus archivos van a su disco, a un disco USB o a tu NAS. <a href="#paso-1--el-servidor">Ver la instalación</a>.</p>
+</blockquote>
+<h2 id="por-qué-syncmaison">¿Por qué SyncMaison?</h2>
 <ul>
 <li>💸 <strong>Sin suscripción.</strong> Sin cuota mensual por más espacio: tu único límite es el tamaño de tu disco.</li>
 <li>🏠 <strong>Tus datos se quedan en casa.</strong> Ninguna empresa guarda tus archivos. Nadie puede leerlos, analizarlos, venderlos ni usarlos para entrenar una inteligencia artificial.</li>
@@ -911,7 +944,7 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 <li>🔓 <strong>Código abierto (GPL-3.0).</strong> Todo está aquí. Cualquiera puede leer y comprobar lo que hace el programa.</li>
 <li>🖥️ <strong>Todos tus dispositivos.</strong> Linux, Windows, macOS, Android, iPhone y iPad.</li>
 </ul>
-<h2>Privacidad y seguridad</h2>
+<h2 id="privacidad-y-seguridad">Privacidad y seguridad</h2>
 <p>SyncMaison está pensado para que <strong>nadie más que tú</strong> pueda ver tus datos, incluso en tu propio Wi-Fi:</p>
 <table>
 <thead>
@@ -964,7 +997,7 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 </tbody>
 </table>
 <p>💡 <strong>Consejo:</strong> en Windows o Mac, activa también el cifrado del disco de tu servidor (BitLocker en Windows, FileVault en Mac, LUKS en Linux) para proteger tus datos si roban el equipo.</p>
-<h2>Qué hace</h2>
+<h2 id="qué-hace">Qué hace</h2>
 <table>
 <thead>
 <tr>
@@ -1027,7 +1060,7 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 </tr>
 </tbody>
 </table>
-<h3>Según el dispositivo</h3>
+<h3 id="según-el-dispositivo">Según el dispositivo</h3>
 <table>
 <thead>
 <tr>
@@ -1106,7 +1139,7 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 </tr>
 </tbody>
 </table>
-<h2>Dispositivos probados</h2>
+<h2 id="dispositivos-probados">Dispositivos probados</h2>
 <p>SyncMaison funciona cada día en este equipo:</p>
 <table>
 <thead>
@@ -1155,9 +1188,9 @@ ANDROID_JAR=/path/to/android.jar ./syncmaison/android/construire.sh
 - <strong>Servidor:</strong> Raspberry Pi 4 o 5 (o un PC Debian/Ubuntu), Windows 10 u 11 (64 bits), o macOS 12 o posterior.
 - <strong>PC Linux:</strong> GNOME, GTK 4 y libadwaita 1.5 o superior (Ubuntu 24.04 o más reciente).
 - <strong>Android:</strong> Android 8 o superior. <strong>iPhone y iPad:</strong> iOS / iPadOS 16 o superior, con Safari.</p>
-<h2>Instalación</h2>
+<h2 id="instalación">Instalación</h2>
 <p>Son dos pasos: <strong>instalar el servidor</strong> en un solo ordenador que quede encendido y luego <strong>vincular tus dispositivos</strong>.</p>
-<h3>Paso 1 — El servidor</h3>
+<h3 id="paso-1--el-servidor">Paso 1 — El servidor</h3>
 <details open><summary><b>🍓 En una Raspberry Pi (o un PC Linux)</b> — recomendado, queda encendida día y noche</summary>
 
 Abre un terminal en la Pi y pega:
@@ -1196,8 +1229,11 @@ Después se instala la Consola Pi. Abre la dirección que aparece al final, por 
 ⚠️ Para un servidor siempre disponible: **Ajustes del Sistema › Energía** › evitar el reposo automático con la pantalla apagada.
 </details>
 
-<h3>Paso 2 — Vincular tus dispositivos</h3>
+<h3 id="paso-2--vincular-tus-dispositivos">Paso 2 — Vincular tus dispositivos</h3>
 <p>En el servidor, abre la <strong>Consola Pi</strong> (página SyncMaison › Vincular un dispositivo nuevo) o la página <strong>SyncMaison – Servidor</strong> (Windows/Mac). Pon un nombre al dispositivo y haz clic en <strong>Crear un código</strong>: aparecen un código y un <strong>código QR</strong>. Sirven 15 minutos, una sola vez.</p>
+<blockquote>
+<p>🔎 <strong>En casa, la app encuentra el servidor sola</strong> (en la misma red Wi-Fi): solo tienes que escribir el código.</p>
+</blockquote>
 <details><summary><b>🐧 PC Linux (Ubuntu, GNOME)</b></summary>
 
 En un terminal, **sin sudo**:
@@ -1246,32 +1282,32 @@ El icono **SyncMaison** aparece en la pantalla de inicio. Tus contactos y calend
 ℹ️ iOS no deja que una app web trabaje en segundo plano: las fotos se envían cuando abres la app y las eliges.
 </details>
 
-<h3>Paso 3 — Fuera de casa (opcional)</h3>
+<h3 id="paso-3--fuera-de-casa-opcional">Paso 3 — Fuera de casa (opcional)</h3>
 <p>En casa todo funciona sin abrir nada. Para sincronizar fuera, dos opciones:</p>
 <ul>
 <li><strong>Lo más sencillo y privado: una VPN</strong> como <a href="https://www.wireguard.com">WireGuard</a> o <a href="https://tailscale.com">Tailscale</a>. Tus dispositivos se comportan como si estuvieran en casa, sin abrir ningún puerto.</li>
 <li><strong>Con una dirección de Internet (Raspberry Pi)</strong>: crea una dirección gratuita en <a href="https://www.duckdns.org">duckdns.org</a>, ejecuta <code>sudo ./activer-https.sh</code> en <code>syncmaison/serveur</code> para obtener un certificado Let's Encrypt y <strong>solo después</strong> redirige el puerto TCP <strong>8770</strong> de tu router al servidor.</li>
 </ul>
 <p>⚠️ No abras nunca el puerto 8770 mientras HTTPS no esté activo.</p>
-<h2>Cifrado completo de tus archivos</h2>
+<h2 id="cifrado-completo-de-tus-archivos">Cifrado completo de tus archivos</h2>
 <p><strong>Activar:</strong> en la app (Linux, Windows, Mac o Android) › <em>Cifrado completo</em> › <strong>Activar</strong>. Tus archivos del servidor se copian de nuevo cifrados y la app muestra tu <strong>clave de recuperación</strong> (64 letras y números): escríbela en papel. Cada usuario elige por sí mismo.</p>
 <p><strong>Tus otros dispositivos:</strong> muestran «esperando aprobación» con un código de 6 cifras y sus carpetas se ponen en pausa (no se borra nada). En un dispositivo ya aprobado llega una notificación: comprueba que el código es el mismo y pulsa <strong>Aprobar</strong>. También puedes usar tu clave de recuperación.</p>
 <p><strong>Cuando todo esté comprobado:</strong> <em>Cifrado completo</em> › <strong>Borrar lo antiguo</strong> quita del servidor las copias sin cifrar (archivos, versiones antiguas, archivos eliminados). No se borra nada mientras un solo archivo no tenga su copia cifrada.</p>
 <p><strong>Qué cambia:</strong> la clasificación de fotos se hace en el teléfono antes de enviarlas (acepta el permiso «ubicación de las fotos»). La edición en el navegador y la app de iPhone no pueden abrir archivos cifrados (las carpetas compartidas siguen disponibles). Si te roban un dispositivo, quítalo en la Consola: ya no podrá comunicarse con el servidor. (La clave de cifrado en sí no cambia.)</p>
-<h2>Cajas fuertes y cifrado del NAS</h2>
+<h2 id="cajas-fuertes-y-cifrado-del-nas">Cajas fuertes y cifrado del NAS</h2>
 <p><strong>Caja fuerte:</strong> en la app (Linux, Windows, Mac o Android) › <em>Cajas fuertes cifradas</em> › <strong>Crear una caja fuerte</strong>. Elige una frase larga que no uses en ningún otro lugar y <strong>anota el código de recuperación en papel</strong>: sin la frase NI ese código, nadie (ni siquiera tú) podrá reabrirla. En tus otros dispositivos: <em>Cajas fuertes cifradas</em> › <strong>Abrir</strong>. La carpeta aparece en <code>Coffres/&lt;nombre&gt;</code>.</p>
 <p><strong>NAS cifrado (Raspberry Pi):</strong> Consola Pi › SyncMaison › <em>Cifrado del NAS</em> › <strong>Cifrar el NAS</strong> (o <code>sudo /opt/syncmaison/chiffrer-nas.sh</code>). Los archivos se copian en una carpeta cifrada y se verifican uno por uno; no se borra nada. Al final:</p>
 <ol>
 <li><strong>Anota la clave maestra</strong> que muestra la Consola y haz clic en «Anotada». Si la tarjeta del Pi muere, es la única forma de volver a leer tus archivos.</li>
 <li>Cuando todo funcione, borra la carpeta antigua <code>….avant-chiffrement</code> y vacía la papelera y las instantáneas del NAS, para que no quede nada sin cifrar.</li>
 </ol>
-<h2>Actualizaciones</h2>
+<h2 id="actualizaciones">Actualizaciones</h2>
 <ul>
 <li><strong>Raspberry Pi:</strong> deja <code>syncmaison.zip</code> y <code>piadmin.zip</code> en <em>Documents › Mises à jour Pi</em> y luego <strong>Consola Pi › Actualizaciones</strong> (actualiza primero la Consola). Con el cifrado completo activado, usa <em>Carpetas compartidas › Mises à jour Pi</em> (se crea sola): el Pi ya no puede leer tus Documentos.</li>
 <li><strong>Apps Linux y Android:</strong> botón <strong>Actualizaciones</strong> en cada app.</li>
 <li><strong>Windows y Mac:</strong> descarga la versión nueva y reemplaza la anterior. Tus ajustes se conservan.</li>
 </ul>
-<h2>Comprobar el código</h2>
+<h2 id="comprobar-el-código">Comprobar el código</h2>
 <p>Todo el código está aquí, sin partes ocultas:</p>
 <table>
 <thead>
@@ -1319,18 +1355,18 @@ ANDROID_JAR=/ruta/a/android.jar ./syncmaison/android/construire.sh
 <pre><code class="language-bash">sha256sum -c SHA256SUMS.txt
 </code></pre>
 <p><strong>Lo que el servidor nunca ve:</strong> tu frase secreta, tus contraseñas Wi-Fi y tu portapapeles en claro. Todo eso se cifra en tus dispositivos (Fernet: AES-128 + HMAC-SHA256). Las claves de los dispositivos se guardan con hash (SHA-256).</p>
-<h2>Añadir un idioma</h2>
+<h2 id="añadir-un-idioma">Añadir un idioma</h2>
 <p>Los textos están en francés en el código, y cada traducción es un archivo sencillo:
 - app de PC: <code>syncmaison/client/syncmaison/langues/&lt;código&gt;.json</code>
 - app Android: <code>syncmaison/android/langues/&lt;código&gt;.json</code>
 - Consola Pi: <code>piadmin/langues/&lt;código&gt;.json</code>
 - instaladores: <code>langues/&lt;código&gt;.tsv</code>, <code>syncmaison/serveur/langues/</code>, <code>piadmin/langues/</code>, <code>syncmaison/client/langues/</code></p>
 <p>Copia el archivo <code>en</code>, traduce los valores y abre una <em>pull request</em>. Los <code>{}</code> (o <code>%s</code>) marcan las partes que cambian y deben quedarse.</p>
-<h2>Apoyar el proyecto</h2>
+<h2 id="apoyar-el-proyecto">Apoyar el proyecto</h2>
 <p>SyncMaison es gratis y lo seguirá siendo. Si quieres ayudarme a continuar, puedes hacer una donación:</p>
 <p><a href="https://ko-fi.com/alexgiroux">☕ Ko-fi</a> · <a href="https://paypal.me/alexgiroux940">💙 PayPal</a></p>
 <p>¡Gracias! 🙏</p>
-<h2>Licencia</h2>
+<h2 id="licencia">Licencia</h2>
 <p><a href="https://github.com/alexgiroux/syncmaison/blob/main/LICENSE">GPL-3.0</a>: puedes usar, estudiar, modificar y compartir SyncMaison. Una versión modificada que distribuyas debe seguir siendo libre, con su código. Los datos de lugares vienen de <a href="https://www.geonames.org">GeoNames</a> (CC BY 4.0).</p>
 </article>
 </main>

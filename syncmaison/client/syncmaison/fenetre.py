@@ -151,9 +151,12 @@ class Assistant(Adw.ApplicationWindow):
         self.e_jeton.connect("changed", self._code_change)
         self.e_serveur = Adw.EntryRow(title=T("Adresse publique (ex. https://maison.duckdns.org:8770)"))
         self.e_locale = Adw.EntryRow(title=T("Adresse du Pi à la maison"), text=ADRESSE_LOCALE_DEFAUT)
-        for r in (self.e_jeton, self.e_serveur, self.e_locale):
+        self.l_trouve = Adw.ActionRow(title=T("Recherche du serveur à la maison…"))
+        self.l_trouve.add_prefix(Gtk.Image(icon_name="network-workgroup-symbolic"))
+        for r in (self.l_trouve, self.e_jeton, self.e_serveur, self.e_locale):
             groupe.add(r)
         page.add(groupe)
+        self._chercher_serveur()
         wifi = Adw.PreferencesGroup(
             title=T("Phrase secrète"),
             description=T("Elle chiffre tes mots de passe Wi-Fi et ton presse-papier. Mets la même sur tous "
@@ -173,6 +176,25 @@ class Assistant(Adw.ApplicationWindow):
         vue.add_top_bar(Adw.HeaderBar())
         vue.set_content(page)
         return Adw.NavigationPage(child=vue, title=T("Connexion"), tag="connexion")
+
+    def _chercher_serveur(self):
+        """1.21 : le serveur répond sur le réseau de la maison ; il ne reste que le code à entrer."""
+        from .api import decouvrir
+
+        def fini(trouves):
+            if trouves:
+                t = trouves[0]
+                if not self.e_serveur.get_text().strip():
+                    self.e_serveur.set_text(t["serveur"])
+                    self.e_locale.set_text(t["locale"])
+                    self.empreinte_lien = t["empreinte"]
+                self.l_trouve.set_title(T("✓ Serveur trouvé : ") + (t["nom"] or t["locale"]))
+                self.l_trouve.set_subtitle(T("Il ne reste qu'à entrer le code de jumelage."))
+            else:
+                self.l_trouve.set_title(T("Serveur pas trouvé automatiquement"))
+                self.l_trouve.set_subtitle(T("Entre son adresse ci-dessous, ou colle le lien du code QR."))
+            return False
+        threading.Thread(target=lambda: GLib.idle_add(fini, decouvrir(3.0)), daemon=True).start()
 
     def _code_change(self, *_):
         """Lien collé : on remplit l'adresse et on ne garde que le code."""

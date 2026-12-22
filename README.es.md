@@ -8,6 +8,15 @@ SyncMaison sustituye OneDrive, iCloud y Google Drive por un servidor que es tuyo
 
 🌐 Página web: https://alexgiroux.github.io/syncmaison/
 
+> ### 💡 No necesitas una Raspberry Pi
+> El **servidor** SyncMaison funciona en **cualquier ordenador que quede encendido**:
+> - 🐧 un **PC Linux** (Ubuntu, Debian, Linux Mint…), incluso un portátil viejo;
+> - 🪟 un ordenador con **Windows 10 u 11**;
+> - 🍎 un **Mac** (chip Apple o Intel);
+> - 🍓 o una **Raspberry Pi 4 o 5**, pequeña y económica.
+>
+> Puedes incluso usar el ordenador con el que ya trabajas. Tus archivos van a su disco, a un disco USB o a tu NAS. [Ver la instalación](#paso-1--el-servidor).
+
 ## ¿Por qué SyncMaison?
 
 - 💸 **Sin suscripción.** Sin cuota mensual por más espacio: tu único límite es el tamaño de tu disco.
@@ -134,6 +143,8 @@ Después se instala la Consola Pi. Abre la dirección que aparece al final, por 
 ### Paso 2 — Vincular tus dispositivos
 
 En el servidor, abre la **Consola Pi** (página SyncMaison › Vincular un dispositivo nuevo) o la página **SyncMaison – Servidor** (Windows/Mac). Pon un nombre al dispositivo y haz clic en **Crear un código**: aparecen un código y un **código QR**. Sirven 15 minutos, una sola vez.
+
+> 🔎 **En casa, la app encuentra el servidor sola** (en la misma red Wi-Fi): solo tienes que escribir el código.
 
 <details><summary><b>🐧 PC Linux (Ubuntu, GNOME)</b></summary>
 

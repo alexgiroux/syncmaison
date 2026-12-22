@@ -126,6 +126,48 @@ def analyser_lien(texte: str) -> dict:
     return {"code": texte, "serveur": "", "locale": "", "empreinte": ""}
 
 
+PORT_DECOUVERTE = 8772
+
+
+def decouvrir(delai: float = 2.0, port: int = PORT_DECOUVERTE) -> list[dict]:
+    """Cherche les serveurs SyncMaison sur le réseau de la maison (diffusion UDP).
+    Retourne [{"serveur": "https://192.168.1.10:8770", "locale": ip, "empreinte": ..., "nom": ...}]."""
+    import socket
+    trouves: dict[str, dict] = {}
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        sock.settimeout(0.3)
+    except OSError:
+        return []
+    try:
+        fin = time.time() + delai
+        envoi = 0.0
+        while time.time() < fin:
+            if time.time() - envoi > 0.7:  # quelques essais : un paquet UDP peut se perdre
+                envoi = time.time()
+                for cible in ("255.255.255.255", "127.0.0.1"):
+                    try:
+                        sock.sendto(b"SYNCMAISON-OU?", (cible, port))
+                    except OSError:
+                        pass
+            try:
+                donnees, (ip, _p) = sock.recvfrom(4096)
+                r = json.loads(donnees)
+            except (OSError, ValueError):
+                continue
+            if isinstance(r, dict) and r.get("syncmaison") == 1 and str(r.get("serveur", "")).startswith(
+                    ("https://", "http://")):
+                if ip == "127.0.0.1" and len(trouves):
+                    continue
+                trouves.setdefault(r["serveur"], {
+                    "serveur": r["serveur"], "locale": str(r.get("locale") or ip),
+                    "empreinte": str(r.get("empreinte", "")).lower(), "nom": str(r.get("nom", ""))})
+    finally:
+        sock.close()
+    return list(trouves.values())
+
+
 def analyser_jumelage(texte: str) -> tuple[str, str, str]:
     """Code de jumelage tapé, ou lien de la Console Pi (https://…:8770/relier#c=ABCD-EFGH&l=192.168.1.10).
     Retourne (code ou jeton, adresse publique ou "", adresse locale ou "")."""
